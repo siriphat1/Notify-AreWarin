@@ -1,5 +1,5 @@
 /* AreWarin Tutor — Lightweight PWA Service Worker (Network-First) */
-const CACHE = 'arewarin-v1';
+const CACHE = 'arewarin-v3';
 const ASSETS = ['./', './index.html', './student.css', './student-portal.js', './lib/awt-tools.js', './manifest.json', './assets/icon.svg', './assets/hero-bg.jpg'];
 
 self.addEventListener('install', (e) => {
@@ -15,7 +15,12 @@ self.addEventListener('activate', (e) => {
 });
 
 self.addEventListener('fetch', (e) => {
-  if (e.request.method !== 'GET' || e.request.url.includes('/api/') || e.request.url.includes('supabase.co')) return;
+  if (
+    e.request.method !== 'GET' ||
+    e.request.url.includes('/api/') ||
+    e.request.url.includes('supabase.co') ||
+    e.request.url.includes('manager')
+  ) return;
   e.respondWith(
     fetch(e.request)
       .then((res) => {

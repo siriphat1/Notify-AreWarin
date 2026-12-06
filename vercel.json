@@ -1,1 +1,12 @@
-{"framework": null}
+{
+  "framework": null,
+  "cleanUrls": true,
+  "rewrites": [
+    { "source": "/manager", "destination": "/manager.html" },
+    { "source": "/manager/", "destination": "/manager.html" },
+    { "source": "/admin", "destination": "/manager.html" },
+    { "source": "/teacher", "destination": "/manager.html" },
+    { "source": "/manager-demo", "destination": "/manager-demo.html" },
+    { "source": "/preview", "destination": "/preview.html" }
+  ]
+}

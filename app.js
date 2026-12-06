@@ -430,9 +430,10 @@ function authView(msg = '') {
         </form>
 
         <div class="auth-role-switch">
-          <span class="muted xs">สำหรับนักเรียน:</span>
+          <span class="muted xs">ทางลัดเพิ่มเติม:</span>
           <div class="actions" style="gap:12px">
-            <a class="link small" href="./index.html">ไปหน้าหลักนักเรียน →</a>
+            <a class="link small" href="./manager-demo.html">ทดลอง Manager Demo →</a>
+            <a class="link small" href="./index.html">หน้าหลักนักเรียน →</a>
           </div>
         </div>
       </div>
@@ -461,7 +462,13 @@ function authView(msg = '') {
       if (error) throw error;
       await boot();
     } catch (err) {
-      authView(err.message || 'ตรวจสอบอีเมลหรือรหัสผ่านอีกครั้ง');
+      const rawMsg = String(err?.message || '');
+      const friendly = /invalid login credentials/i.test(rawMsg)
+        ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง (ตรวจสอบว่าสร้างบัญชีผู้สอนใน Supabase → Authentication → Users แล้ว)'
+        : /email not confirmed/i.test(rawMsg)
+        ? 'อีเมลนี้ยังไม่ได้ยืนยัน กรุณากด Confirm User ใน Supabase → Authentication → Users'
+        : rawMsg || 'ตรวจสอบอีเมลหรือรหัสผ่านอีกครั้ง';
+      authView(friendly);
     } finally {
       submitBtn.disabled = false;
     }
@@ -469,15 +476,23 @@ function authView(msg = '') {
 }
 
 function setupError(message) {
+  const email = safe(state.user?.email || 'teacher@example.com');
+  const ownerSql = `do $$\ndeclare v_uid uuid; v_org uuid;\nbegin\n  select id into v_uid from auth.users where lower(email)=lower('${String(state.user?.email || 'teacher@example.com').replace(/'/g, "''")}') limit 1;\n  select id into v_org from public.awt_organizations limit 1;\n  if v_org is null then insert into public.awt_organizations(name) values ('AreWarin Tutor') returning id into v_org; end if;\n  insert into public.awt_staff_members(organization_id, user_id, role) values (v_org, v_uid, 'owner') on conflict (organization_id, user_id) do update set role='owner';\nend $$;`;
   root.innerHTML = `
   <div class="auth">
-    <div class="authbox">
+    <div class="authbox" style="max-width:560px">
       <div class="logo"><span class="logo-mark">✦</span> AreWarin Tutor OS</div>
-      <h1>บัญชีนี้ยังไม่ได้รับสิทธิ์ครู</h1>
-      ${notice('ต้องติดตั้งฐานข้อมูลและกำหนด Owner', safe(message))}
-      <p class="small" style="margin-top:14px">1. เข้า Supabase → SQL Editor<br>2. รันไฟล์ SQL ในโฟลเดอร์ <code>supabase/</code><br>3. กำหนดอีเมลผู้สอนเป็น Owner</p>
-      <div class="actions" style="margin-top:18px">
+      <h1>บัญชีนี้ยังไม่ได้รับสิทธิ์ครู (Owner)</h1>
+      ${notice('ต้องเพิ่มบัญชีนี้เข้าตาราง awt_staff_members', safe(message))}
+      <p class="small" style="margin-top:14px">ล็อกอินอยู่ด้วยอีเมล: <strong>${email}</strong><br>
+      1. เปิด <strong>Supabase → SQL Editor</strong><br>
+      2. วาง SQL ด้านล่างแล้วกด <strong>Run</strong><br>
+      3. กลับมาหน้านี้แล้วกดปุ่ม <strong>ลองใหม่</strong></p>
+      <textarea readonly rows="7" style="width:100%;font-family:monospace;font-size:11.5px;padding:10px;border-radius:12px;border:1px solid var(--line);background:#f8fbff;margin-top:8px">${safe(ownerSql)}</textarea>
+      <div class="actions" style="margin-top:14px;flex-wrap:wrap">
         <button id="retryOwner">ลองใหม่</button>
+        <button class="outline" id="copyOwnerSqlBtn" data-copy-text="${safe(ownerSql)}">คัดลอก SQL</button>
+        <a class="outline" href="./manager-demo.html" style="text-decoration:none;display:inline-flex;align-items:center;padding:8px 14px">เปิด Manager Demo</a>
         <button class="outline" id="logoutOwner">ออกจากระบบ</button>
       </div>
     </div>
@@ -548,13 +563,15 @@ async function boot() {
   }
 }
 
+const optionalTables = new Set(['course_requests', 'class_groups', 'group_members', 'session_participants']);
+
 async function refresh() {
   const results = await Promise.all(
     tables.map((t) => state.db.from(t).select('*').eq('organization_id', orgId()).limit(1000))
   );
-  const failed = results.find((r) => r.error);
+  const failed = results.find((r, i) => r.error && !optionalTables.has(tables[i]));
   if (failed) throw failed.error;
-  tables.forEach((t, i) => (state.items[t] = results[i].data || []));
+  tables.forEach((t, i) => (state.items[t] = results[i].error ? [] : (results[i].data || [])));
   await fetchLineMeta();
   render();
 }
@@ -2636,7 +2653,7 @@ document.addEventListener('submit', async (e) => {
     });
     window.AWT_TOOLS.saveCoupons(coupons);
     if (state.db && state.org?.id) {
-      state.db.from('awt_coupons').upsert({
+      state.db.from('coupons').upsert({
         organization_id: state.org.id,
         code,
         title,
@@ -2704,20 +2721,28 @@ document.addEventListener('change', (e) => {
 async function init() {
   if (!config?.supabaseUrl || !config?.supabasePublishableKey || !window.supabase?.createClient) {
     root.innerHTML =
-      '<div class="auth"><div class="authbox"><h1>ยังเปิดระบบไม่ได้</h1><p>โหลด Supabase JS ไม่สำเร็จ โปรดลองรีเฟรชหน้าและตรวจการเชื่อมต่ออินเทอร์เน็ต</p></div></div>';
+      '<div class="auth"><div class="authbox"><h1>ยังเปิดระบบไม่ได้</h1><p>โหลด Supabase JS ไม่สำเร็จ โปรดลองรีเฟรชหน้าและตรวจการเชื่อมต่ออินเทอร์เน็ต</p><div class="actions" style="margin-top:14px"><a class="outline" href="./manager-demo.html" style="text-decoration:none;padding:8px 14px">เปิด Manager Demo</a></div></div></div>';
     return;
   }
-  const client = window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey, {
-    auth: { persistSession: true, autoRefreshToken: true }
-  });
-  state.db = {
-    auth: client.auth,
-    from: (tableName) => client.from('awt_' + tableName),
-    rpc: (fnName, args) => client.rpc('awt_' + fnName, args)
-  };
-  const { data } = await state.db.auth.getSession();
-  if (data.session) await boot();
-  else authView();
+  try {
+    const client = window.supabase.createClient(config.supabaseUrl, config.supabasePublishableKey, {
+      auth: { persistSession: true, autoRefreshToken: true }
+    });
+    state.db = {
+      auth: client.auth,
+      from: (tableName) => client.from('awt_' + tableName),
+      rpc: (fnName, args) => client.rpc('awt_' + fnName, args)
+    };
+    const { data, error } = await state.db.auth.getSession();
+    if (error) {
+      authView(error.message || 'กรุณาเข้าสู่ระบบผู้สอนใหม่');
+      return;
+    }
+    if (data?.session) await boot();
+    else authView();
+  } catch (err) {
+    authView(err?.message || 'เชื่อมต่อ Supabase ไม่สำเร็จ กรุณารีเฟรชหน้าแล้วลองใหม่');
+  }
 }
 
 // =========================================================================
