@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#dbeeff" />
+  <title>AreWarin Tutor · Manager</title>
+  <meta name="description" content="AreWarin Tutor Manager — ระบบจัดการกวดวิชาและแจ้งเตือน LINE Flex Card สำหรับผู้สอน" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./lib/awt-tools.js" defer></script>
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <div id="app">
+    <div class="loading">
+      <div class="loading-mark">✦</div>
+      <div class="spin"></div>
+      <div class="loading-text">กำลังเปิด AreWarin Tutor Manager…</div>
+    </div>
+  </div>
+  <div id="toast" aria-live="polite" role="status"></div>
+</body>
+</html>

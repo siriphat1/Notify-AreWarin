@@ -1,0 +1,741 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#dbeeff" />
+  <title>AreWarin Tutor · Manager Demo</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./style.css" />
+  <script src="./config.js"></script>
+  <script src="./lib/awt-tools.js"></script>
+</head>
+<body>
+  <div id="mgrDemo"></div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      const root = document.getElementById('mgrDemo');
+      const tools = window.AWT_TOOLS || {};
+      if (tools.registerPwa) tools.registerPwa();
+
+      const demo = {
+        tab: 'courses',
+        courseType: 'video', // 'hourly' | 'package' | 'group' | 'video'
+        examDraft: {
+          type: 'image_break',
+          examSet: 'ชีววิทยา A-Level ชุดรวม (จับเวลา)',
+          chapter: 'พันธุศาสตร์',
+          timeLimitMin: 12,
+          stemTop: 'พิจารณาแผนภาพด้านล่างนี้แล้วตอบคำถาม',
+          imageUrl: tools.DNA_FORK_SVG_DATA || '',
+          imageCaption: 'ภาพประกอบ: โครงสร้างจำลอง (สามารถเปลี่ยนลิงก์หรืออัปโหลดภาพใหม่ได้)',
+          stemBottom: 'จากภาพ เอนไซม์ที่ทำหน้าที่คลายเกลียว DNA คือข้อใด?',
+          c0: 'DNA Helicase',
+          c1: 'DNA Ligase',
+          c2: 'RNA Polymerase',
+          c3: 'Amylase',
+          ans: 0,
+          exp: 'DNA Helicase ทำหน้าที่สลายพันธะไฮโดรเจนเพื่อคลายเกลียวคู่ของ DNA',
+          shortcut: 'Heli = เกลียว → Helicase = คลายเกลียว!'
+        },
+        students: [
+          { id: 'st1', code: 'AW-024', name: 'น้องอารียา วรินทร์', course: 'ชีววิทยา ม.ปลาย เข้มข้น', purchased: 20, remain: 11.5, lineLinked: true, attendRate: 92, preQa: 'อยากให้ช่วยอธิบาย Translation เพิ่มเติม' },
+          { id: 'st2', code: 'AW-025', name: 'น้องภูผา ใจดี', course: 'ตะลุยโจทย์ A-Level ชีวะ', purchased: 10, remain: 3, lineLinked: true, attendRate: 88, preQa: '' },
+          { id: 'st3', code: 'AW-026', name: 'น้องมินตรา (สนใจเรียน)', course: 'ยังไม่ลงทะเบียนคอร์ส', purchased: 0, remain: 0, lineLinked: false, attendRate: 0, preQa: '' }
+        ],
+        sessions: [
+          { id: 'se1', topic: 'พันธุศาสตร์และโครงสร้าง DNA', course: 'ชีววิทยา ม.ปลาย เข้มข้น', time: 'วันนี้ 17:00 – 18:30 น.', checkedIn: false },
+          { id: 'se2', topic: 'การแบ่งเซลล์ Mitosis & Meiosis', course: 'ชีววิทยา ม.ปลาย เข้มข้น', time: '7 ธ.ค. 17:00 – 18:30 น.', checkedIn: false }
+        ],
+        cardDraft: {
+          theme: 'purine',
+          category: 'AREWARIN NOTIFY',
+          title: 'ชีทสรุปพันธุศาสตร์อัปเดตแล้ว',
+          subtitle: 'สำหรับนักเรียนคอร์สชีววิทยา ม.ปลาย',
+          body: 'ครูอัปโหลดชีทสรุปบท DNA และข้อสอบฝึกหัดชุดใหม่ไว้ในคลังชีทเรียนแล้ว เตรียมเปิดอ่านก่อนเรียนได้เลยครับ'
+        }
+      };
+
+      function toast(msg, err = false) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.className = 'show' + (err ? ' err' : '');
+        clearTimeout(window.__mt);
+        window.__mt = setTimeout(() => { t.className = ''; }, 3600);
+      }
+
+      function openCmd() {
+        document.getElementById('cmdPalette')?.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'cmdPalette';
+        wrap.className = 'cmd-backdrop';
+        wrap.innerHTML = `
+          <div class="cmd-box">
+            <div class="cmd-input-row">
+              <span>🔍</span>
+              <input id="cmdInp" placeholder="พิมพ์ชื่อนักเรียน เมนู หรือคำสั่งด่วน…" autocomplete="off" />
+              <button type="button" class="subtle btnsmall" id="cmdClose">ESC</button>
+            </div>
+            <div class="cmd-list" id="cmdList"></div>
+          </div>`;
+        document.body.appendChild(wrap);
+        const actions = [
+          { l: '✦ สแกน QR เช็กชื่อเข้าเรียน', t: 'เช็กชื่อ', r: openQrScanner },
+          { l: '✦ เปิดสตูดิโอออกแบบการ์ด LINE Flex Card', t: 'LINE', r: () => { demo.tab = 'studio'; render(); } },
+          { l: '✦ ส่งรายงานผู้ปกครองรายเดือน', t: 'ผู้ปกครอง', r: () => { demo.tab = 'students'; render(); toast('เลือกปุ่ม "รายงานผู้ปกครอง" ข้างชื่อนักเรียนได้เลย'); } },
+          { l: 'ไปหน้าตารางสอน & เช็กชื่อ', t: 'เมนู', r: () => { demo.tab = 'sessions'; render(); } },
+          ...demo.students.map((s) => ({ l: `${s.name} (${s.code})`, t: s.purchased ? 'ลงคอร์สแล้ว' : 'ยังไม่ลงคอร์ส', r: () => { demo.tab = 'students'; render(); toast(`เปิดข้อมูล ${s.name}`); } }))
+        ];
+        const draw = (q) => {
+          const flt = actions.filter((a) => a.l.toLowerCase().includes((q || '').toLowerCase()));
+          const list = document.getElementById('cmdList');
+          list.innerHTML = flt.map((a, i) => `<button type="button" class="cmd-item" data-ci="${i}"><span>${a.l}</span><span class="cmd-item-tag">${a.t}</span></button>`).join('');
+          list.querySelectorAll('[data-ci]').forEach((b) => { b.onclick = () => { wrap.remove(); flt[Number(b.dataset.ci)].r(); }; });
+        };
+        draw('');
+        const inp = document.getElementById('cmdInp');
+        inp.focus();
+        inp.oninput = () => draw(inp.value);
+        document.getElementById('cmdClose').onclick = () => wrap.remove();
+        wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+      }
+
+      function openQrScanner() {
+        document.getElementById('qrDemoScan')?.remove();
+        const wrap = document.createElement('div');
+        wrap.id = 'qrDemoScan';
+        wrap.className = 'cmd-backdrop';
+        wrap.innerHTML = `
+          <div class="cmd-box" style="padding:20px;display:grid;gap:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <div><h3 style="margin:0">✦ สแกน QR เช็กชื่อเข้าเรียน (Demo)</h3><div class="muted xs">ลองกรอกรหัส AW-024 หรือกดจำลองสแกนบัตรนักเรียน</div></div>
+              <button type="button" class="subtle btnsmall" id="closeScan">ปิด</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input id="scanCodeInp" value="AWT-PASS|AW-024|demo" style="flex:1" />
+              <button type="button" class="btnsmall" id="doScanBtn">เช็กชื่อทันที (-1.5 ชม.)</button>
+            </div>
+          </div>`;
+        document.body.appendChild(wrap);
+        document.getElementById('closeScan').onclick = () => wrap.remove();
+        wrap.onclick = (e) => { if (e.target === wrap) wrap.remove(); };
+        document.getElementById('doScanBtn').onclick = () => {
+          const val = document.getElementById('scanCodeInp').value.trim();
+          const code = val.startsWith('AWT-PASS|') ? val.split('|')[1] : val;
+          const st = demo.students.find((s) => s.code.toLowerCase() === code.toLowerCase());
+          if (!st || !st.purchased) { toast('ไม่พบนักเรียนที่ลงทะเบียนคอร์สในรหัสนี้', true); return; }
+          st.remain = Math.max(0, Math.round((st.remain - 1.5) * 10) / 10);
+          demo.sessions[0].checkedIn = true;
+          wrap.remove();
+          toast(`✦ เช็กชื่อ ${st.name} (-1.5 ชม.) เหลือ ${st.remain} ชม. + ส่งการ์ด LINE แล้ว!`);
+          render();
+        };
+      }
+
+      function dashboardView() {
+        const enrolled = demo.students.filter((s) => s.purchased > 0);
+        const lowHours = enrolled.filter((s) => s.remain <= 4);
+        return `
+        <section class="card dark">
+          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;position:relative;z-index:2">
+            <div>
+              <div class="eyebrow" style="color:#fff4d8;margin-bottom:8px">✦ AREWARIN TUTOR · MANAGER DEMO</div>
+              <h1 style="margin:4px 0 6px;color:#ffffff">สวัสดีครับ ครูผู้สอน</h1>
+              <div style="color:rgba(255,255,255,.94);font-size:14.5px;max-width:560px">ทดลองจัดการนักเรียน สแกน QR เช็กชื่อ ออกรายงานผู้ปกครอง และออกแบบการ์ด LINE Flex Card ได้ครบทุกเมนู</div>
+            </div>
+            <div class="actions">
+              <button type="button" id="dashQrBtn">✦ สแกน QR เช็กชื่อ</button>
+              <button type="button" class="outline" style="background:rgba(255,255,255,.92)" data-nav="studio">เปิดสตูดิโอการ์ด LINE</button>
+            </div>
+          </div>
+        </section>
+
+        <div class="grid3" style="margin-top:16px">
+          <div class="card">
+            <div class="eyebrow">นักเรียนที่ลงคอร์ส</div>
+            <div class="metric">${enrolled.length} / ${demo.students.length}</div>
+            <div class="muted xs">สิทธิ์ LINE เฉพาะผู้ลงคอร์ส</div>
+          </div>
+          <div class="card">
+            <div class="eyebrow">ชั่วโมงใกล้หมด (≤ 4 ชม.)</div>
+            <div class="metric" style="color:var(--warn-ink)">${lowHours.length} คน</div>
+            <div class="muted xs">พร้อมส่งการ์ดเตือนต่อคอร์ส</div>
+          </div>
+          <div class="card">
+            <div class="eyebrow">คลาสวันนี้</div>
+            <div class="metric">${demo.sessions.length} คลาส</div>
+            <div class="muted xs">มีคำถามล่วงหน้า 1 ข้อ</div>
+          </div>
+        </div>
+
+        <section class="card" style="margin-top:16px">
+          <h2>✦ คำถามก่อนเรียนที่นักเรียนส่งเข้ามา</h2>
+          <div class="notice" style="margin-top:8px">
+            <strong>น้องอารียา วรินทร์ (AW-024):</strong> "${demo.students[0].preQa}"
+          </div>
+        </section>`;
+      }
+
+      function studentsView() {
+        return `
+        <div class="sectionhead">
+          <div><h1>นักเรียน &amp; รายงานผู้ปกครอง</h1><div class="muted small">นักเรียนที่ยังไม่ได้ลงคอร์สจะถูกล็อกสิทธิ์ LINE โดยอัตโนมัติ</div></div>
+          <button type="button" id="stQrBtn">✦ สแกน QR เช็กชื่อ</button>
+        </div>
+        <div class="card tablewrap">
+          <table class="datatable">
+            <thead><tr><th>รหัส</th><th>ชื่อ-นามสกุล</th><th>คอร์ส</th><th>ชั่วโมงคงเหลือ</th><th>LINE OA</th><th>จัดการ</th></tr></thead>
+            <tbody>
+              ${demo.students.map((s) => `
+                <tr>
+                  <td><strong>${s.code}</strong></td>
+                  <td>${s.name}</td>
+                  <td>${s.course}</td>
+                  <td>${s.purchased ? `<span class="pill ${s.remain <= 4 ? 'warn' : ''}">${s.remain} / ${s.purchased} ชม.</span>` : '<span class="pill grey">ยังไม่ลงคอร์ส</span>'}</td>
+                  <td>${s.purchased ? (s.lineLinked ? '<span class="pill line">ผูก LINE แล้ว</span>' : '<span class="pill warn">รอผูก LINE</span>') : '<span class="pill grey">ล็อกสิทธิ์</span>'}</td>
+                  <td>
+                    <div class="actions">
+                      ${s.purchased ? `<button type="button" class="outline btnsmall" data-rep-line="${s.id}">ส่งรายงาน LINE</button><button type="button" class="subtle btnsmall" data-rep-png="${s.id}">PNG ⬇</button>` : '<span class="muted xs">ลงคอร์สก่อนเปิด LINE</span>'}
+                    </div>
+                  </td>
+                </tr>`).join('')}
+            </tbody>
+          </table>
+        </div>`;
+      }
+
+      function sessionsView() {
+        return `
+        <div class="sectionhead">
+          <div><h1>ตารางสอน &amp; เช็กชื่อด่วน</h1><div class="muted small">กดเช็กชื่อเพื่อหักชั่วโมงและส่งการ์ดสรุปเข้า LINE อัตโนมัติ</div></div>
+          <button type="button" id="seQrBtn">✦ สแกน QR เช็กชื่อ</button>
+        </div>
+        <div style="display:grid;gap:12px">
+          ${demo.sessions.map((se) => `
+            <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+              <div>
+                <h3 style="margin:0 0 4px">${se.topic}</h3>
+                <div class="muted small">${se.course} · ${se.time}</div>
+              </div>
+              <button type="button" class="${se.checkedIn ? 'outline' : ''}" data-checkin="${se.id}">${se.checkedIn ? '✓ เช็กชื่อแล้ว' : 'เช็กชื่อ & หัก 1.5 ชม.'}</button>
+            </div>`).join('')}
+        </div>`;
+      }
+
+      function studioView() {
+        const d = demo.cardDraft;
+        return `
+        <div class="sectionhead">
+          <div><h1>สตูดิโอส่งการ์ด LINE Flex Card</h1><div class="muted small">แก้ไขข้อความแล้วเห็นตัวอย่างการ์ดจริงทันทีทางขวา</div></div>
+        </div>
+        <div class="grid2">
+          <div class="card" style="display:grid;gap:12px">
+            <div class="formfield"><label>โทนสีการ์ด</label>
+              <select id="stTheme">
+                <option value="purine" ${d.theme === 'purine' ? 'selected' : ''}>ขาวมุก–ฟ้าสกาย–ทองแชมเปญ</option>
+                <option value="champagne" ${d.theme === 'champagne' ? 'selected' : ''}>ทองแชมเปญหรูหรา</option>
+              </select>
+            </div>
+            <div class="formfield"><label>หัวข้อการ์ด</label><input id="stTitle" value="${d.title}" /></div>
+            <div class="formfield"><label>คำโปรย</label><input id="stSub" value="${d.subtitle}" /></div>
+            <div class="formfield"><label>ข้อความรายละเอียด</label><textarea id="stBody">${d.body}</textarea></div>
+            <button type="button" class="line-cta" id="stSendBtn">ส่งการ์ดถึงนักเรียนที่ลงคอร์ส (2 คน)</button>
+          </div>
+          <div class="flex-stage">
+            <div class="flex-phone-top"><span>‹ AreWarin Tutor OA</span><span>LIVE PREVIEW</span></div>
+            <div class="flex-bubble">
+              <div class="flex-header t-${d.theme}">
+                <div class="flex-brand-row"><span class="flex-brand">✦ AREWARIN TUTOR</span><span class="flex-cat">${d.category}</span></div>
+                <div class="flex-title">${d.title}</div>
+                <div class="flex-sub">${d.subtitle}</div>
+              </div>
+              <div class="flex-body">
+                <div class="flex-callout t-${d.theme}">${d.body}</div>
+              </div>
+              <div class="flex-footer"><div class="flex-btn-sim t-${d.theme}">เปิดสมุดการเรียน</div></div>
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function coursesView() {
+        const list = tools.getCoursesV2 ? tools.getCoursesV2() : [];
+        const ct = demo.courseType;
+        const types = [
+          ['hourly', '⏱ รายชั่วโมง (จ่ายรายครั้ง)'],
+          ['package', '📦 รายคอร์ส (10 / 20 / 30 ชม.)'],
+          ['group', '👥 คลาสกลุ่ม'],
+          ['video', '🎬 คอร์สคลิป (บทเรียนล็อกได้)']
+        ];
+        const cur = list.find((c) => c.type === ct) || list[0];
+        let body = '';
+
+        if (ct === 'video' && cur) {
+          const lessons = cur.lessons || [];
+          const unlockedCnt = lessons.filter((l) => !l.locked).length;
+          body = `
+          <div class="video-studio-banner">
+            <div>
+              <div class="eyebrow" style="color:#fce9b8;margin-bottom:4px">✦ VIDEO COURSE STUDIO · โหมดคอร์สคลิป</div>
+              <h2 style="margin:0;color:#ffffff">${cur.name}</h2>
+              <div style="font-size:13.5px;color:rgba(235,245,255,0.9);margin-top:4px">ปลดล็อกแล้ว ${unlockedCnt}/${lessons.length} บทเรียน · กดล็อก/ปลดล็อกแต่ละบทแล้วหน้าแอปนักเรียนจะอัปเดตทันที</div>
+            </div>
+            <div class="actions">
+              <button type="button" class="outline" style="background:rgba(255,255,255,.94)" id="unlockAllVidBtn">🔓 ปลดล็อกทุกบท</button>
+              <button type="button" class="subtle" id="lockAfter2Btn">🔒 ล็อกตั้งแต่ EP.4</button>
+            </div>
+          </div>
+
+          <div class="grid2" style="margin-top:16px">
+            <div class="card" style="display:grid;gap:10px;align-content:start">
+              <h3 style="margin:0">รายการบทเรียนวิดีโอ (${lessons.length} บท)</h3>
+              ${lessons.map((l) => `
+                <div class="mgr-lesson-row ${l.locked ? 'locked' : ''}">
+                  <div style="flex:1;min-width:220px">
+                    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+                      <span class="pill">EP.${l.ep} · ${l.chapter}</span>
+                      <span class="muted xs">⏱ ${l.duration}</span>
+                    </div>
+                    <div style="font-weight:700;font-size:14.5px;margin-top:4px">${l.title}</div>
+                    <div class="muted xs">${l.handout}</div>
+                  </div>
+                  <button type="button" class="lock-toggle-btn ${l.locked ? 'is-locked' : ''}" data-toggle-lock="${l.id}">
+                    ${l.locked ? '🔒 ล็อกอยู่ (กดปลดล็อก)' : '🔓 ปลดล็อกแล้ว (กดล็อก)'}
+                  </button>
+                </div>`).join('')}
+            </div>
+
+            <div class="card" style="display:grid;gap:12px;align-content:start">
+              <h3 style="margin:0">✦ เพิ่มบทเรียนคลิปใหม่</h3>
+              <form id="addVideoLessonForm" style="display:grid;gap:10px">
+                <div class="formfield"><label>ชื่อบทเรียนวิดีโอ</label><input name="title" required placeholder="เช่น สรุปการสังเคราะห์ด้วยแสง (Photosynthesis)" /></div>
+                <div class="grid2">
+                  <div class="formfield"><label>หมวดบท</label><input name="chapter" required value="พืช" /></div>
+                  <div class="formfield"><label>ความยาวคลิป</label><input name="duration" required value="45:00" /></div>
+                </div>
+                <div class="formfield"><label>ลิงก์วิดีโอ (YouTube Embed / URL)</label><input name="videoUrl" value="https://www.youtube.com/embed/URUJD5NEXC8" /></div>
+                <div class="formfield"><label>เอกสารประกอบ (PDF)</label><input name="handout" value="ชีทสรุปประจำบท (PDF)" /></div>
+                <div class="formfield"><label>สถานะเริ่มต้น</label>
+                  <select name="locked">
+                    <option value="true">🔒 ล็อกไว้ก่อน (ครูค่อยปลดล็อก)</option>
+                    <option value="false">🔓 ปลดล็อกให้นักเรียนดูได้ทันที</option>
+                  </select>
+                </div>
+                <button type="submit">เพิ่มบทเรียนเข้าคอร์สคลิป ✦</button>
+              </form>
+            </div>
+          </div>`;
+        } else if (ct === 'hourly' && cur) {
+          const unpaidList = (cur.unpaidSessions || []).filter((s) => s.status === 'unpaid');
+          const dueSum = unpaidList.reduce((sum, s) => sum + Number(s.amount || 0), 0);
+          body = `
+          <div class="grid2">
+            <div class="card" style="display:grid;gap:12px">
+              <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+                <div><h2 style="margin:0">${cur.name}</h2><div class="muted small">จ่ายรายครั้ง · อัตรา ฿${cur.ratePerHour}/ชม.</div></div>
+                <span class="pill ${dueSum > 0 ? 'warn' : 'line'}">${dueSum > 0 ? `ค้างชำระ ฿${dueSum.toLocaleString('th-TH')}` : '✓ ไม่มียอดคงค้าง'}</span>
+              </div>
+              ${(cur.unpaidSessions || []).map((s) => `
+                <div class="mgr-lesson-row">
+                  <div><strong>${s.topic}</strong><div class="muted xs">${s.date} · ยอด ฿${s.amount.toLocaleString('th-TH')}</div></div>
+                  ${s.status === 'unpaid'
+                    ? `<button type="button" class="btnsmall" data-mark-hourly-paid="${s.id}">✓ รับชำระแล้ว (ล้างยอดค้าง)</button>`
+                    : '<span class="pill line">✓ ชำระแล้ว · ไม่มียอดคงค้าง</span>'}
+                </div>`).join('')}
+            </div>
+            <div class="card" style="display:grid;gap:10px;align-content:start">
+              <h3 style="margin:0">+ บันทึกยอดเรียนรายครั้งใหม่</h3>
+              <form id="addHourlyChargeForm" style="display:grid;gap:10px">
+                <div class="formfield"><label>หัวข้อที่สอน</label><input name="topic" required placeholder="เช่น ติวเข้มพันธุศาสตร์ 1.5 ชม." /></div>
+                <div class="formfield"><label>ยอดค่าเรียน (บาท)</label><input name="amount" type="number" required value="675" /></div>
+                <button type="submit">เพิ่มยอดค้างชำระรายครั้ง</button>
+              </form>
+            </div>
+          </div>`;
+        } else if (ct === 'package' && cur) {
+          body = `
+          <div class="card" style="display:grid;gap:14px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+              <div><h2 style="margin:0">${cur.name}</h2><div class="muted small">รองรับแพ็กเกจมาตรฐาน 10 / 20 / 30 ชม. · คงเหลือ ${cur.remain}/${cur.purchased} ชม.</div></div>
+              <span class="pill ${cur.paymentStatus === 'paid' ? 'line' : 'warn'}">${cur.paymentStatus === 'paid' ? '✓ ชำระแล้ว' : 'รอชำระ'}</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <span class="small muted">เปลี่ยนแพ็กเกจชั่วโมง:</span>
+              ${[10, 20, 30].map((hr) => `<button type="button" class="${cur.packageHours === hr ? '' : 'outline'} btnsmall" data-set-pkg-hr="${hr}">${hr} ชม.</button>`).join('')}
+              <button type="button" class="subtle btnsmall" id="togglePkgPaidBtn">${cur.paymentStatus === 'paid' ? 'เปลี่ยนเป็นรอชำระ' : '✓ กดยืนยันชำระแล้ว'}</button>
+            </div>
+          </div>`;
+        } else if (cur) {
+          body = `
+          <div class="card" style="display:grid;gap:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+              <div><h2 style="margin:0">${cur.name}</h2><div class="muted small">${cur.groupLabel} · ${cur.scheduleNote}</div></div>
+              <span class="pill line">✓ ชำระแล้ว</span>
+            </div>
+            <div class="notice">นักเรียนในคลาสกลุ่มจะเห็นตารางเรียนกลุ่ม ลิงก์ห้องเรียน และชั่วโมงคงเหลือ (${cur.remain}/${cur.purchased} ชม.) อัตโนมัติ</div>
+          </div>`;
+        }
+
+        return `
+        <div class="sectionhead">
+          <div>
+            <h1>จัดการคอร์สทั้ง 4 รูปแบบ</h1>
+            <div class="muted small">สลับเลือก <b>คอร์สคลิป</b> เพื่อดูหน้าตาเปลี่ยนเป็นโหมดบทเรียนวิดีโอและล็อก/ปลดล็อกแต่ละบทได้ทันที</div>
+          </div>
+          <a class="outline btnsmall" href="./preview.html" target="_blank">ดูผลฝั่งนักเรียน ↗</a>
+        </div>
+        <div class="dream-type-bar">
+          ${types.map(([id, lbl]) => `<button type="button" class="dream-type-tab ${ct === id ? 'active' : ''}" data-mgr-ctype="${id}">${lbl}</button>`).join('')}
+        </div>
+        ${body}`;
+      }
+
+      function examsView() {
+        const bank = tools.getExamBank ? tools.getExamBank() : [];
+        const sheetUrl = tools.getGoogleSheetExamUrl ? tools.getGoogleSheetExamUrl() : '';
+        const d = demo.examDraft;
+        const isTf = d.type === 'truefalse';
+        const isImg = d.type === 'image_break';
+        return `
+        <div class="sectionhead">
+          <div>
+            <h1>คลังข้อสอบ &amp; Google Sheets Engine</h1>
+            <div class="muted small">รองรับข้อสอบตัวเลือก (MCQ), ถูก/ผิด, ข้อสอบมีภาพคั่น พร้อม Serine AI อธิบายคำตอบ และเก็บผ่าน Google Sheet</div>
+          </div>
+          <span class="pill ${sheetUrl ? 'line' : 'warn'}">${sheetUrl ? '✓ เชื่อม Google Sheet แล้ว' : 'โหมดพรีวิว (พร้อมใส่ลิงก์ Google Sheet)'}</span>
+        </div>
+
+        <div class="card" style="margin-bottom:16px;display:flex;gap:10px;align-items:end;flex-wrap:wrap">
+          <div class="formfield" style="flex:1;min-width:260px;margin:0">
+            <label>Google Sheets Web App URL (ดูสคริปต์พร้อมใช้ที่ <code>apps-script/arewarin-exam-sheets.gs</code>)</label>
+            <input id="gsUrlInput" value="${sheetUrl}" placeholder="https://script.google.com/macros/s/.../exec (ประหยัดฐานข้อมูล)" />
+          </div>
+          <button type="button" class="btnsmall" id="saveGsUrlBtn">บันทึกการเชื่อมต่อ Google Sheet</button>
+        </div>
+
+        <div class="exam-builder-grid">
+          <div class="card" style="display:grid;gap:12px">
+            <h3 style="margin:0">✦ เพิ่มข้อสอบใหม่เข้าคลัง</h3>
+            <form id="addExamQForm" style="display:grid;gap:11px">
+              <div class="grid2">
+                <div class="formfield"><label>ประเภทข้อสอบ</label>
+                  <select id="exTypeSel" name="type">
+                    <option value="mcq" ${d.type === 'mcq' ? 'selected' : ''}>ตัวเลือก (MCQ 4 ช้อยส์)</option>
+                    <option value="truefalse" ${d.type === 'truefalse' ? 'selected' : ''}>ถูก / ผิด (True / False)</option>
+                    <option value="image_break" ${d.type === 'image_break' ? 'selected' : ''}>ข้อสอบมีภาพคั่น (ข้อความบน → ภาพ → คำถามล่าง)</option>
+                  </select>
+                </div>
+                <div class="formfield"><label>หมวดบทเรียน (เรื่อง)</label><input name="chapter" value="${d.chapter}" required /></div>
+              </div>
+              <div class="grid2">
+                <div class="formfield"><label>ประเภทสนามสอบ</label>
+                  <select name="examCategory">
+                    ${(tools.EXAM_CATEGORIES || ['A-Level', 'สอวน. ชีววิทยา', 'กลางภาค/ปลายภาค', 'ข้อสอบคัดเลือก']).map((c) => `<option value="${c}">${c}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="formfield"><label>ปี พ.ศ. &amp; ระดับความยาก</label>
+                  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+                    <input name="year" value="2569" placeholder="เช่น 2569" required />
+                    <select name="difficulty"><option value="easy">พื้นฐาน</option><option value="medium" selected>ปานกลาง</option><option value="hard">ยาก</option></select>
+                  </div>
+                </div>
+              </div>
+
+              <div class="formfield"><label>${isImg ? 'ข้อความโจทย์ส่วนบน (ก่อนภาพคั่น)' : 'ข้อความคำถาม'}</label><textarea name="stemTop" required>${d.stemTop}</textarea></div>
+
+              <div style="padding:12px;border-radius:16px;background:var(--surface-2);border:1px dashed var(--gold-border);display:grid;gap:9px">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+                  <strong class="small">🖼 ภาพคั่น / ภาพประกอบข้อสอบ ${isImg ? '(เปิดใช้งานอยู่)' : '(ใส่เพิ่มได้)'}</strong>
+                  <div style="display:flex;gap:6px">
+                    <button type="button" class="subtle btnsmall" id="useDnaImgBtn">ใช้ภาพ DNA</button>
+                    <button type="button" class="subtle btnsmall" id="useImmuneImgBtn">ใช้ภาพภูมิคุ้มกัน</button>
+                  </div>
+                </div>
+                <input name="imageUrl" id="exImgUrlInp" value="${isImg ? d.imageUrl : ''}" placeholder="วาง URL รูปภาพ หรืออัปโหลดไฟล์ด้านล่าง…" />
+                <input type="file" id="exImgFileInp" accept="image/*" />
+                <input name="imageCaption" value="${d.imageCaption}" placeholder="คำอธิบายใต้ภาพ (Caption)" />
+                ${isImg ? `<div class="formfield" style="margin:0"><label>คำถามส่วนล่าง (ใต้ภาพคั่น)</label><input name="stemBottom" value="${d.stemBottom}" placeholder="จากภาพด้านบน ข้อใดถูกต้อง?" /></div>` : ''}
+              </div>
+
+              ${isTf ? `
+                <div class="formfield"><label>คำตอบที่ถูกต้อง (ถูก / ผิด)</label>
+                  <select name="ans">
+                    <option value="0" ${d.ans === 0 ? 'selected' : ''}>✓ ถูก (True)</option>
+                    <option value="1" ${d.ans === 1 ? 'selected' : ''}>✕ ผิด (False)</option>
+                  </select>
+                </div>` : `
+                <div class="grid2">
+                  <div class="formfield"><label>ตัวเลือก A</label><input name="c0" value="${d.c0}" required /></div>
+                  <div class="formfield"><label>ตัวเลือก B</label><input name="c1" value="${d.c1}" required /></div>
+                  <div class="formfield"><label>ตัวเลือก C</label><input name="c2" value="${d.c2}" required /></div>
+                  <div class="formfield"><label>ตัวเลือก D</label><input name="c3" value="${d.c3}" required /></div>
+                </div>
+                <div class="grid2">
+                  <div class="formfield"><label>ข้อที่ถูก</label>
+                    <select name="ans"><option value="0">A</option><option value="1">B</option><option value="2">C</option><option value="3">D</option></select>
+                  </div>
+                  <div class="formfield"><label>เวลาทำข้อสอบชุดนี้ (นาที)</label><input name="timeLimitMin" type="number" value="${d.timeLimitMin}" min="1" max="180" /></div>
+                </div>`}
+
+              <div class="formfield"><label>เฉลยละเอียด (ใช้เป็นฐานข้อมูลให้ Serine AI อธิบายนักเรียน)</label><textarea name="exp" required>${d.exp}</textarea></div>
+              <div class="formfield"><label>ทริกจำเร็ว (Shortcut)</label><input name="shortcut" value="${d.shortcut}" /></div>
+              <button type="submit">✦ บันทึกข้อสอบลงคลัง &amp; Google Sheet</button>
+            </form>
+          </div>
+
+          <div class="exam-preview-stage">
+            <div style="display:flex;justify-content:space-between;align-items:center">
+              <h3 style="margin:0">คลังข้อสอบปัจจุบัน (${bank.length} ข้อ)</h3>
+              <a class="link small" href="./preview.html" target="_blank">ลองทำข้อสอบฝั่งนักเรียน ↗</a>
+            </div>
+            <div style="display:grid;gap:9px;max-height:620px;overflow-y:auto">
+              ${bank.map((q, idx) => `
+                <div class="exam-bank-item">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                    <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                      <span class="pill">ข้อ ${idx + 1} · ${q.chapter}</span>
+                      <span class="pill warn">พ.ศ. ${q.year || '2569'}</span>
+                      <span class="pill">${q.examCategory || 'A-Level'}</span>
+                      <span class="pill ${q.type === 'truefalse' ? 'line' : q.type === 'image_break' ? 'warn' : ''}">${q.type === 'truefalse' ? 'ถูก/ผิด' : q.type === 'image_break' ? 'มีภาพคั่น' : 'ตัวเลือก'}</span>
+                    </div>
+                    <button type="button" class="subtle btnsmall" data-del-exq="${q.id}">ลบ</button>
+                  </div>
+                  <div class="small" style="font-weight:700">${q.stemTop || q.q}</div>
+                  ${q.imageUrl ? `<img src="${q.imageUrl}" alt="preview" style="width:100%;max-height:110px;object-fit:contain;border-radius:10px;border:1px solid #e2ecf8;background:#fff" />` : ''}
+                  ${q.stemBottom ? `<div class="xs muted">${q.stemBottom}</div>` : ''}
+                </div>`).join('')}
+            </div>
+          </div>
+        </div>`;
+      }
+
+      function render() {
+        const pages = { dashboard: dashboardView, courses: coursesView, exams: examsView, students: studentsView, sessions: sessionsView, studio: studioView };
+        const nav = [
+          ['courses', 'คอร์ส 4 แบบ & คอร์สคลิป'],
+          ['exams', 'คลังข้อสอบ & Google Sheet'],
+          ['dashboard', 'ภาพรวม (Dashboard)'],
+          ['students', 'นักเรียน & รายงาน'],
+          ['sessions', 'ตารางสอน & เช็กชื่อ'],
+          ['studio', 'ส่งการ์ด LINE Studio']
+        ];
+        root.innerHTML = `
+        <div class="shell">
+          <aside class="sidebar">
+            <div class="logo">
+              <span class="logo-mark">✦</span>
+              <div>AreWarin Tutor<span class="logo-sub">Manager Demo Mode</span></div>
+            </div>
+            <nav class="navlist">
+              ${nav.map(([id, lbl]) => `<button type="button" class="navbtn ${demo.tab === id ? 'active' : ''}" data-nav="${id}"><span>${lbl}</span></button>`).join('')}
+            </nav>
+            <div class="sidefooter">
+              <strong>โหมดทดลองผู้สอน (Demo)</strong><br>
+              <a class="link xs" href="./preview.html">← กลับหน้าทดลองนักเรียน</a><br>
+              <a class="link xs" href="./manager.html">เปิดหน้าผู้สอนจริง →</a>
+            </div>
+          </aside>
+          <div class="workspace">
+            <header class="topbar">
+              <div class="topbar-left">
+                <span class="pill">● Demo Mode</span>
+                <button type="button" class="cmd-trigger" id="openCmdBtn"><span>🔍 ค้นหาด่วน</span><span class="cmd-kbd">Ctrl K</span></button>
+                <button type="button" class="cmd-trigger" id="topQrBtn"><span>✦ สแกน QR เช็กชื่อ</span></button>
+              </div>
+              <div class="actions">
+                <a class="link small" href="./preview.html">ดูแอปนักเรียน (Demo) ↗</a>
+              </div>
+            </header>
+            <main class="content">${(pages[demo.tab] || dashboardView)()}</main>
+          </div>
+        </div>`;
+
+        document.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => { demo.tab = b.dataset.nav; render(); }; });
+        const cmdBtn = document.getElementById('openCmdBtn'); if (cmdBtn) cmdBtn.onclick = openCmd;
+        ['topQrBtn', 'dashQrBtn', 'stQrBtn', 'seQrBtn'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = openQrScanner; });
+        document.querySelectorAll('[data-checkin]').forEach((b) => {
+          b.onclick = () => {
+            const se = demo.sessions.find((x) => x.id === b.dataset.checkin);
+            if (!se || se.checkedIn) return;
+            se.checkedIn = true;
+            demo.students[0].remain = Math.max(0, Math.round((demo.students[0].remain - 1.5) * 10) / 10);
+            toast(`✦ เช็กชื่อคลาส "${se.topic}" แล้ว + ส่งการ์ด LINE อัตโนมัติ (Demo)`);
+            render();
+          };
+        });
+        document.querySelectorAll('[data-rep-line]').forEach((b) => {
+          b.onclick = () => {
+            const st = demo.students.find((x) => x.id === b.dataset.repLine);
+            if (st) toast(`✦ ส่งการ์ดรายงานผู้ปกครองของ ${st.name} เข้า LINE แล้ว (Demo)`);
+          };
+        });
+        document.querySelectorAll('[data-rep-png]').forEach((b) => {
+          b.onclick = () => {
+            const st = demo.students.find((x) => x.id === b.dataset.repPng);
+            if (st && tools.downloadParentReportPng) {
+              tools.downloadParentReportPng({
+                studentName: st.name,
+                studentCode: st.code,
+                monthLabel: new Intl.DateTimeFormat('th-TH', { month: 'long', year: 'numeric' }).format(new Date()),
+                attendRate: st.attendRate,
+                usedHours: st.purchased - st.remain,
+                remainHours: st.remain,
+                courses: [{ name: st.course, remain: st.remain, purchased: st.purchased }],
+                comment: 'ตั้งใจเรียนและมีพัฒนาการที่ดีอย่างต่อเนื่อง'
+              });
+              toast(`ดาวน์โหลดรายงานผู้ปกครอง (PNG) ของ ${st.name} แล้ว`);
+            }
+          };
+        });
+        const stTheme = document.getElementById('stTheme');
+        if (stTheme) {
+          stTheme.onchange = () => { demo.cardDraft.theme = stTheme.value; render(); };
+          document.getElementById('stTitle').oninput = (e) => { demo.cardDraft.title = e.target.value; render(); };
+          document.getElementById('stSub').oninput = (e) => { demo.cardDraft.subtitle = e.target.value; render(); };
+          document.getElementById('stBody').oninput = (e) => { demo.cardDraft.body = e.target.value; render(); };
+          document.getElementById('stSendBtn').onclick = () => toast('✦ ส่งการ์ด LINE Flex Card ถึงนักเรียน 2 คนแล้ว (Demo)');
+        }
+
+        // 4-Course Types & Video Course Lock Studio handlers
+        document.querySelectorAll('[data-mgr-ctype]').forEach((b) => { b.onclick = () => { demo.courseType = b.dataset.mgrCtype; render(); }; });
+        document.querySelectorAll('[data-toggle-lock]').forEach((b) => {
+          b.onclick = () => {
+            const list = tools.getCoursesV2();
+            const vc = list.find((c) => c.type === 'video');
+            const l = (vc?.lessons || []).find((x) => x.id === b.dataset.toggleLock);
+            if (l) {
+              l.locked = !l.locked;
+              tools.saveCoursesV2(list);
+              toast(l.locked ? `🔒 ล็อกบท EP.${l.ep} แล้ว (ฝั่งนักเรียนอัปเดตทันที)` : `🔓 ปลดล็อกบท EP.${l.ep} แล้ว!`);
+              render();
+            }
+          };
+        });
+        const ulAll = document.getElementById('unlockAllVidBtn');
+        if (ulAll) ulAll.onclick = () => { const list = tools.getCoursesV2(); const vc = list.find((c) => c.type === 'video'); (vc?.lessons || []).forEach((l) => { l.locked = false; }); tools.saveCoursesV2(list); toast('🔓 ปลดล็อกทุกบทเรียนแล้ว!'); render(); };
+        const lk4 = document.getElementById('lockAfter2Btn');
+        if (lk4) lk4.onclick = () => { const list = tools.getCoursesV2(); const vc = list.find((c) => c.type === 'video'); (vc?.lessons || []).forEach((l) => { l.locked = l.ep >= 4; }); tools.saveCoursesV2(list); toast('🔒 ล็อกบทเรียนตั้งแต่ EP.4 เป็นต้นไปแล้ว'); render(); };
+        const avf = document.getElementById('addVideoLessonForm');
+        if (avf) avf.onsubmit = (e) => {
+          e.preventDefault();
+          const list = tools.getCoursesV2();
+          const vc = list.find((c) => c.type === 'video');
+          if (vc) {
+            vc.lessons = vc.lessons || [];
+            vc.lessons.push({
+              id: 'vl_' + Date.now(),
+              ep: vc.lessons.length + 1,
+              chapter: avf.elements.chapter.value.trim(),
+              title: avf.elements.title.value.trim(),
+              duration: avf.elements.duration.value.trim(),
+              videoUrl: avf.elements.videoUrl.value.trim() || 'https://www.youtube.com/embed/URUJD5NEXC8',
+              handout: avf.elements.handout.value.trim(),
+              locked: avf.elements.locked.value === 'true',
+              watched: false
+            });
+            tools.saveCoursesV2(list);
+            toast('✦ เพิ่มบทเรียนวิดีโอใหม่เข้าคอร์สคลิปแล้ว!');
+            render();
+          }
+        };
+        document.querySelectorAll('[data-mark-hourly-paid]').forEach((b) => {
+          b.onclick = () => {
+            const list = tools.getCoursesV2();
+            const hc = list.find((c) => c.type === 'hourly');
+            const s = (hc?.unpaidSessions || []).find((x) => x.id === b.dataset.markHourlyPaid);
+            if (s) { s.status = 'paid'; if (!(hc.unpaidSessions || []).some((x) => x.status === 'unpaid')) hc.paymentStatus = 'paid'; tools.saveCoursesV2(list); toast('✓ บันทึกชำระรายชั่วโมงแล้ว — ฝั่งนักเรียนขึ้น "ไม่มียอดคงค้าง"'); render(); }
+          };
+        });
+        const ahcf = document.getElementById('addHourlyChargeForm');
+        if (ahcf) ahcf.onsubmit = (e) => {
+          e.preventDefault();
+          const list = tools.getCoursesV2();
+          const hc = list.find((c) => c.type === 'hourly');
+          if (hc) {
+            hc.unpaidSessions = hc.unpaidSessions || [];
+            hc.unpaidSessions.unshift({ id: 'hs_' + Date.now(), date: 'วันนี้', topic: ahcf.elements.topic.value.trim(), amount: Number(ahcf.elements.amount.value || 450), status: 'unpaid' });
+            hc.paymentStatus = 'unpaid';
+            tools.saveCoursesV2(list);
+            toast('เพิ่มยอดค้างชำระรายครั้งแล้ว');
+            render();
+          }
+        };
+        document.querySelectorAll('[data-set-pkg-hr]').forEach((b) => {
+          b.onclick = () => {
+            const list = tools.getCoursesV2();
+            const pc = list.find((c) => c.type === 'package');
+            if (pc) { const hr = Number(b.dataset.setPkgHr); pc.packageHours = hr; pc.purchased = hr; pc.remain = Math.min(hr, pc.remain || hr); pc.name = `ชีววิทยา ม.ปลาย เข้มข้น (แพ็กเกจ ${hr} ชม.)`; tools.saveCoursesV2(list); toast(`เปลี่ยนเป็นแพ็กเกจ ${hr} ชม. แล้ว`); render(); }
+          };
+        });
+        const tPkgPaid = document.getElementById('togglePkgPaidBtn');
+        if (tPkgPaid) tPkgPaid.onclick = () => {
+          const list = tools.getCoursesV2();
+          const pc = list.find((c) => c.type === 'package');
+          if (pc) { pc.paymentStatus = pc.paymentStatus === 'paid' ? 'unpaid' : 'paid'; tools.saveCoursesV2(list); toast(pc.paymentStatus === 'paid' ? '✓ เปลี่ยนสถานะเป็น ชำระแล้ว' : 'เปลี่ยนเป็น รอชำระ'); render(); }
+        };
+
+        // Exam Builder & Google Sheets Sync handlers
+        const saveGs = document.getElementById('saveGsUrlBtn');
+        if (saveGs) saveGs.onclick = () => { tools.saveGoogleSheetExamUrl(document.getElementById('gsUrlInput').value); toast('✦ บันทึก Google Sheets Web App URL แล้ว'); render(); };
+        const exType = document.getElementById('exTypeSel');
+        if (exType) exType.onchange = () => { demo.examDraft.type = exType.value; render(); };
+        const uDna = document.getElementById('useDnaImgBtn'); if (uDna) uDna.onclick = () => { demo.examDraft.type = 'image_break'; demo.examDraft.imageUrl = tools.DNA_FORK_SVG_DATA; render(); };
+        const uImm = document.getElementById('useImmuneImgBtn'); if (uImm) uImm.onclick = () => { demo.examDraft.type = 'image_break'; demo.examDraft.imageUrl = tools.IMMUNE_PATH_SVG_DATA; render(); };
+        const imgFile = document.getElementById('exImgFileInp');
+        if (imgFile) imgFile.onchange = () => {
+          const f = imgFile.files?.[0];
+          if (!f) return;
+          const reader = new FileReader();
+          reader.onload = () => { const inp = document.getElementById('exImgUrlInp'); if (inp) inp.value = reader.result; demo.examDraft.imageUrl = reader.result; toast('โหลดภาพประกอบเรียบร้อย ✦'); };
+          reader.readAsDataURL(f);
+        };
+        const aqf = document.getElementById('addExamQForm');
+        if (aqf) aqf.onsubmit = async (e) => {
+          e.preventDefault();
+          const fd = new FormData(aqf);
+          const qType = fd.get('type');
+          const res = await tools.addExamQuestionToSheet({
+            type: qType,
+            chapter: fd.get('chapter'),
+            examCategory: fd.get('examCategory') || 'A-Level',
+            year: fd.get('year') || '2569',
+            difficulty: fd.get('difficulty') || 'medium',
+            stemTop: fd.get('stemTop'),
+            imageUrl: fd.get('imageUrl') || '',
+            imageCaption: fd.get('imageCaption') || '',
+            stemBottom: fd.get('stemBottom') || '',
+            choices: qType === 'truefalse' ? ['ถูก (True)', 'ผิด (False)'] : [fd.get('c0'), fd.get('c1'), fd.get('c2'), fd.get('c3')],
+            ans: Number(fd.get('ans') || 0),
+            exp: fd.get('exp'),
+            shortcut: fd.get('shortcut') || '',
+            timeLimitMin: Number(fd.get('timeLimitMin') || 12)
+          });
+          toast(res.storage === 'google-sheets' ? '✦ บันทึกข้อสอบขึ้น Google Sheet สำเร็จ!' : '✦ บันทึกข้อสอบลงคลังแล้ว (พร้อมเล่นในหน้าสนามสอบนักเรียนทันที)');
+          render();
+        };
+        document.querySelectorAll('[data-del-exq]').forEach((b) => {
+          b.onclick = () => {
+            const next = tools.getExamBank().filter((x) => x.id !== b.dataset.delExq);
+            tools.saveExamBankLocal(next);
+            toast('ลบข้อสอบออกจากคลังแล้ว');
+            render();
+          };
+        });
+      }
+
+      document.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openCmd(); }
+        else if (e.key === 'Escape') { document.getElementById('cmdPalette')?.remove(); document.getElementById('qrDemoScan')?.remove(); }
+      });
+
+      render();
+    })();
+  </script>
+</body>
+</html>

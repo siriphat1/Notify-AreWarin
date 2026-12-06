@@ -1,0 +1,18 @@
+{
+  "name": "AreWarin Tutor · สมุดการเรียนนักเรียน",
+  "short_name": "AreWarin",
+  "description": "ระบบสมุดการเรียน ปฏิทินคลาส โฟกัสทบทวน และแจ้งเตือน LINE OA สำหรับนักเรียน AreWarin Tutor",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#dbeeff",
+  "theme_color": "#dbeeff",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

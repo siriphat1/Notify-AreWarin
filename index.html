@@ -3,18 +3,30 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>AreWarin Tutor OS · Manager</title>
-  <meta name="description" content="AreWarin Tutor OS — ระบบจัดการนักเรียน คอร์สและชั่วโมงเรียน" />
+  <meta name="theme-color" content="#dbeeff" />
+  <meta name="awt-default-auth" content="line" />
+  <title>AreWarin Tutor · Student Portal</title>
+  <meta name="description" content="AreWarin Tutor — สมุดการเรียนนักเรียน ปฏิทินตารางเรียนรายเดือน และแจ้งเตือนผ่าน LINE" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./student.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
   <script src="./config.js" defer></script>
-  <script src="./app.js" defer></script>
+  <script src="./lib/awt-tools.js" defer></script>
+  <script src="./student-portal.js" defer></script>
 </head>
 <body>
-  <div id="app"><div class="loading"><div class="spin"></div>กำลังเปิด AreWarin Tutor OS…</div></div>
-  <div id="toast" aria-live="polite" role="status"></div>
+  <div id="student-app">
+    <div class="st-loading">
+      <div class="st-loader-mark">✦</div>
+      <div class="st-spin"></div>
+      <div>กำลังเปิดสมุดการเรียน AreWarin Tutor…</div>
+    </div>
+  </div>
+  <div id="student-toast" role="status" aria-live="polite"></div>
 </body>
 </html>

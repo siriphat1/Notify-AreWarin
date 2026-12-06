@@ -1,20 +1,32 @@
 <!doctype html>
 <html lang="th">
 <head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="theme-color" content="#f4f8f6" />
-<title>พื้นที่นักเรียน · AreWarin Tutor</title>
-<link rel="preconnect" href="https://fonts.googleapis.com" />
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
-<link rel="stylesheet" href="./student.css" />
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
-<script src="./config.js" defer></script>
-<script src="./student.js" defer></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#dbeeff" />
+  <meta name="awt-default-auth" content="email" />
+  <title>AreWarin Tutor · Student Portal</title>
+  <meta name="description" content="AreWarin Tutor — สมุดการเรียนนักเรียนด้วยอีเมล พร้อมปฏิทินตารางเรียนรายเดือน" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./student.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
+  <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
+  <script src="./config.js" defer></script>
+  <script src="./lib/awt-tools.js" defer></script>
+  <script src="./student-portal.js" defer></script>
 </head>
 <body>
-<div id="student-app"><div class="loading">กำลังเปิดพื้นที่นักเรียน…</div></div>
-<div id="student-toast" role="status" aria-live="polite"></div>
+  <div id="student-app">
+    <div class="st-loading">
+      <div class="st-loader-mark">✦</div>
+      <div class="st-spin"></div>
+      <div>กำลังเปิดสมุดการเรียน AreWarin Tutor…</div>
+    </div>
+  </div>
+  <div id="student-toast" role="status" aria-live="polite"></div>
 </body>
 </html>

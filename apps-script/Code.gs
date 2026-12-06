@@ -1,0 +1,205 @@
+/**
+ * ============================================================================
+ * AreWarin Tutor Super-App — Google Apps Script Backend (Code.gs)
+ * Zero-Cost Google Sheets Database for:
+ *   1) ExamBank (คลังข้อสอบ: MCQ / ถูก-ผิด / มีภาพคั่น / แยกเรื่อง / พ.ศ. / ประเภทสนาม)
+ *   2) ExamAttempts (ประวัติการสอบ & คะแนน & เวลาทำข้อสอบของนักเรียน)
+ *   3) DailyBioArchive (คลังชีววิทยารายวันเพิ่มเติมโดยครู)
+ *
+ * วิธีติดตั้ง (1 นาที):
+ *   1. เปิด Google Sheet ใหม่ -> เมนู Extensions (ส่วนขยาย) -> Apps Script
+ *   2. ลบโค้ดเดิมในไฟล์ Code.gs แล้ววางโค้ดนี้ทั้งหมด -> กด Save (Ctrl+S)
+ *   3. กด Deploy -> New deployment -> เลือกประเภท Web app
+ *      - Execute as: Me
+ *      - Who has access: Anyone
+ *   4. คัดลอก Web App URL (ลงท้ายด้วย /exec) ไปวางใน:
+ *      - config.js -> googleSheetExamUrl
+ *      - หรือ Vercel Env -> GOOGLE_SHEET_EXAM_WEBHOOK_URL
+ *   5. ทดสอบเปิด URL ตามด้วย ?action=health จะได้ {"ok":true,"service":"AreWarin Exam Sheets"}
+ * ============================================================================
+ */
+
+var EXAM_BANK_HEADERS = [
+  'id', 'examSet', 'examCategory', 'year', 'difficulty', 'type', 'chapter',
+  'stemTop', 'imageUrl', 'imageCaption', 'stemBottom', 'choicesJson',
+  'answer', 'explanation', 'shortcut', 'timeLimitMin', 'createdAt'
+];
+
+var EXAM_ATTEMPTS_HEADERS = [
+  'timestamp', 'studentCode', 'studentName', 'examSet', 'score', 'total', 'pct', 'timeSpentSec'
+];
+
+var DAILY_BIO_HEADERS = [
+  'id', 'topic', 'chapter', 'readTime', 'title', 'story', 'examHook', 'bioWordJson', 'quizJson', 'createdAt'
+];
+
+function getOrCreateSheet_(name, headers) {
+  var ss = SpreadsheetApp.getActiveSpreadsheet();
+  var sh = ss.getSheetByName(name);
+  if (!sh) {
+    sh = ss.insertSheet(name);
+    sh.appendRow(headers);
+    sh.setFrozenRows(1);
+    sh.getRange(1, 1, 1, headers.length).setFontWeight('bold').setBackground('#e8f2ff');
+  }
+  return sh;
+}
+
+function jsonOut_(obj) {
+  return ContentService
+    .createTextOutput(JSON.stringify(obj))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function sheetToObjects_(sh) {
+  var values = sh.getDataRange().getValues();
+  if (!values || values.length <= 1) return [];
+  var headers = values.shift();
+  return values.filter(function (row) { return row[0] !== '' && row[0] !== null; }).map(function (row) {
+    var obj = {};
+    for (var i = 0; i < headers.length; i++) {
+      obj[headers[i]] = row[i];
+    }
+    return obj;
+  });
+}
+
+function doGet(e) {
+  var action = (e && e.parameter && e.parameter.action) || 'list';
+
+  if (action === 'health') {
+    var bankShH = getOrCreateSheet_('ExamBank', EXAM_BANK_HEADERS);
+    var attShH = getOrCreateSheet_('ExamAttempts', EXAM_ATTEMPTS_HEADERS);
+    return jsonOut_({
+      ok: true,
+      service: 'AreWarin Exam Sheets',
+      examCount: Math.max(0, bankShH.getLastRow() - 1),
+      attemptCount: Math.max(0, attShH.getLastRow() - 1),
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  if (action === 'attempts') {
+    var attSh = getOrCreateSheet_('ExamAttempts', EXAM_ATTEMPTS_HEADERS);
+    return jsonOut_({ ok: true, attempts: sheetToObjects_(attSh) });
+  }
+
+  if (action === 'daily-bio') {
+    var bioSh = getOrCreateSheet_('DailyBioArchive', DAILY_BIO_HEADERS);
+    var items = sheetToObjects_(bioSh).map(function (o) {
+      try { o.bioWord = JSON.parse(o.bioWordJson || '{}'); } catch (err) { o.bioWord = {}; }
+      try { o.quiz = JSON.parse(o.quizJson || 'null'); } catch (err) { o.quiz = null; }
+      return o;
+    });
+    return jsonOut_({ ok: true, items: items });
+  }
+
+  var bankSh = getOrCreateSheet_('ExamBank', EXAM_BANK_HEADERS);
+  var questions = sheetToObjects_(bankSh).map(function (o) {
+    try { o.choices = JSON.parse(o.choicesJson || '[]'); } catch (err) { o.choices = []; }
+    o.ans = Number(o.answer || 0);
+    o.answer = o.ans;
+    o.exp = o.explanation || '';
+    o.year = String(o.year || '2569');
+    o.examCategory = o.examCategory || 'A-Level';
+    o.difficulty = o.difficulty || 'medium';
+    o.timeLimitMin = Number(o.timeLimitMin || 12);
+    return o;
+  });
+  return jsonOut_({ ok: true, questions: questions });
+}
+
+function appendQuestionRow_(bankSh, q) {
+  var id = q.id || ('exq_' + new Date().getTime() + '_' + Math.floor(Math.random() * 1000));
+  bankSh.appendRow([
+    id,
+    q.examSet || ((q.examCategory || 'A-Level') + ' พ.ศ. ' + (q.year || '2569')),
+    q.examCategory || 'A-Level',
+    String(q.year || '2569'),
+    q.difficulty || 'medium',
+    q.type || 'mcq',
+    q.chapter || 'ทั่วไป',
+    q.stemTop || q.q || '',
+    q.imageUrl || '',
+    q.imageCaption || '',
+    q.stemBottom || '',
+    JSON.stringify(q.choices || []),
+    Number(q.answer !== undefined ? q.answer : (q.ans || 0)),
+    q.explanation || q.exp || '',
+    q.shortcut || '',
+    Number(q.timeLimitMin || 12),
+    new Date().toISOString()
+  ]);
+  return id;
+}
+
+function doPost(e) {
+  var payload = {};
+  try {
+    payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+  } catch (err) {
+    return jsonOut_({ ok: false, error: 'Invalid JSON payload' });
+  }
+
+  var action = payload.action || 'add-question';
+
+  if (action === 'log-attempt') {
+    var attSh = getOrCreateSheet_('ExamAttempts', EXAM_ATTEMPTS_HEADERS);
+    attSh.appendRow([
+      new Date().toISOString(),
+      payload.studentCode || '',
+      payload.studentName || '',
+      payload.examSet || 'A-Level Mock',
+      Number(payload.score || 0),
+      Number(payload.total || 0),
+      Number(payload.pct || 0),
+      Number(payload.timeSpentSec || 0)
+    ]);
+    return jsonOut_({ ok: true, saved: 'attempt' });
+  }
+
+  if (action === 'delete-question' && payload.id) {
+    var delSh = getOrCreateSheet_('ExamBank', EXAM_BANK_HEADERS);
+    var rows = delSh.getDataRange().getValues();
+    for (var r = rows.length - 1; r >= 1; r--) {
+      if (String(rows[r][0]) === String(payload.id)) {
+        delSh.deleteRow(r + 1);
+        return jsonOut_({ ok: true, deleted: payload.id });
+      }
+    }
+    return jsonOut_({ ok: false, error: 'Question ID not found' });
+  }
+
+  if (action === 'bulk-import' && Array.isArray(payload.questions)) {
+    var bulkSh = getOrCreateSheet_('ExamBank', EXAM_BANK_HEADERS);
+    var ids = [];
+    for (var k = 0; k < payload.questions.length; k++) {
+      ids.push(appendQuestionRow_(bulkSh, payload.questions[k]));
+    }
+    return jsonOut_({ ok: true, saved: 'bulk', count: ids.length, ids: ids });
+  }
+
+  if (action === 'add-daily-bio' && payload.item) {
+    var bioSh = getOrCreateSheet_('DailyBioArchive', DAILY_BIO_HEADERS);
+    var it = payload.item;
+    var bioId = it.id || ('bio_' + new Date().getTime());
+    bioSh.appendRow([
+      bioId,
+      it.topic || 'exam',
+      it.chapter || 'ทั่วไป',
+      it.readTime || '1 นาที',
+      it.title || '',
+      it.story || '',
+      it.examHook || '',
+      JSON.stringify(it.bioWord || {}),
+      JSON.stringify(it.quiz || null),
+      new Date().toISOString()
+    ]);
+    return jsonOut_({ ok: true, saved: 'daily-bio', id: bioId });
+  }
+
+  var bankSh = getOrCreateSheet_('ExamBank', EXAM_BANK_HEADERS);
+  var q = payload.question || payload;
+  var newId = appendQuestionRow_(bankSh, q);
+  return jsonOut_({ ok: true, saved: 'question', id: newId });
+}
