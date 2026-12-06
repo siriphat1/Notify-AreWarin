@@ -2,7 +2,7 @@
 -- FIRST change the teacher email in the last DO $owner$ block near the end.
 -- This file changes only public.awt_* objects and awt_* functions.
 begin;
-create function public.awt_is_org_staff(org uuid) returns boolean language sql stable security definer set search_path = '' as $$ select exists(select 1 from public.awt_staff_members s where s.organization_id=org and s.user_id=(select auth.uid())) $$;
+create or replace function public.awt_is_org_staff(org uuid) returns boolean language sql stable security definer set search_path = '' as $$ select exists(select 1 from public.awt_staff_members s where s.organization_id=org and s.user_id=(select auth.uid())) $$;
 revoke all on function public.awt_is_org_staff(uuid) from public;
 grant execute on function public.awt_is_org_staff(uuid) to authenticated;
 drop policy if exists staff_read_org on public.awt_organizations;
@@ -118,27 +118,33 @@ grant insert, update on public.awt_leave_requests to authenticated;
 grant insert, update on public.awt_announcements to authenticated;
 grant insert, update on public.awt_invoices to authenticated;
 
--- Change only the following example email to your REAL teacher Auth email.
+-- Auto-assign Owner: matches v_owner_email first, or falls back to the first user in auth.users.
+-- If no user exists yet, policies still commit cleanly (run 06_GRANT_OWNER_BY_EMAIL.sql later).
 do $owner$
 declare
   v_owner_email text := 'arewarin.biology@gmail.com';
   v_owner_id uuid;
   v_org_id uuid;
 begin
-  if v_owner_email = 'REPLACE_WITH_YOUR_EMAIL@example.com' then
-    raise exception 'Edit the v_owner_email line to your teacher login email before running.';
-  end if;
-  select id into v_owner_id from auth.users
-  where lower(email)=lower(trim(v_owner_email)) limit 1;
-  if v_owner_id is null then
-    raise exception 'Teacher account not found. Create it in Authentication > Users first.';
-  end if;
   select id into v_org_id from public.awt_organizations
   where name='AreWarin Tutor' order by created_at limit 1;
   if v_org_id is null then
     insert into public.awt_organizations(name) values('AreWarin Tutor')
     returning id into v_org_id;
   end if;
+
+  select id into v_owner_id from auth.users
+  where lower(email)=lower(trim(v_owner_email)) limit 1;
+
+  if v_owner_id is null then
+    select id into v_owner_id from auth.users order by created_at asc limit 1;
+  end if;
+
+  if v_owner_id is null then
+    raise notice 'RLS policies installed! No user in auth.users yet — create teacher in Authentication > Users, then run 06_GRANT_OWNER_BY_EMAIL.sql.';
+    return;
+  end if;
+
   insert into public.awt_staff_members(organization_id,user_id,role)
   values(v_org_id,v_owner_id,'owner')
   on conflict(organization_id,user_id) do update set role='owner';

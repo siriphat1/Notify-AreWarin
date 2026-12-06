@@ -13,7 +13,7 @@ window.AWT_CONFIG = Object.freeze({
   // Serine AI Analytics Endpoint (ใส่ GEMINI_API_KEY หรือ OPENAI_API_KEY ใน Vercel Env หรือใส่ผ่านโหมดผู้ดูแลระบบ)
   serineAiEndpoint: '/api/serine-ai',
   serineAiProvider: 'gemini',
-  serineAiModel: 'gemini-2.5-flash',
+  serineAiModel: 'gemini-3.5-flash-lite',
   // Google Sheets Web App URL สำหรับเก็บคลังข้อสอบ ประวัติการสอบ และชีววิทยารายวัน (ดูไฟล์ apps-script/Code.gs)
   googleSheetExamUrl: ''
 });

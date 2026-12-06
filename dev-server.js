@@ -11,6 +11,17 @@ const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const ROOT = __dirname;
 
+// Auto-load local .env.local / .env (gitignored, never exposed to browser)
+for (const envFile of ['.env.local', '.env']) {
+  const ep = path.join(ROOT, envFile);
+  if (fs.existsSync(ep)) {
+    for (const line of fs.readFileSync(ep, 'utf8').split(/\r?\n/)) {
+      const m = line.match(/^\s*([A-Z0-9_]+)\s*=\s*(.*)\s*$/);
+      if (m && !process.env[m[1]]) process.env[m[1]] = m[2].replace(/^['"]|['"]$/g, '');
+    }
+  }
+}
+
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
@@ -136,8 +147,17 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    // Serve static files safely inside ROOT
-    const relPath = pathname === '/' ? 'index.html' : pathname.replace(/^\/+/, '');
+    // Serve static files safely inside ROOT (with Vercel-compatible clean URLs)
+    const CLEAN_ROUTES = {
+      '/': 'index.html',
+      '/manager': 'manager.html',
+      '/manager/': 'manager.html',
+      '/admin': 'manager.html',
+      '/teacher': 'manager.html',
+      '/manager-demo': 'manager-demo.html',
+      '/preview': 'preview.html'
+    };
+    const relPath = CLEAN_ROUTES[pathname] || pathname.replace(/^\/+/, '');
     const fullPath = path.resolve(ROOT, relPath);
     if (!fullPath.startsWith(ROOT)) {
       res.writeHead(403);

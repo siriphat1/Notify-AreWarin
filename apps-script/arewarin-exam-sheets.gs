@@ -2,9 +2,10 @@
  * ============================================================================
  * AreWarin Tutor Super-App — Google Apps Script Backend (Code.gs)
  * Zero-Cost Google Sheets Database for:
- *   1) ExamBank (คลังข้อสอบ: MCQ / ถูก-ผิด / มีภาพคั่น / แยกเรื่อง / พ.ศ. / ประเภทสนาม)
- *   2) ExamAttempts (ประวัติการสอบ & คะแนน & เวลาทำข้อสอบของนักเรียน)
- *   3) DailyBioArchive (คลังชีววิทยารายวันเพิ่มเติมโดยครู)
+ *   1) AttendanceLog (บันทึกเวลาเรียน เช็กชื่อ เข้า-ออก และชั่วโมงคงเหลือของนักเรียน)
+ *   2) ExamBank (คลังข้อสอบ: MCQ / ถูก-ผิด / มีภาพคั่น / แยกเรื่อง / พ.ศ. / ประเภทสนาม)
+ *   3) ExamAttempts (ประวัติการสอบ & คะแนน & เวลาทำข้อสอบของนักเรียน)
+ *   4) DailyBioArchive (คลังชีววิทยารายวันเพิ่มเติมโดยครู)
  *
  * วิธีติดตั้ง (1 นาที):
  *   1. เปิด Google Sheet ใหม่ -> เมนู Extensions (ส่วนขยาย) -> Apps Script
@@ -15,9 +16,14 @@
  *   4. คัดลอก Web App URL (ลงท้ายด้วย /exec) ไปวางใน:
  *      - config.js -> googleSheetExamUrl
  *      - หรือ Vercel Env -> GOOGLE_SHEET_EXAM_WEBHOOK_URL
- *   5. ทดสอบเปิด URL ตามด้วย ?action=health จะได้ {"ok":true,"service":"AreWarin Exam Sheets"}
+ *   5. ทดสอบเปิด URL ตามด้วย ?action=health จะได้ {"ok":true,"service":"AreWarin Super-App Sheets"}
  * ============================================================================
  */
+
+var ATTENDANCE_LOG_HEADERS = [
+  'timestamp', 'lessonDate', 'studentCode', 'studentName', 'courseName',
+  'sessionTopic', 'status', 'checkIn', 'checkOut', 'hours', 'remainingHours', 'note'
+];
 
 var EXAM_BANK_HEADERS = [
   'id', 'examSet', 'examCategory', 'year', 'difficulty', 'type', 'chapter',
@@ -68,15 +74,22 @@ function doGet(e) {
   var action = (e && e.parameter && e.parameter.action) || 'list';
 
   if (action === 'health') {
+    var logShH = getOrCreateSheet_('AttendanceLog', ATTENDANCE_LOG_HEADERS);
     var bankShH = getOrCreateSheet_('ExamBank', EXAM_BANK_HEADERS);
     var attShH = getOrCreateSheet_('ExamAttempts', EXAM_ATTEMPTS_HEADERS);
     return jsonOut_({
       ok: true,
-      service: 'AreWarin Exam Sheets',
+      service: 'AreWarin Super-App Sheets',
+      attendanceCount: Math.max(0, logShH.getLastRow() - 1),
       examCount: Math.max(0, bankShH.getLastRow() - 1),
       attemptCount: Math.max(0, attShH.getLastRow() - 1),
       timestamp: new Date().toISOString()
     });
+  }
+
+  if (action === 'attendance') {
+    var logSh = getOrCreateSheet_('AttendanceLog', ATTENDANCE_LOG_HEADERS);
+    return jsonOut_({ ok: true, records: sheetToObjects_(logSh) });
   }
 
   if (action === 'attempts') {
@@ -133,6 +146,24 @@ function appendQuestionRow_(bankSh, q) {
   return id;
 }
 
+function appendAttendanceRow_(logSh, r) {
+  var stLabel = r.status === 'present' ? 'มาเรียน' : r.status === 'excused' ? 'ลา' : r.status === 'absent' ? 'ขาด' : (r.status || 'มาเรียน');
+  logSh.appendRow([
+    r.timestamp || new Date().toISOString(),
+    r.lessonDate || '',
+    r.studentCode || '',
+    r.studentName || '',
+    r.courseName || '',
+    r.sessionTopic || '',
+    stLabel,
+    r.checkIn || '',
+    r.checkOut || '',
+    Number(r.hours || 0),
+    r.remainingHours !== undefined && r.remainingHours !== '' ? Number(r.remainingHours) : '',
+    r.note || ''
+  ]);
+}
+
 function doPost(e) {
   var payload = {};
   try {
@@ -142,6 +173,20 @@ function doPost(e) {
   }
 
   var action = payload.action || 'add-question';
+
+  if (action === 'log-attendance') {
+    var logSh = getOrCreateSheet_('AttendanceLog', ATTENDANCE_LOG_HEADERS);
+    appendAttendanceRow_(logSh, payload.record || payload);
+    return jsonOut_({ ok: true, saved: 'attendance' });
+  }
+
+  if (action === 'sync-attendance-bulk' && Array.isArray(payload.records)) {
+    var bulkLogSh = getOrCreateSheet_('AttendanceLog', ATTENDANCE_LOG_HEADERS);
+    for (var b = 0; b < payload.records.length; b++) {
+      appendAttendanceRow_(bulkLogSh, payload.records[b]);
+    }
+    return jsonOut_({ ok: true, saved: 'attendance-bulk', count: payload.records.length });
+  }
 
   if (action === 'log-attempt') {
     var attSh = getOrCreateSheet_('ExamAttempts', EXAM_ATTEMPTS_HEADERS);

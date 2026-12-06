@@ -354,7 +354,11 @@ function shell(inner) {
   ${state.modal ? dialog() : ''}`;
 }
 
+let authMode = 'signin';
+let diagReport = null;
+
 function authView(msg = '') {
+  const isSignUp = authMode === 'signup';
   root.innerHTML = `
   <div class="auth-split">
     <section class="auth-showcase">
@@ -363,54 +367,60 @@ function authView(msg = '') {
       <div class="showcase-top">
         <div class="showcase-brand">
           <span class="showcase-mark">✦</span>
-          <span>AreWarin Tutor</span>
+          <span>AreWarin Tutor OS 4.0</span>
         </div>
-        <span class="showcase-pill">Pearl · Sky · Champagne</span>
+        <span class="showcase-pill">Pearl · Sapphire · Champagne</span>
       </div>
 
       <div class="showcase-copy">
-        <h1>ยกระดับสถาบันกวดวิชา<br>ด้วยระบบอัจฉริยะครบวงจร</h1>
-        <p>บริหารนักเรียน คอร์สเรียน ตารางสอน หักชั่วโมงอัตโนมัติ และส่งการ์ดแจ้งเตือน LINE Flex Card สวยงามถึงผู้ปกครองและนักเรียนได้ในคลิกเดียว</p>
+        <h1>ศูนย์บัญชาการสถาบันกวดวิชา<br>ยุคใหม่ ครบจบในระบบเดียว</h1>
+        <p>บริหารนักเรียน คอร์ส 4 รูปแบบ & คอร์สคลิป, คลังข้อสอบ Google Sheets, สมาชิก VIP & คูปอง, Serine AI และส่งการ์ด LINE Flex Card ได้ในคลิกเดียว</p>
         <div class="showcase-features">
-          <span class="showcase-chip">✦ การ์ดสรุปหลังเรียนอัตโนมัติ</span>
-          <span class="showcase-chip">✦ เตือนคลาสก่อนเริ่ม 1 วัน / 1 ชม.</span>
-          <span class="showcase-chip">✦ สตูดิโอออกแบบการ์ด LINE</span>
+          <span class="showcase-chip">✦ คอร์ส 4 แบบ + ล็อก/ปลดล็อกคลิป</span>
+          <span class="showcase-chip">✦ คลังข้อสอบ Google Sheets ฟรี 0 บาท</span>
+          <span class="showcase-chip">✦ Serine AI + การ์ดแจ้งเตือน LINE</span>
         </div>
       </div>
 
       <div class="showcase-cards">
         <div class="glass-mini-card">
           <div class="mini-card-head">
-            <span>✦ LINE FLEX CARD</span>
-            <span>LEARNING RECORD</span>
+            <span>✦ SUPER-APP COMMAND</span>
+            <span>LIVE SYNC</span>
           </div>
-          <div class="mini-card-title">บันทึกเวลาเรียนเรียบร้อย</div>
-          <div class="mini-card-sub">ชีววิทยา ม.ปลาย · บทที่ 3 พันธุศาสตร์</div>
+          <div class="mini-card-title">เชื่อมต่อหน้าแอปนักเรียนแบบเรียลไทม์</div>
+          <div class="mini-card-sub">QR เช็กชื่อ · ใบเสร็จ PNG · คูปอง PromptPay · คลังข้อสอบ</div>
           <div class="mini-bar"><div></div></div>
           <div style="display:flex;justify-content:space-between;font-size:11.5px;opacity:.9">
-            <span>บันทึกครั้งนี้ 1.5 ชม.</span>
-            <strong>คงเหลือ 14.5 ชม.</strong>
+            <span>Supabase RLS + Vercel</span>
+            <strong>พร้อม Deploy เว็บใหม่</strong>
           </div>
         </div>
         <div class="glass-mini-card">
-          <div class="mini-card-head"><span>REALTIME SYNC</span></div>
+          <div class="mini-card-head"><span>ZERO-COST EXAM DB</span></div>
           <div class="mini-stat-big">100%</div>
-          <div style="font-size:12px;opacity:.86;line-height:1.5">เชื่อมต่อ Supabase + LINE OA ปลอดภัยด้วยสิทธิ์ผู้สอน</div>
+          <div style="font-size:12px;opacity:.86;line-height:1.5">รองรับ Supabase + Google Sheets Code.gs + LINE OA ปลอดภัยด้วยสิทธิ์ Owner</div>
         </div>
       </div>
     </section>
 
     <section class="auth-panel">
       <div class="auth-panel-top">
-        <span class="purine-chip">✦ ขาวมุก–ฟ้าสกาย–ทองแชมเปญ</span>
+        <span class="purine-chip">✦ AreWarin Manager OS 4.0</span>
       </div>
 
       <div class="auth-card-modern">
-        <p class="eyebrow" style="color:var(--brand);margin-bottom:6px">TEACHER WORKSPACE</p>
-        <h1>ยินดีต้อนรับกลับ</h1>
-        <p class="muted small" style="margin-bottom:22px">เข้าสู่ระบบผู้สอนเพื่อจัดการตารางเรียนและส่งการ์ดแจ้งเตือน</p>
-        ${msg ? notice('ยังเข้าระบบไม่ได้', safe(msg)) : ''}
-        <form id="loginForm" style="margin-top:16px">
+        <p class="eyebrow" style="color:var(--brand);margin-bottom:6px">TEACHER & OWNER WORKSPACE</p>
+        <h1>${isSignUp ? 'สร้างบัญชีครูเจ้าของใหม่' : 'ยินดีต้อนรับกลับ'}</h1>
+        <p class="muted small" style="margin-bottom:8px">${isSignUp ? 'สำหรับเปิดเว็บไซต์ใหม่: สร้างบัญชีผู้สอนแล้วนำ SQL Owner ไปรันใน Supabase ครั้งเดียว' : 'เข้าสู่ระบบผู้สอนเพื่อจัดการตารางเรียน คอร์สคลิป ข้อสอบ และส่งการ์ด LINE'}</p>
+
+        <div class="auth-mode-tabs" role="tablist">
+          <button type="button" class="auth-mode-tab ${!isSignUp ? 'active' : ''}" id="tabAuthSignin">เข้าสู่ระบบ</button>
+          <button type="button" class="auth-mode-tab ${isSignUp ? 'active' : ''}" id="tabAuthSignup">สร้างบัญชีครูใหม่</button>
+        </div>
+
+        ${msg ? notice(isSignUp ? 'แจ้งเตือนการสมัคร' : 'ยังเข้าระบบไม่ได้', safe(msg)) : ''}
+        <form id="loginForm" style="margin-top:10px">
           <div class="formfield">
             <label for="email">อีเมลผู้สอน</label>
             <div class="input-icon-wrap">
@@ -419,14 +429,14 @@ function authView(msg = '') {
             </div>
           </div>
           <div class="formfield">
-            <label for="password">รหัสผ่าน</label>
+            <label for="password">รหัสผ่าน${isSignUp ? ' (อย่างน้อย 8 ตัวอักษร)' : ''}</label>
             <div class="input-icon-wrap has-right">
               <span class="input-ico">${icon('lock', 'ico ico-sm')}</span>
-              <input name="password" id="password" type="password" autocomplete="current-password" required placeholder="กรอกรหัสผ่านของคุณ" />
+              <input name="password" id="password" type="password" ${isSignUp ? 'minlength="8"' : ''} autocomplete="${isSignUp ? 'new-password' : 'current-password'}" required placeholder="กรอกรหัสผ่านของคุณ" />
               <button type="button" class="eye-btn" id="togglePass" aria-label="แสดงหรือซ่อนรหัสผ่าน">${icon('eye', 'ico ico-sm')}</button>
             </div>
           </div>
-          <button style="width:100%;min-height:48px;margin-top:4px" type="submit">เข้าสู่ระบบผู้สอน →</button>
+          <button style="width:100%;min-height:48px;margin-top:4px" type="submit">${isSignUp ? 'สร้างบัญชีครูเจ้าของ →' : 'เข้าสู่ระบบผู้สอน →'}</button>
         </form>
 
         <div class="auth-role-switch">
@@ -439,6 +449,9 @@ function authView(msg = '') {
       </div>
     </section>
   </div>`;
+
+  document.getElementById('tabAuthSignin').onclick = () => { authMode = 'signin'; authView(); };
+  document.getElementById('tabAuthSignup').onclick = () => { authMode = 'signup'; authView(); };
 
   const passInput = document.getElementById('password');
   const togglePass = document.getElementById('togglePass');
@@ -455,16 +468,31 @@ function authView(msg = '') {
     e.preventDefault();
     const submitBtn = form.querySelector('button[type=submit]');
     submitBtn.disabled = true;
-    submitBtn.textContent = 'กำลังเข้าสู่ระบบ…';
+    submitBtn.textContent = isSignUp ? 'กำลังสร้างบัญชี…' : 'กำลังเข้าสู่ระบบ…';
     const v = Object.fromEntries(new FormData(form));
     try {
+      if (isSignUp) {
+        const { data: suData, error: suErr } = await state.db.auth.signUp({
+          email: v.email,
+          password: v.password,
+          options: { emailRedirectTo: new URL('manager.html', location.href).href }
+        });
+        if (suErr) throw suErr;
+        if (suData?.session) {
+          await boot();
+        } else {
+          authMode = 'signin';
+          authView('สร้างบัญชีสำเร็จแล้ว! กรุณายืนยันอีเมลในกล่องจดหมาย (หรือกด Confirm User ใน Supabase → Authentication → Users) แล้วเข้าสู่ระบบได้เลย');
+        }
+        return;
+      }
       const { error } = await state.db.auth.signInWithPassword(v);
       if (error) throw error;
       await boot();
     } catch (err) {
       const rawMsg = String(err?.message || '');
       const friendly = /invalid login credentials/i.test(rawMsg)
-        ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง (ตรวจสอบว่าสร้างบัญชีผู้สอนใน Supabase → Authentication → Users แล้ว)'
+        ? 'อีเมลหรือรหัสผ่านไม่ถูกต้อง (หากเพิ่งเปิดเว็บใหม่ ให้กดแท็บ "สร้างบัญชีครูใหม่" ด้านบนได้เลย)'
         : /email not confirmed/i.test(rawMsg)
         ? 'อีเมลนี้ยังไม่ได้ยืนยัน กรุณากด Confirm User ใน Supabase → Authentication → Users'
         : rawMsg || 'ตรวจสอบอีเมลหรือรหัสผ่านอีกครั้ง';
@@ -525,7 +553,7 @@ async function fetchLineMeta() {
 }
 
 async function boot() {
-  root.innerHTML = '<div class="loading"><div class="loading-mark">✦</div><div class="spin"></div><div class="loading-text">กำลังโหลดข้อมูลจาก Supabase…</div></div>';
+  root.innerHTML = '<div class="loading"><div class="loading-card"><div class="loading-orb"><div class="loading-mark">✦</div></div><span class="loading-badge">✦ MANAGER OS 4.0</span><div class="loading-title">AreWarin Tutor</div><div class="loading-text">กำลังเชื่อมต่อข้อมูลสถาบันจาก Supabase…</div><div class="spin"></div></div></div>';
   try {
     const { data: who, error: whoErr } = await state.db.auth.getUser();
     if (whoErr) throw whoErr;
@@ -617,81 +645,54 @@ function dashboard() {
   const sentToday = state.notificationJobs.filter((j) => j.status === 'sent').length;
 
   return `
-  ${heading(
-    `${greetingTh()}, ${safe(state.org.name)}`,
-    'ภาพรวมระบบการสอน คลาสเรียน ชั่วโมงคงเหลือ และการแจ้งเตือน LINE Flex Card',
-    buttons([
-      btn('gotoCardStudio', `${icon('cardStudio', 'ico ico-sm')} ส่งการ์ด LINE`, '', 'line-cta'),
-      btn('newStudent', `${icon('plus', 'ico ico-sm')} เพิ่มนักเรียน`, '', '')
-    ])
-  )}
-  <div class="bento">
-    <section class="card dark span2">
-      <div class="eyebrow">AREWARIN TUTOR OS · V3.0</div>
-      <h1 style="margin:14px 0 8px;color:#fff">ระบบกวดวิชาและแจ้งเตือนการ์ดอัจฉริยะ</h1>
-      <p class="muted small" style="margin-bottom:20px;max-width:440px">
-        จัดการตารางเรียน หักชั่วโมงอัตโนมัติ พร้อมส่งการ์ด LINE Flex Card สวยงามให้นักเรียนและผู้ปกครองได้ทันที
-      </p>
+  <section class="mgr-v4-hero">
+    <div class="mgr-v4-hero-top">
+      <div>
+        <span class="mgr-v4-badge">✦ AREWARIN MANAGER OS 4.0 · LIVE COMMAND</span>
+        <h1 style="margin:12px 0 6px;color:#ffffff">${greetingTh()}, ${safe(state.org.name)}</h1>
+        <p style="margin:0;color:rgba(232,243,255,0.88);font-size:13.5px;max-width:560px">
+          ศูนย์บัญชาการสถาบันครบวงจร: คอร์ส 4 รูปแบบ & คอร์สคลิป, คลังข้อสอบ Google Sheets, สมาชิก VIP, Serine AI และส่งการ์ด LINE Flex Card
+        </p>
+      </div>
       <div class="actions">
-        ${btn('newSession', `${icon('plus', 'ico ico-sm')} สร้างคลาสใหม่`, '', 'light')}
-        ${btn('newEnrollment', 'ลงทะเบียนคอร์ส', '', 'glass')}
-        ${btn('gotoCardStudio', 'เปิดสตูดิโอการ์ด LINE', '', 'glass')}
+        ${btn('newStudent', `${icon('plus', 'ico ico-sm')} เพิ่มนักเรียน`, '', 'mgr-v4-dock-btn gold')}
+        ${btn('gotoCardStudio', `${icon('cardStudio', 'ico ico-sm')} ส่งการ์ด LINE`, '', 'mgr-v4-dock-btn')}
       </div>
-    </section>
+    </div>
+    <div class="mgr-v4-quickdock">
+      ${btn('newSession', `${icon('plus', 'ico ico-sm')} สร้างคลาสใหม่`, '', 'mgr-v4-dock-btn')}
+      <button type="button" class="mgr-v4-dock-btn" id="dashQrScanBtn">✦ สแกน QR เช็กชื่อ</button>
+      <button type="button" class="mgr-v4-dock-btn" data-nav="videoStudio">🎬 คอร์ส 4 แบบ & คลิป</button>
+      <button type="button" class="mgr-v4-dock-btn" data-nav="examSheets">📊 คลังข้อสอบ Sheet</button>
+      <button type="button" class="mgr-v4-dock-btn" data-nav="memberAdmin">👑 สมาชิก & AI Token</button>
+      <button type="button" class="mgr-v4-dock-btn" data-nav="settings">🩺 ตรวจสถานะระบบ</button>
+    </div>
+  </section>
 
-    <section class="card interactive">
-      <div class="kpi-head">
-        <div class="eyebrow">นักเรียนทั้งหมด</div>
-        <div class="kpi-icon">${icon('students')}</div>
-      </div>
-      <div class="metric">${list('students').length}</div>
-      <span class="muted small">ผูก LINE แล้ว ${linkedCount} คน</span>
-    </section>
+  <section class="mgr-v4-kpi-grid">
+    <div class="mgr-v4-kpi gem-sky" style="cursor:pointer" data-nav="students">
+      <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">👩‍🎓</span><span class="pill ok">LINE ${linkedCount} คน</span></div>
+      <div class="mgr-v4-kpi-val">${list('students').length}</div>
+      <div class="mgr-v4-kpi-lbl">นักเรียนทั้งหมด · ผูก LINE ${linkedCount} คน</div>
+    </div>
+    <div class="mgr-v4-kpi gem-mint" style="cursor:pointer" data-nav="courses">
+      <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">📚</span><span class="pill">${list('enrollments').length} ลงทะเบียน</span></div>
+      <div class="mgr-v4-kpi-val">${list('courses').length} คอร์ส</div>
+      <div class="mgr-v4-kpi-lbl">คอร์สเรียน & คลาสตามกำหนด ${activeSessions().length}</div>
+    </div>
+    <div class="mgr-v4-kpi gem-gold" style="cursor:pointer" data-nav="invoices">
+      <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">💳</span><span class="pill warn">${due.length} บิลค้าง</span></div>
+      <div class="mgr-v4-kpi-val">฿${money(dueSum)}</div>
+      <div class="mgr-v4-kpi-lbl">ค่าเรียนรอชำระ · แจ้งเตือน ${n.length} รายการ</div>
+    </div>
+    <div class="mgr-v4-kpi gem-royal" style="cursor:pointer" data-nav="notifications">
+      <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">💌</span><span class="pill line">LINE Flex</span></div>
+      <div class="mgr-v4-kpi-val">${sentToday}</div>
+      <div class="mgr-v4-kpi-lbl">การ์ด LINE ที่ส่งสำเร็จในระบบ</div>
+    </div>
+  </section>
 
-    <section class="card interactive">
-      <div class="kpi-head">
-        <div class="eyebrow">คอร์สเรียน</div>
-        <div class="kpi-icon info">${icon('courses')}</div>
-      </div>
-      <div class="metric">${list('courses').length}</div>
-      <span class="muted small">${list('enrollments').length} การลงทะเบียน</span>
-    </section>
-
-    <section class="card interactive">
-      <div class="kpi-head">
-        <div class="eyebrow">คลาสตามกำหนด</div>
-        <div class="kpi-icon">${icon('sessions')}</div>
-      </div>
-      <div class="metric">${activeSessions().length}</div>
-      <span class="muted small">ยังไม่ยกเลิก / รอสอน</span>
-    </section>
-
-    <section class="card interactive">
-      <div class="kpi-head">
-        <div class="eyebrow">รายการต้องติดตาม</div>
-        <div class="kpi-icon warn">${icon('notifications')}</div>
-      </div>
-      <div class="metric">${n.length}</div>
-      <span class="muted small">ชั่วโมงใกล้หมด / ลา / ค่าเรียน</span>
-    </section>
-
-    <section class="card interactive">
-      <div class="kpi-head">
-        <div class="eyebrow">ค่าเรียนรอชำระ</div>
-        <div class="kpi-icon danger">${icon('invoices')}</div>
-      </div>
-      <div class="metric">฿${money(dueSum)}</div>
-      <span class="muted small">${due.length} รายการรอตรวจสอบ</span>
-    </section>
-
-    <section class="card interactive">
-      <div class="kpi-head">
-        <div class="eyebrow">การ์ด LINE ที่ส่งแล้ว</div>
-        <div class="kpi-icon">${icon('send')}</div>
-      </div>
-      <div class="metric">${sentToday}</div>
-      <span class="muted small">ประวัติล่าสุดในระบบ</span>
-    </section>
+  <div class="bento">
 
     <section class="card span2">
       <div class="flex between" style="margin-bottom:12px">
@@ -1010,8 +1011,16 @@ function attendancePage() {
       ]);
     });
 
+  const hasSheet = !!(window.AWT_TOOLS?.getGoogleSheetExamUrl && window.AWT_TOOLS.getGoogleSheetExamUrl());
   return `
-  ${heading('ลงเวลาเรียน', 'เมื่อยืนยันการเข้าเรียน ระบบจะหักชั่วโมงอัตโนมัติและส่งการ์ดสรุปการเรียนสวยงามไปยัง LINE นักเรียน')}
+  ${heading(
+    'ลงเวลาเรียน (ซิงก์ Google Sheet อัตโนมัติ)',
+    'ทุกครั้งที่บันทึกเวลาเรียน ระบบจะหักชั่วโมงใน Supabase ส่งการ์ด LINE และบันทึกลงแท็บ AttendanceLog ใน Google Sheet ให้อัตโนมัติ',
+    buttons([
+      btn('syncAllAttendanceToSheet', '📊 ส่งประวัติทั้งหมดขึ้น Sheet', '', 'outline btnsmall'),
+      `<span class="pill ${hasSheet ? 'ok' : 'warn'}">${hasSheet ? '● Google Sheet พร้อมซิงก์' : 'ตั้ง URL Sheet ในเมนูคลังข้อสอบ'}</span>`
+    ])
+  )}
   ${table(['คลาส', 'คอร์ส', 'วันเวลา', 'บันทึกแล้ว', ''], rows)}
   <h2 style="margin:26px 0 12px">ประวัติลงเวลาเรียน</h2>
   ${table(['นักเรียน', 'คลาส', 'วันที่เรียนจริง', 'เวลาเข้า–ออก', 'ชั่วโมง', 'สถานะ', 'แจ้ง LINE'], histRows)}`;
@@ -1328,21 +1337,53 @@ function notificationsPage() {
 }
 
 function settingsPage() {
+  const sheetUrl = window.AWT_TOOLS?.getGoogleSheetExamUrl ? window.AWT_TOOLS.getGoogleSheetExamUrl() : (config.googleSheetExamUrl || '');
+  const diagCards = diagReport
+    ? `<div class="mgr-diag-grid">
+        ${diagReport
+          .map(
+            (item) => `
+          <div class="mgr-diag-card ${item.ok ? 'ok' : 'warn'}">
+            <div class="mgr-diag-head">
+              <span>${safe(item.label)}</span>
+              <span class="mgr-diag-dot"></span>
+            </div>
+            <div class="xs muted">${safe(item.detail)}</div>
+          </div>`
+          )
+          .join('')}
+      </div>`
+    : '<p class="muted xs" style="margin:8px 0 0">กดปุ่ม "ตรวจสถานะทั้งระบบ (Full Check)" เพื่อตรวจสอบ Supabase, API, Serine AI, Google Sheets และ LINE OA ครบในคลิกเดียว</p>';
+
   return `
-  ${heading('ตั้งค่าระบบ & LINE OA', 'ตรวจสอบการเชื่อมต่อ Supabase, สถานะ API และทดสอบส่งการ์ด LINE Flex Card')}
+  ${heading(
+    'ตั้งค่าระบบ & ตรวจสอบสถานะการ Deploy',
+    'ตรวจสอบความพร้อมของ Supabase, Vercel API, Serine AI, Google Sheets Code.gs และ LINE OA',
+    `<button class="primary" data-action="runFullDiagnostics">🩺 ตรวจสถานะทั้งระบบ (Full Check)</button>`
+  )}
+
+  <section class="panel" style="margin-bottom:16px">
+    <div class="panelhead">
+      <h2>🩺 ระบบตรวจเช็กความพร้อมเว็บไซต์ (Deployment Diagnostics)</h2>
+      ${pill(diagReport ? `ตรวจแล้ว ${diagReport.filter((x) => x.ok).length}/${diagReport.length} รายการพร้อม` : 'ยังไม่ตรวจ', diagReport && diagReport.every((x) => x.ok) ? 'ok' : 'warn')}
+    </div>
+    ${diagCards}
+  </section>
+
   <div class="rowcards" style="margin-bottom:16px">
     <div class="card">
-      <div class="flex between" style="margin-bottom:10px"><h2 style="margin:0">Supabase Backend</h2>${pill('เชื่อมต่อแล้ว')}</div>
+      <div class="flex between" style="margin-bottom:10px"><h2 style="margin:0">Supabase Backend</h2>${pill('เชื่อมต่อแล้ว', 'ok')}</div>
       <p class="muted xs">Project URL</p>
       <p class="small" style="word-break:break-all;margin-bottom:12px">${safe(config.supabaseUrl)}</p>
       <p class="muted small" style="margin:0">สถาบัน: <b>${safe(state.org.name)}</b><br>สิทธิ์: ${safe(state.role)} · บัญชี: ${safe(state.user.email)}</p>
     </div>
     <div class="card">
-      <div class="flex between" style="margin-bottom:10px"><h2 style="margin:0">LINE OA / LIFF</h2>${pill('Flex Card v3', 'line')}</div>
-      <p class="muted small">LIFF ID: <code>${safe(config.liffId)}</code><br>LINE OA: <code>${safe(config.lineOABasicId)}</code></p>
-      <div class="actions" style="margin-top:12px">
+      <div class="flex between" style="margin-bottom:10px"><h2 style="margin:0">LINE OA · LIFF · Student Portal</h2>${pill('Super-App 4.0', 'line')}</div>
+      <p class="muted small">LIFF ID: <code>${safe(config.liffId)}</code><br>LINE OA: <code>${safe(config.lineOABasicId)}</code><br>Google Sheet: <code>${safe(sheetUrl ? 'เชื่อมต่อแล้ว' : 'ยังไม่ได้ระบุ URL')}</code></p>
+      <div class="actions" style="margin-top:12px;flex-wrap:wrap">
         <button class="outline btnsmall" data-action="checkLineHealth">ตรวจสุขภาพ API</button>
-        <a class="link small" target="_blank" rel="noopener" href="./student.html">เปิด Student Portal ${icon('external', 'ico ico-sm')}</a>
+        <a class="link small" target="_blank" rel="noopener" href="./index.html">เปิด Student Portal ${icon('external', 'ico ico-sm')}</a>
+        <a class="link small" target="_blank" rel="noopener" href="./preview.html">เปิด Preview Mode ${icon('external', 'ico ico-sm')}</a>
       </div>
       <div id="lineHealthState" class="muted xs" style="margin-top:10px">กดปุ่มเพื่อตรวจสถานะ Environment Variables บนเซิร์ฟเวอร์</div>
     </div>
@@ -1679,7 +1720,7 @@ function memberAdminPage() {
         </div>
         <div class="formfield">
           <label>ชื่อโมเดล (Model)</label>
-          <input name="model" value="${safe(aiCfg.model || 'gemini-2.5-flash')}" placeholder="gemini-2.5-flash" />
+          <input name="model" value="${safe(aiCfg.model || 'gemini-3.5-flash-lite')}" placeholder="gemini-3.5-flash-lite" />
         </div>
         <div class="formfield">
           <label>API Token (เก็บเฉพาะเครื่องผู้ดูแล)</label>
@@ -2141,8 +2182,29 @@ async function submitDialog(form) {
       }
       state.modal = null;
       await refresh();
+      let sheetNote = '';
+      if (window.AWT_TOOLS?.logAttendanceToSheet) {
+        const enObj = enrollment(v.enrollment_id);
+        const stObj = student(enObj?.student_id);
+        const seObj = session(v.session_id);
+        const crObj = course(seObj?.course_id || enObj?.course_id);
+        const shRes = await window.AWT_TOOLS.logAttendanceToSheet({
+          lessonDate: v.lesson_date || '',
+          studentCode: stObj?.student_code || '',
+          studentName: stObj?.full_name || '',
+          courseName: crObj?.name || '',
+          sessionTopic: seObj?.topic || '',
+          status: v.status,
+          checkIn: v.status === 'present' ? (v.checkin || '') : '',
+          checkOut: v.status === 'present' ? (v.checkout || '') : '',
+          hours: Number(data.recorded_hours || 0),
+          remainingHours: Number(data.remaining_hours ?? ''),
+          note: seObj ? kindName(seObj) : ''
+        });
+        if (shRes?.storage === 'google-sheets') sheetNote = ' · บันทึกลง Google Sheet แล้ว';
+      }
       toast(
-        `บันทึกเวลา ${formatHours(data.recorded_hours)} ชม. • คงเหลือ ${formatHours(data.remaining_hours)} ชม.\n${notificationMessage}`,
+        `บันทึกเวลา ${formatHours(data.recorded_hours)} ชม. • คงเหลือ ${formatHours(data.remaining_hours)} ชม.${sheetNote}\n${notificationMessage}`,
         warn ? 'warn' : false
       );
       return;
@@ -2511,6 +2573,39 @@ document.addEventListener('click', async (e) => {
       render();
       return;
     }
+    if (act === 'syncAllAttendanceToSheet' && window.AWT_TOOLS?.syncAttendanceBulkToSheet) {
+      const attList = list('attendance');
+      if (!attList.length) { toast('ยังไม่มีประวัติลงเวลาเรียนให้ซิงก์', 'warn'); return; }
+      toast(`กำลังส่งประวัติเวลาเรียน ${attList.length} รายการขึ้น Google Sheet...`);
+      const payload = attList.map((a) => {
+        const enObj = enrollment(a.enrollment_id);
+        const stObj = student(enObj?.student_id);
+        const seObj = session(a.session_id);
+        const crObj = course(seObj?.course_id || enObj?.course_id);
+        return {
+          timestamp: a.created_at || new Date().toISOString(),
+          lessonDate: a.lesson_date || '',
+          studentCode: stObj?.student_code || '',
+          studentName: stObj?.full_name || '',
+          courseName: crObj?.name || '',
+          sessionTopic: seObj?.topic || '',
+          status: a.status,
+          checkIn: a.check_in_at ? fmtTime(a.check_in_at) : '',
+          checkOut: a.check_out_at ? fmtTime(a.check_out_at) : '',
+          hours: Number(a.hours || 0),
+          remainingHours: enObj ? remains(enObj) : '',
+          note: seObj ? kindName(seObj) : ''
+        };
+      });
+      const res = await window.AWT_TOOLS.syncAttendanceBulkToSheet(payload);
+      toast(
+        res?.storage === 'google-sheets'
+          ? `✓ ซิงก์ประวัติเวลาเรียน ${payload.length} รายการขึ้นแท็บ AttendanceLog ใน Google Sheet แล้ว!`
+          : 'บันทึกชั่วคราวแล้ว — กรุณาใส่ Web App URL จาก Code.gs ในเมนู "คลังข้อสอบ Sheet" เพื่อซิงก์ขึ้น Google Sheet จริง',
+        res?.storage !== 'google-sheets' ? 'warn' : false
+      );
+      return;
+    }
     if (act === 'syncExamSheets' && window.AWT_TOOLS) {
       toast('กำลังทดสอบและซิงก์คลังข้อสอบจาก Google Sheet...');
       try {
@@ -2534,6 +2629,59 @@ document.addEventListener('click', async (e) => {
       } catch (err) {
         toast(err.message || 'ซิงก์ Google Sheet ไม่สำเร็จ', true);
       }
+      return;
+    }
+    if (act === 'runFullDiagnostics') {
+      toast('กำลังตรวจสอบสถานะระบบทั้งชุด...');
+      const checks = [];
+      checks.push({
+        label: 'Supabase Database & Owner',
+        ok: !!(state.org?.id && state.user?.id),
+        detail: state.org?.id ? `เชื่อมต่อแล้ว (${state.org.name} · ${state.role})` : 'ยังไม่ได้ล็อกอิน'
+      });
+      try {
+        const h = await fetch('/api/health').then((r) => r.json());
+        checks.push({
+          label: 'Vercel Serverless API',
+          ok: !!(h && h.app),
+          detail: h?.supabaseServerReady ? 'Supabase Server Key พร้อมทำงาน' : 'API ทำงานแล้ว (แนะนำตั้ง SUPABASE_SERVICE_ROLE_KEY บน Vercel)'
+        });
+        checks.push({
+          label: 'LINE Messaging & LIFF',
+          ok: !!(h?.messagingReady && h?.lineLoginReady),
+          detail: `Messaging: ${h?.messagingReady ? 'พร้อม' : 'ยังไม่ตั้งค่า'} · LIFF Login: ${h?.lineLoginReady ? 'พร้อม' : 'ยังไม่ตั้งค่า'}`
+        });
+      } catch (err) {
+        checks.push({ label: 'Vercel Serverless API', ok: false, detail: err.message || 'ไม่สามารถเรียก /api/health ได้' });
+      }
+      try {
+        const sUrl = window.AWT_TOOLS?.getGoogleSheetExamUrl ? window.AWT_TOOLS.getGoogleSheetExamUrl() : '';
+        const es = await fetch(`/api/exam-sheets?sheetUrl=${encodeURIComponent(sUrl)}`).then((r) => r.json());
+        checks.push({
+          label: 'Google Sheets (Code.gs)',
+          ok: es?.storage === 'google-sheets',
+          detail: es?.storage === 'google-sheets' ? `เชื่อมต่อชีตจริงแล้ว (${(es.questions || []).length} ข้อ)` : 'ใช้คลังสำรอง (ใส่ URL Code.gs ในเมนูคลังข้อสอบ Sheet)'
+        });
+      } catch (err) {
+        checks.push({ label: 'Google Sheets (Code.gs)', ok: false, detail: err.message || 'เรียก /api/exam-sheets ไม่สำเร็จ' });
+      }
+      try {
+        const ai = await fetch('/api/serine-ai', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ task: 'chat', mode: 'tutor', message: 'ping' })
+        }).then((r) => r.json());
+        checks.push({
+          label: 'Serine AI Engine',
+          ok: !!ai?.ok,
+          detail: ai?.source === 'ai' ? `เชื่อมต่อ LLM จริง (${ai.provider}/${ai.model})` : 'พร้อมทำงาน (โหมดอัจฉริยะในระบบ · ใส่ GEMINI_API_KEY บน Vercel เพื่อเปิด AI เต็มพลัง)'
+        });
+      } catch (err) {
+        checks.push({ label: 'Serine AI Engine', ok: false, detail: err.message || 'เรียก /api/serine-ai ไม่สำเร็จ' });
+      }
+      diagReport = checks;
+      toast(`ตรวจเสร็จแล้ว: พร้อม ${checks.filter((c) => c.ok).length}/${checks.length} รายการ`);
+      render();
       return;
     }
     if (act === 'testSerineAi' && window.AWT_TOOLS) {
@@ -2628,7 +2776,7 @@ document.addEventListener('submit', async (e) => {
     window.AWT_TOOLS.saveSerineAiConfig({
       provider: String(fd.get('provider') || 'gemini'),
       model: String(fd.get('model') || 'gemini-2.5-flash').trim(),
-      apiKey: String(fd.get('apiKey') || '').trim()
+      token: String(fd.get('apiKey') || '').trim()
     });
     toast('บันทึกตั้งค่า Serine AI Token เรียบร้อยแล้ว');
     render();
@@ -2978,7 +3126,8 @@ function openParentReportModal() {
     const sid = document.getElementById('prStudent').value;
     const m = getMetrics(sid);
     try {
-      await callLineAdmin('parent-report-notify', {
+      await lineAdminRequest({
+        action: 'parent-report-notify',
         studentId: sid,
         monthLabel: document.getElementById('prMonth').value.trim(),
         attendRate: m.attendRate,
@@ -2997,7 +3146,7 @@ function openParentReportModal() {
 
 document.addEventListener('click', (e) => {
   if (e.target?.closest('#openCmdBtn')) openCommandPalette();
-  if (e.target?.closest('#openQrScanBtn')) openQrScannerModal();
+  if (e.target?.closest('#openQrScanBtn') || e.target?.closest('#dashQrScanBtn')) openQrScannerModal();
 });
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {

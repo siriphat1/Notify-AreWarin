@@ -25,8 +25,9 @@
       if (tools.registerPwa) tools.registerPwa();
 
       const demo = {
-        tab: 'courses',
+        tab: 'dashboard',
         courseType: 'video', // 'hourly' | 'package' | 'group' | 'video'
+        diagReport: null,
         examDraft: {
           type: 'image_break',
           examSet: 'ชีววิทยา A-Level ชุดรวม (จับเวลา)',
@@ -132,8 +133,23 @@
           if (!st || !st.purchased) { toast('ไม่พบนักเรียนที่ลงทะเบียนคอร์สในรหัสนี้', true); return; }
           st.remain = Math.max(0, Math.round((st.remain - 1.5) * 10) / 10);
           demo.sessions[0].checkedIn = true;
+          if (tools.logAttendanceToSheet) {
+            tools.logAttendanceToSheet({
+              lessonDate: new Date().toISOString().slice(0, 10),
+              studentCode: st.code,
+              studentName: st.name,
+              courseName: st.course,
+              sessionTopic: demo.sessions[0].topic,
+              status: 'present',
+              checkIn: '17:00',
+              checkOut: '18:30',
+              hours: 1.5,
+              remainingHours: st.remain,
+              note: 'QR Scan Check-in'
+            });
+          }
           wrap.remove();
-          toast(`✦ เช็กชื่อ ${st.name} (-1.5 ชม.) เหลือ ${st.remain} ชม. + ส่งการ์ด LINE แล้ว!`);
+          toast(`✦ เช็กชื่อ ${st.name} (-1.5 ชม.) เหลือ ${st.remain} ชม. + ซิงก์ Sheet & LINE แล้ว!`);
           render();
         };
       }
@@ -141,44 +157,218 @@
       function dashboardView() {
         const enrolled = demo.students.filter((s) => s.purchased > 0);
         const lowHours = enrolled.filter((s) => s.remain <= 4);
+        const lineLinked = enrolled.filter((s) => s.lineLinked).length;
+        const courses = tools.getCoursesV2 ? tools.getCoursesV2() : [];
+        const vc = courses.find((c) => c.type === 'video');
+        const unlockedVid = (vc?.lessons || []).filter((l) => !l.locked).length;
+        const totalVid = (vc?.lessons || []).length;
+        const examCount = (tools.getExamBank ? tools.getExamBank() : []).length;
+        const couponCount = (tools.getCoupons ? tools.getCoupons() : []).filter((c) => !c.used).length;
+        const avgAttend = enrolled.length ? Math.round(enrolled.reduce((s, x) => s + (x.attendRate || 90), 0) / enrolled.length) : 90;
+        const ringC = 251.33;
+        const ringOff = Math.round(ringC * (1 - avgAttend / 100));
+
         return `
-        <section class="card dark">
-          <div style="display:flex;justify-content:space-between;align-items:flex-end;gap:16px;flex-wrap:wrap;position:relative;z-index:2">
+        <section class="mgr-v4-hero">
+          <div class="mgr-v4-hero-top">
             <div>
-              <div class="eyebrow" style="color:#fff4d8;margin-bottom:8px">✦ AREWARIN TUTOR · MANAGER DEMO</div>
-              <h1 style="margin:4px 0 6px;color:#ffffff">สวัสดีครับ ครูผู้สอน</h1>
-              <div style="color:rgba(255,255,255,.94);font-size:14.5px;max-width:560px">ทดลองจัดการนักเรียน สแกน QR เช็กชื่อ ออกรายงานผู้ปกครอง และออกแบบการ์ด LINE Flex Card ได้ครบทุกเมนู</div>
+              <span class="mgr-v4-badge">✦ AREWARIN MANAGER OS 4.0 · COMMAND CENTER</span>
+              <h1 style="margin:12px 0 6px;color:#ffffff">สวัสดีครับ ครูผู้สอน</h1>
+              <p style="margin:0;color:rgba(232,243,255,0.9);font-size:13.5px;max-width:580px">
+                ศูนย์บัญชาการสถาบันครบวงจร: คอร์ส 4 รูปแบบ & ล็อกคลิป, คลังข้อสอบ Google Sheets, สมาชิก VIP & คูปอง, Serine AI และการ์ดแจ้งเตือน LINE
+              </p>
             </div>
             <div class="actions">
-              <button type="button" id="dashQrBtn">✦ สแกน QR เช็กชื่อ</button>
-              <button type="button" class="outline" style="background:rgba(255,255,255,.92)" data-nav="studio">เปิดสตูดิโอการ์ด LINE</button>
+              <button type="button" class="mgr-v4-dock-btn gold" id="dashQrBtn">✦ สแกน QR เช็กชื่อ</button>
+              <button type="button" class="mgr-v4-dock-btn" data-nav="studio">💌 ส่งการ์ด LINE</button>
             </div>
+          </div>
+          <div class="mgr-v4-quickdock">
+            <button type="button" class="mgr-v4-dock-btn" data-nav="courses">🎬 คอร์ส 4 แบบ & คลิป</button>
+            <button type="button" class="mgr-v4-dock-btn" data-nav="exams">📝 คลังข้อสอบ Sheet (${examCount})</button>
+            <button type="button" class="mgr-v4-dock-btn" data-nav="members">👑 สมาชิก & AI Token</button>
+            <button type="button" class="mgr-v4-dock-btn" data-nav="students">👩‍🎓 นักเรียน & รายงาน</button>
+            <button type="button" class="mgr-v4-dock-btn" data-nav="diagnostics">🩺 ตรวจสถานะระบบ</button>
           </div>
         </section>
 
-        <div class="grid3" style="margin-top:16px">
-          <div class="card">
-            <div class="eyebrow">นักเรียนที่ลงคอร์ส</div>
-            <div class="metric">${enrolled.length} / ${demo.students.length}</div>
-            <div class="muted xs">สิทธิ์ LINE เฉพาะผู้ลงคอร์ส</div>
+        <section class="mgr-v4-kpi-grid">
+          <div class="mgr-v4-kpi gem-sky" style="cursor:pointer" data-nav="students">
+            <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">👩‍🎓</span><span class="pill ok">LINE ${lineLinked}/${enrolled.length}</span></div>
+            <div class="mgr-v4-kpi-val">${enrolled.length} <span style="font-size:15px;font-weight:600;color:var(--muted)">/ ${demo.students.length} คน</span></div>
+            <div class="mgr-v4-kpi-lbl">นักเรียนที่ลงทะเบียนคอร์ส</div>
           </div>
-          <div class="card">
-            <div class="eyebrow">ชั่วโมงใกล้หมด (≤ 4 ชม.)</div>
-            <div class="metric" style="color:var(--warn-ink)">${lowHours.length} คน</div>
-            <div class="muted xs">พร้อมส่งการ์ดเตือนต่อคอร์ส</div>
+          <div class="mgr-v4-kpi gem-gold" style="cursor:pointer" data-nav="students">
+            <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">⏳</span><span class="pill warn">≤ 4 ชม.</span></div>
+            <div class="mgr-v4-kpi-val">${lowHours.length} คน</div>
+            <div class="mgr-v4-kpi-lbl">ชั่วโมงใกล้หมด · รอเตือนต่อคอร์ส</div>
           </div>
-          <div class="card">
-            <div class="eyebrow">คลาสวันนี้</div>
-            <div class="metric">${demo.sessions.length} คลาส</div>
-            <div class="muted xs">มีคำถามล่วงหน้า 1 ข้อ</div>
+          <div class="mgr-v4-kpi gem-mint" style="cursor:pointer" data-nav="courses">
+            <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">🎬</span><span class="pill ok">${examCount} ข้อสอบ</span></div>
+            <div class="mgr-v4-kpi-val">${unlockedVid}/${totalVid} บท</div>
+            <div class="mgr-v4-kpi-lbl">คอร์สคลิปปลดล็อก · ซิงก์นักเรียนสด</div>
+          </div>
+          <div class="mgr-v4-kpi gem-royal" style="cursor:pointer" data-nav="members">
+            <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">👑</span><span class="pill">PromptPay QR</span></div>
+            <div class="mgr-v4-kpi-val">${couponCount} คูปอง</div>
+            <div class="mgr-v4-kpi-lbl">คูปองส่วนลด & สิทธิสมาชิก VIP</div>
+          </div>
+        </section>
+
+        <section class="mgr-v4-split">
+          <div style="display:grid;gap:14px">
+            <div class="panel">
+              <div class="panelhead">
+                <h2>📅 คลาสวันนี้ & เช็กชื่อด่วน</h2>
+                <button type="button" class="outline btnsmall" data-nav="sessions">ดูตารางทั้งหมด ›</button>
+              </div>
+              <div style="display:grid;gap:10px">
+                ${demo.sessions.map((se) => `
+                  <div class="mgr-lesson-row">
+                    <div>
+                      <div style="font-weight:700;font-size:14px">${se.topic}</div>
+                      <div class="xs muted">${se.course} · ${se.time}</div>
+                    </div>
+                    <button type="button" class="${se.checkedIn ? 'outline btnsmall' : 'btnsmall'}" data-checkin="${se.id}">${se.checkedIn ? '✓ เช็กชื่อแล้ว' : 'เช็กชื่อ (-1.5 ชม.)'}</button>
+                  </div>`).join('')}
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panelhead">
+                <h2>✦ คำถามล่วงหน้าจากนักเรียน</h2>
+                <span class="pill warn">รอตอบก่อนคลาส</span>
+              </div>
+              <div class="mgr-qa-bubble">
+                <div style="font-size:12px;font-weight:800;color:#8c5a0d">น้องอารียา วรินทร์ (AW-024) · ชีววิทยา ม.ปลาย</div>
+                <div style="font-size:14px;font-weight:600;color:var(--ink)">"${demo.students[0].preQa}"</div>
+              </div>
+            </div>
+          </div>
+
+          <aside class="mgr-ring-card">
+            <span class="mgr-v4-badge">✦ ACADEMY PULSE</span>
+            <div class="mgr-ring-row">
+              <div class="mgr-ring-wrap">
+                <svg viewBox="0 0 100 100" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="mgrRingG" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fff4cc"/>
+                      <stop offset="55%" stop-color="#f4cd74"/>
+                      <stop offset="100%" stop-color="#6ee7f8"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="8"/>
+                  <circle cx="50" cy="50" r="40" fill="none" stroke="url(#mgrRingG)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${ringC}" stroke-dashoffset="${ringOff}"/>
+                </svg>
+                <span class="mgr-ring-num">${avgAttend}%</span>
+              </div>
+              <div>
+                <div style="font-family:var(--font-display);font-size:16px;font-weight:700">อัตราเข้าเรียนเฉลี่ย</div>
+                <div style="font-size:12px;color:rgba(232,243,255,0.86);margin-top:3px">ผูกบัญชี LINE OA แล้ว ${lineLinked}/${enrolled.length} คน · พร้อมส่งการ์ดสรุปอัตโนมัติ</div>
+              </div>
+            </div>
+            <div style="display:grid;gap:8px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.18)">
+              <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>คลังข้อสอบพร้อมสอบ</span><strong>${examCount} ข้อ</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>คอร์สคลิปปลดล็อก</span><strong>${unlockedVid}/${totalVid} ตอน</strong></div>
+              <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>โหมดแอปนักเรียน</span><strong>OS 4.0 Live</strong></div>
+            </div>
+            <a class="mgr-v4-dock-btn gold" href="./preview.html" target="_blank" style="text-decoration:none;text-align:center">เปิดดูฝั่งนักเรียน (Preview 4.0) ↗</a>
+          </aside>
+        </section>`;
+      }
+
+      function membersView() {
+        const coupons = tools.getCoupons ? tools.getCoupons() : [];
+        const tiers = tools.MEMBERSHIP_TIERS || [];
+        const aiCfg = tools.getSerineAiConfig ? tools.getSerineAiConfig() : { provider: 'gemini', model: 'gemini-2.5-flash', apiKey: '' };
+        return `
+        <div class="section-head">
+          <div>
+            <h1>ระบบสมาชิก VIP คูปองส่วนลด & Serine AI Token</h1>
+            <p class="muted">สร้างคูปอง PromptPay QR (ซิงก์ไปหน้าแอปนักเรียนทันที) และตั้งค่า/ทดสอบ Serine AI Token (ซ่อนจากนักเรียน 100%)</p>
           </div>
         </div>
 
-        <section class="card" style="margin-top:16px">
-          <h2>✦ คำถามก่อนเรียนที่นักเรียนส่งเข้ามา</h2>
-          <div class="notice" style="margin-top:8px">
-            <strong>น้องอารียา วรินทร์ (AW-024):</strong> "${demo.students[0].preQa}"
+        <div class="grid4">
+          ${tiers.map((t) => `
+            <div class="card kpi">
+              <span class="label">✦ ${t.name}</span>
+              <strong>${Number(t.minPts || 0).toLocaleString('th-TH')}+ แต้ม</strong>
+              <span class="sub">คูณแต้ม ${t.multiplier}x · ลดคอร์ส ${t.discountPct}%</span>
+            </div>`).join('')}
+        </div>
+
+        <section class="panel" style="margin-top:16px">
+          <div class="panelhead">
+            <h2>✦ ตั้งค่า Serine AI Token (ผู้ดูแลระบบเท่านั้น)</h2>
+            <span class="pill ${aiCfg.apiKey ? 'ok' : 'warn'}">${aiCfg.apiKey ? `พร้อมใช้งาน (${aiCfg.provider})` : 'แนะนำใส่ GEMINI_API_KEY บน Vercel Env'}</span>
           </div>
+          <form id="demoSerineAiForm">
+            <div class="grid3">
+              <div class="formfield"><label>Provider</label><select name="provider"><option value="gemini" ${aiCfg.provider === 'gemini' ? 'selected' : ''}>Google Gemini (แนะนำ)</option><option value="openai" ${aiCfg.provider === 'openai' ? 'selected' : ''}>OpenAI</option></select></div>
+              <div class="formfield"><label>Model</label><input name="model" value="${aiCfg.model || 'gemini-3.5-flash-lite'}" /></div>
+              <div class="formfield"><label>API Token (เก็บเฉพาะเครื่องผู้ดูแล)</label><input name="apiKey" type="password" value="${aiCfg.apiKey || ''}" placeholder="AIza... หรือ sk-..." /></div>
+            </div>
+            <div class="actions" style="margin-top:12px">
+              <button type="submit">บันทึกตั้งค่า AI</button>
+              <button type="button" class="outline" id="demoTestAiBtn">ทดสอบเรียก /api/serine-ai</button>
+            </div>
+          </form>
+        </section>
+
+        <section class="panel" style="margin-top:16px">
+          <div class="panelhead">
+            <h2>🎟️ จัดการคูปองส่วนลด PromptPay QR (${coupons.length} รหัส)</h2>
+            <a class="link small" href="./preview.html" target="_blank">ลองใช้คูปองฝั่งนักเรียน ↗</a>
+          </div>
+          <form id="demoCreateCouponForm" class="grid4" style="align-items:end;margin-bottom:14px">
+            <div class="formfield"><label>รหัสคูปอง</label><input name="code" placeholder="เช่น BIO2026" required /></div>
+            <div class="formfield"><label>ชื่อคูปอง</label><input name="title" placeholder="ส่วนลดเปิดเทอมใหม่" required /></div>
+            <div class="formfield"><label>มูลค่าส่วนลด (บาท)</label><input name="discount" type="number" min="1" value="250" required /></div>
+            <div><button type="submit" style="width:100%">+ สร้างคูปองทันที</button></div>
+          </form>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>รหัส</th><th>ชื่อคูปอง</th><th>ส่วนลด</th><th>ขั้นต่ำ</th><th>สถานะ</th></tr></thead>
+              <tbody>
+                ${coupons.map((c) => `
+                  <tr>
+                    <td><code>${c.code}</code></td>
+                    <td>${c.title}</td>
+                    <td><strong>฿${Number(c.discount || 0).toLocaleString('th-TH')}</strong></td>
+                    <td>฿${Number(c.minSpend || 0).toLocaleString('th-TH')}</td>
+                    <td><span class="pill ${c.used ? 'warn' : 'ok'}">${c.used ? 'ใช้แล้ว' : 'พร้อมใช้'}</span></td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>`;
+      }
+
+      function diagnosticsView() {
+        const list = demo.diagReport;
+        return `
+        <div class="section-head">
+          <div>
+            <h1>🩺 ตรวจสถานะระบบ & ความพร้อม Deploy</h1>
+            <p class="muted">ทดสอบการเชื่อมต่อจริงกับ API Server, Serine AI และ Google Sheets Exam Bank ในคลิกเดียว</p>
+          </div>
+          <button type="button" id="demoRunDiagBtn">🩺 ตรวจสถานะทั้งระบบ (Full Check)</button>
+        </div>
+        <section class="panel">
+          <div class="panelhead">
+            <h2>ผลการตรวจสอบสด (Live Diagnostics)</h2>
+            <span class="pill ${list ? 'ok' : 'warn'}">${list ? `พร้อม ${list.filter((x) => x.ok).length}/${list.length} รายการ` : 'กดปุ่มด้านบนเพื่อเริ่มตรวจ'}</span>
+          </div>
+          ${list ? `
+            <div class="mgr-diag-grid">
+              ${list.map((it) => `
+                <div class="mgr-diag-card ${it.ok ? 'ok' : 'warn'}">
+                  <div class="mgr-diag-head"><span>${it.label}</span><span class="mgr-diag-dot"></span></div>
+                  <div class="xs muted">${it.detail}</div>
+                </div>`).join('')}
+            </div>` : '<p class="muted small">คลิก <strong>"🩺 ตรวจสถานะทั้งระบบ"</strong> เพื่อทดสอบ `/api/health`, `/api/serine-ai`, `/api/exam-sheets` และค่าตั้งต้นใน `config.js`</p>'}
         </section>`;
       }
 
@@ -516,40 +706,60 @@
       }
 
       function render() {
-        const pages = { dashboard: dashboardView, courses: coursesView, exams: examsView, students: studentsView, sessions: sessionsView, studio: studioView };
+        const pages = {
+          dashboard: dashboardView,
+          courses: coursesView,
+          exams: examsView,
+          members: membersView,
+          students: studentsView,
+          sessions: sessionsView,
+          studio: studioView,
+          diagnostics: diagnosticsView
+        };
+        const examCount = (tools.getExamBank ? tools.getExamBank() : []).length;
+        const couponCount = (tools.getCoupons ? tools.getCoupons() : []).filter((c) => !c.used).length;
         const nav = [
-          ['courses', 'คอร์ส 4 แบบ & คอร์สคลิป'],
-          ['exams', 'คลังข้อสอบ & Google Sheet'],
-          ['dashboard', 'ภาพรวม (Dashboard)'],
-          ['students', 'นักเรียน & รายงาน'],
-          ['sessions', 'ตารางสอน & เช็กชื่อ'],
-          ['studio', 'ส่งการ์ด LINE Studio']
+          ['dashboard', '📊', 'ภาพรวม (Command)', 0, 'COMMAND'],
+          ['courses', '🎬', 'คอร์ส 4 แบบ & คลิป', 0, 'SUPER-APP STUDIO'],
+          ['exams', '📝', 'คลังข้อสอบ Sheet', examCount, ''],
+          ['members', '👑', 'สมาชิก & AI Token', couponCount, ''],
+          ['students', '👩‍🎓', 'นักเรียน & รายงาน', 0, 'OPERATIONS & LINE'],
+          ['sessions', '📅', 'ตารางสอน & เช็กชื่อ', 0, ''],
+          ['studio', '💌', 'ส่งการ์ด LINE Studio', 0, ''],
+          ['diagnostics', '🩺', 'ตรวจสถานะระบบ', 0, '']
         ];
         root.innerHTML = `
         <div class="shell">
           <aside class="sidebar">
             <div class="logo">
               <span class="logo-mark">✦</span>
-              <div>AreWarin Tutor<span class="logo-sub">Manager Demo Mode</span></div>
+              <div>AreWarin Tutor<span class="logo-sub">Manager OS 4.0</span></div>
             </div>
             <nav class="navlist">
-              ${nav.map(([id, lbl]) => `<button type="button" class="navbtn ${demo.tab === id ? 'active' : ''}" data-nav="${id}"><span>${lbl}</span></button>`).join('')}
+              ${nav.map(([id, icoStr, lbl, badge, sec]) => `
+                ${sec ? `<div class="navsection">${sec}</div>` : ''}
+                <button type="button" class="navbtn ${demo.tab === id ? 'active' : ''}" data-nav="${id}">
+                  <span style="font-size:15px">${icoStr}</span>
+                  <span>${lbl}</span>
+                  ${badge > 0 ? `<span class="nav-badge">${badge}</span>` : ''}
+                </button>`).join('')}
             </nav>
             <div class="sidefooter">
-              <strong>โหมดทดลองผู้สอน (Demo)</strong><br>
-              <a class="link xs" href="./preview.html">← กลับหน้าทดลองนักเรียน</a><br>
-              <a class="link xs" href="./manager.html">เปิดหน้าผู้สอนจริง →</a>
+              <strong>AreWarin Manager OS 4.0</strong><br>
+              <a class="link xs" href="./preview.html">← เปิดฝั่งนักเรียน 4.0</a><br>
+              <a class="link xs" href="./manager.html">เข้าหน้าผู้สอนจริง (Supabase) →</a>
             </div>
           </aside>
           <div class="workspace">
             <header class="topbar">
               <div class="topbar-left">
-                <span class="pill">● Demo Mode</span>
+                <span class="pill ok">● OS 4.0 Live</span>
                 <button type="button" class="cmd-trigger" id="openCmdBtn"><span>🔍 ค้นหาด่วน</span><span class="cmd-kbd">Ctrl K</span></button>
                 <button type="button" class="cmd-trigger" id="topQrBtn"><span>✦ สแกน QR เช็กชื่อ</span></button>
               </div>
               <div class="actions">
-                <a class="link small" href="./preview.html">ดูแอปนักเรียน (Demo) ↗</a>
+                <span class="purine-chip">✦ AreWarin Atelier</span>
+                <a class="link small" href="./preview.html">ดูแอปนักเรียน 4.0 ↗</a>
               </div>
             </header>
             <main class="content">${(pages[demo.tab] || dashboardView)()}</main>
@@ -565,7 +775,22 @@
             if (!se || se.checkedIn) return;
             se.checkedIn = true;
             demo.students[0].remain = Math.max(0, Math.round((demo.students[0].remain - 1.5) * 10) / 10);
-            toast(`✦ เช็กชื่อคลาส "${se.topic}" แล้ว + ส่งการ์ด LINE อัตโนมัติ (Demo)`);
+            if (tools.logAttendanceToSheet) {
+              tools.logAttendanceToSheet({
+                lessonDate: new Date().toISOString().slice(0, 10),
+                studentCode: demo.students[0].code,
+                studentName: demo.students[0].name,
+                courseName: se.course,
+                sessionTopic: se.topic,
+                status: 'present',
+                checkIn: '17:00',
+                checkOut: '18:30',
+                hours: 1.5,
+                remainingHours: demo.students[0].remain,
+                note: 'Manager Check-in'
+              });
+            }
+            toast(`✦ เช็กชื่อคลาส "${se.topic}" + ซิงก์ AttendanceLog ขึ้น Sheet แล้ว (Demo)`);
             render();
           };
         });
@@ -727,6 +952,73 @@
             render();
           };
         });
+
+        // Members VIP, Coupons & Serine AI Token handlers
+        const dAiForm = document.getElementById('demoSerineAiForm');
+        if (dAiForm && tools.saveSerineAiConfig) {
+          dAiForm.onsubmit = (e) => {
+            e.preventDefault();
+            const fd = new FormData(dAiForm);
+            tools.saveSerineAiConfig({ provider: fd.get('provider'), model: fd.get('model'), token: fd.get('apiKey') });
+            toast('✦ บันทึกตั้งค่า Serine AI Token เรียบร้อยแล้ว');
+            render();
+          };
+        }
+        const dTestAi = document.getElementById('demoTestAiBtn');
+        if (dTestAi && tools.runSerineChat) {
+          dTestAi.onclick = async () => {
+            toast('กำลังทดสอบเรียก /api/serine-ai...');
+            const r = await tools.runSerineChat({ mode: 'tutor', message: 'สรุปความต่างของ Mitosis กับ Meiosis สั้นๆ', history: [] });
+            toast(`✦ Serine AI ตอบกลับแล้ว (${r.source === 'ai' ? `${r.provider}/${r.model}` : 'Local Smart Fallback'})`);
+          };
+        }
+        const dCpForm = document.getElementById('demoCreateCouponForm');
+        if (dCpForm && tools.getCoupons && tools.saveCoupons) {
+          dCpForm.onsubmit = (e) => {
+            e.preventDefault();
+            const fd = new FormData(dCpForm);
+            const code = String(fd.get('code') || '').trim().toUpperCase();
+            const title = String(fd.get('title') || '').trim();
+            const discount = Number(fd.get('discount') || 0);
+            if (!code || discount <= 0) return toast('กรุณากรอกรหัสคูปองและมูลค่าส่วนลด', true);
+            const list = tools.getCoupons();
+            if (list.some((c) => c.code === code)) return toast('รหัสคูปองนี้มีอยู่แล้ว', true);
+            list.unshift({ id: 'cp_' + Date.now(), code, title, discount, minSpend: 500, expires: '31 ธ.ค. 2569', used: false, source: 'Manager OS 4.0' });
+            tools.saveCoupons(list);
+            toast(`✦ สร้างคูปอง ${code} (ลด ฿${discount}) ซิงก์ไปฝั่งนักเรียนแล้ว!`);
+            render();
+          };
+        }
+        const dDiagBtn = document.getElementById('demoRunDiagBtn');
+        if (dDiagBtn) {
+          dDiagBtn.onclick = async () => {
+            toast('กำลังตรวจสอบสถานะระบบทั้งชุด...');
+            const checks = [];
+            try {
+              const h = await fetch('/api/health').then((r) => r.json());
+              checks.push({ label: 'Vercel / Local API Server', ok: !!(h && h.app), detail: h?.app || 'พร้อมทำงาน' });
+            } catch {
+              checks.push({ label: 'Vercel / Local API Server', ok: false, detail: 'เรียก /api/health ไม่สำเร็จ' });
+            }
+            try {
+              const es = await fetch('/api/exam-sheets').then((r) => r.json());
+              checks.push({ label: 'Google Sheets (Code.gs)', ok: es?.ok, detail: es?.storage === 'google-sheets' ? 'เชื่อมต่อ Google Sheet จริงแล้ว' : 'พร้อมทำงาน (โหมดคลังสำรอง — ใส่ URL ในหน้าคลังข้อสอบ)' });
+            } catch {
+              checks.push({ label: 'Google Sheets (Code.gs)', ok: false, detail: 'เรียก /api/exam-sheets ไม่สำเร็จ' });
+            }
+            try {
+              const ai = await fetch('/api/serine-ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'chat', mode: 'tutor', message: 'ping' }) }).then((r) => r.json());
+              checks.push({ label: 'Serine AI Studio Engine', ok: !!ai?.ok, detail: ai?.source === 'ai' ? `เชื่อมต่อ LLM จริง (${ai.provider})` : 'พร้อมทำงาน (โหมดอัจฉริยะในระบบ)' });
+            } catch {
+              checks.push({ label: 'Serine AI Studio Engine', ok: false, detail: 'เรียก /api/serine-ai ไม่สำเร็จ' });
+            }
+            const cfg = window.AWT_CONFIG || {};
+            checks.push({ label: 'config.js (Supabase & PromptPay)', ok: !!(cfg.supabaseUrl && cfg.promptPayId), detail: cfg.supabaseUrl ? `PromptPay: ${cfg.promptPayId}` : 'ยังไม่ได้ตั้งค่า config.js' });
+            demo.diagReport = checks;
+            toast(`✦ ตรวจเสร็จแล้ว: พร้อม ${checks.filter((c) => c.ok).length}/${checks.length} รายการ`);
+            render();
+          };
+        }
       }
 
       document.addEventListener('keydown', (e) => {

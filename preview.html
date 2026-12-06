@@ -198,7 +198,7 @@
       let examSession = buildActiveExamDemo();
       let examTimeLeft = examSession.timeLimitSec || (12 * 60), examTimerRunning = false, examTimerId = null, examFlags = {}, examEliminated = {}, examChecked = {}, examResult = null, examExplainMap = {}, examExplainLoading = false, zoomImage = null;
       let coachMode = 'normal', coachHintStep = 1, coachLoading = false, coachSpeakingIdx = -1, coachFollowUps = ['วิเคราะห์จุดอ่อน & แผน 7 วัน', 'ชั่วโมงพอถึงวันสอบไหม?', 'สุ่มโจทย์ลับสมอง 1 ข้อ', 'สรุปบทพันธุศาสตร์ DNA'], mistakeRetryId = null, pulseMood = '', pulseTopic = '', pulseSent = false, sheetSearch = '';
-      let skyMode = 'auto', facultyAnswers = { fq1: 'patient', fq2: 'human', fq3: 'chem', fq4: 'intense', fq5: 'diagnose' }, facultyNote = '', facultyResult = null, facultyLoading = false, bioDailyLoading = false;
+      let skyMode = 'auto', facultyHistory = [], facultyNote = '', facultyResult = null, facultyLoading = false, bioDailyLoading = false;
       let focusMins = 25, focusLeft = 25 * 60, focusRunning = false, focusToday = 25, focusTimerId = null, cdTimerId = null;
       let deckIdx = 0, deckFlipped = false, deckKnown = { fc1: true };
       let mockIdx = 0, mockAnswers = {}, mockSubmitted = false, quizBest = 4;
@@ -1065,49 +1065,92 @@
         const totalVid = (vc?.lessons || []).length;
         const savedFacGoal = tools.getSavedFacultyGoal ? tools.getSavedFacultyGoal() : null;
         const bioSt = tools.getDailyBioState ? tools.getDailyBioState() : { streakDays: 4 };
+        const projected = algo ? algo.projectedScore : 82;
+        const ringCircum = 276.46;
+        const ringOffset = Math.round(ringCircum * (1 - Math.min(100, Math.max(10, projected)) / 100));
+        const topPrio = algo?.topPriority || sel || { label: 'ภูมิคุ้มกัน', score: 68 };
+        const mistakesCnt = (tools.getMistakes ? tools.getMistakes() : []).filter((x) => !x.mastered).length;
 
-        return learnStudioShell('radar', 'ศูนย์การเรียน & เรดาร์ AI', 'วิเคราะห์ความถนัด 6 บทหลัก · เจาะโจทย์เฉพาะบท และคอร์สเรียนทั้งหมด', `คาดการณ์ ${algo ? algo.projectedScore : 82}%`, `
-          <!-- 0. Flagship Learning Quick-Launch Dock (2x2 Glass Command Tiles) -->
-          <section class="learn-hub-dock" aria-label="ทางลัดเครื่องมือการเรียน">
-            <button type="button" class="learn-dock-tile" data-go="videoCourse">
-              <span class="learn-dock-ico">▶</span>
-              <div style="min-width:0"><div class="learn-dock-title">คอร์สคลิป HD</div><div class="learn-dock-sub">ปลดล็อก ${unlockedVid}/${totalVid} บท</div></div>
-            </button>
-            <button type="button" class="learn-dock-tile gold-glow" data-go="mock">
-              <span class="learn-dock-ico">📝</span>
-              <div style="min-width:0"><div class="learn-dock-title">สนามสอบ AI</div><div class="learn-dock-sub">แยกเรื่อง · พ.ศ. · ประเภท</div></div>
-            </button>
-            <button type="button" class="learn-dock-tile mint-glow" data-go="dailyBio">
-              <span class="learn-dock-ico">🧬</span>
-              <div style="min-width:0"><div class="learn-dock-title">ชีวะรายวัน AI</div><div class="learn-dock-sub">🔥 ${bioSt.streakDays || 4} วัน · +15 ★</div></div>
-            </button>
-            <button type="button" class="learn-dock-tile" data-go="faculty">
-              <span class="learn-dock-ico">🎯</span>
-              <div style="min-width:0"><div class="learn-dock-title">ค้นหาคณะ AI</div><div class="learn-dock-sub">${savedFacGoal ? `เป้า: ${savedFacGoal.short}` : 'คัดกรอง 8 คณะ'}</div></div>
-            </button>
-          </section>
-
-          <!-- 1. Luminous AI Skill Radar Cockpit 2.0 (Live Target Switcher) -->
-          <section class="radar-cockpit">
-            <div class="cockpit-top">
-              <span class="cockpit-kicker">✦ SERINE AI · SKILL ANALYTICS</span>
+        return learnStudioShell('radar', 'ศูนย์การเรียน & เรดาร์ AI', 'วิเคราะห์ความถนัด 6 บทหลัก · เจาะโจทย์เฉพาะบท และคอร์สเรียนทั้งหมด', `คาดการณ์ ${projected}%`, `
+          <!-- 0. Learning OS 3.0 Hero Mastery Telemetry Stage -->
+          <section class="learn-v3-hero">
+            <div class="learn-v3-hero-top">
+              <span class="cockpit-kicker">✦ BIO-MASTERY COMMAND 3.0</span>
               <div class="target-pill-bar" role="group" aria-label="เลือกเป้าหมายคะแนน">
                 ${[75, 85, 90].map((tg) => `<button type="button" class="target-pill-btn ${radarTargetScore === tg ? 'active' : ''}" data-radar-target="${tg}">เป้า ${tg}%</button>`).join('')}
               </div>
             </div>
 
-            <div class="cockpit-kpi-row">
-              <div class="cockpit-kpi gold">
-                <div class="cockpit-kpi-v">${algo ? algo.projectedScore : 82}%</div>
-                <div class="cockpit-kpi-l">คาดการณ์ A-Level</div>
+            <div class="learn-v3-hero-grid">
+              <div class="v3-ring-box" style="width:102px;height:102px">
+                <div class="v3-ring-orbit" aria-hidden="true"></div>
+                <svg class="v3-ring-svg" style="width:98px;height:98px" viewBox="0 0 110 110" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="learnV3Grad" x1="0%" y1="0%" x2="100%" y2="100%">
+                      <stop offset="0%" stop-color="#fff4cc"/>
+                      <stop offset="52%" stop-color="#f5ce74"/>
+                      <stop offset="100%" stop-color="#6ee7f8"/>
+                    </linearGradient>
+                  </defs>
+                  <circle cx="55" cy="55" r="44" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="8"/>
+                  <circle cx="55" cy="55" r="44" fill="none" stroke="url(#learnV3Grad)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${ringCircum}" stroke-dashoffset="${ringOffset}"/>
+                </svg>
+                <div class="v3-ring-center">
+                  <span class="v3-ring-pct" style="font-size:23px">${projected}%</span>
+                  <span class="v3-ring-lbl">A-Level</span>
+                </div>
               </div>
-              <div class="cockpit-kpi">
-                <div class="cockpit-kpi-v">${algo ? algo.avgRetention : 78}%</div>
-                <div class="cockpit-kpi-l">ความจำ Ebbinghaus</div>
+
+              <div class="learn-v3-mission-box">
+                <span class="learn-v3-mission-kicker">⚡ เป้าด่วน ROI #1 จาก Serine AI</span>
+                <div class="learn-v3-mission-title">เร่งอัปคะแนนบท "${topPrio.label}" (${topPrio.score}%)</div>
+                <div class="learn-v3-telemetry-row">
+                  <span class="v3-mini-pill">🧠 ความจำ ${algo ? algo.avgRetention : 78}%</span>
+                  <span class="v3-mini-pill">📈 พุ่งได้ +${algo ? algo.predictedBoost : 3.2}%</span>
+                </div>
               </div>
-              <div class="cockpit-kpi">
-                <div class="cockpit-kpi-v">+${algo ? algo.predictedBoost : 3.2}%</div>
-                <div class="cockpit-kpi-l">โอกาสพุ่งสูงสุด</div>
+            </div>
+
+            <button type="button" class="learn-v3-drill-cta" data-drill-chapter="${topPrio.label}">⚡ ลุยเจาะโจทย์เฉพาะบท "${topPrio.label}" ทันที →</button>
+          </section>
+
+          <!-- 0.5 Horizontal Snap-Scroll Study Studio Poster Dock -->
+          <section style="display:grid;gap:8px" aria-label="ห้องเครื่องมือการเรียน">
+            <div class="v3-carousel-head">
+              <span class="v3-carousel-title"><span class="cat-dot"></span> สตูดิโอการเรียนทั้งหมด</span>
+              <span class="xs muted">เลื่อนซ้าย-ขวา ›</span>
+            </div>
+            <div class="v3-carousel">
+              <button type="button" class="v3-poster p-exam" data-go="mock">
+                <div class="v3-poster-top"><span class="v3-poster-ico">🎯</span><span class="v3-poster-badge">2.0</span></div>
+                <div><div class="v3-poster-title">สนามสอบ AI</div><div class="v3-poster-sub">แยกเรื่อง · พ.ศ. · ประเภท</div></div>
+              </button>
+              <button type="button" class="v3-poster p-video" data-go="videoCourse">
+                <div class="v3-poster-top"><span class="v3-poster-ico">🎬</span><span class="v3-poster-badge">${unlockedVid}/${totalVid} บท</span></div>
+                <div><div class="v3-poster-title">คอร์สคลิป HD</div><div class="v3-poster-sub">ดูทบทวน + ชีทประกอบ</div></div>
+              </button>
+              <button type="button" class="v3-poster p-vault" data-go="dailyBio">
+                <div class="v3-poster-top"><span class="v3-poster-ico">🧬</span><span class="v3-poster-badge">🔥 ${bioSt.streakDays || 4} วัน</span></div>
+                <div><div class="v3-poster-title">ชีวะรายวัน AI</div><div class="v3-poster-sub">อ่าน 1 น. + ควิซ (+15★)</div></div>
+              </button>
+              <button type="button" class="v3-poster p-vip" data-go="faculty">
+                <div class="v3-poster-top"><span class="v3-poster-ico">🧭</span><span class="v3-poster-badge">${savedFacGoal ? savedFacGoal.short : '8 คณะ'}</span></div>
+                <div><div class="v3-poster-title">ค้นหาคณะ AI</div><div class="v3-poster-sub">วิเคราะห์คณะที่ใช่</div></div>
+              </button>
+              <button type="button" class="v3-poster p-mistake" data-go="mistakes">
+                <div class="v3-poster-top"><span class="v3-poster-ico">📕</span><span class="v3-poster-badge">${mistakesCnt} ข้อ</span></div>
+                <div><div class="v3-poster-title">สมุดข้อผิด</div><div class="v3-poster-sub">เก็บจุดพลาดให้แม่น</div></div>
+              </button>
+            </div>
+          </section>
+
+          <!-- 1. Holographic AI Skill Radar Stage -->
+          <section class="radar-cockpit">
+            <div class="cockpit-top">
+              <span class="cockpit-kicker">✦ HOLOGRAPHIC RADAR · 6 CHAPTERS</span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="cockpit-toggle ${radarShowTarget ? 'active' : ''}" id="toggleTargetPolyBtn">เส้นเป้า ${radarTargetScore}%</button>
+                ${hasSim ? '<button type="button" class="cockpit-toggle" id="resetSimBtn">รีเซ็ตจำลอง</button>' : ''}
               </div>
             </div>
 
@@ -1121,14 +1164,11 @@
                 <span><b style="color:#f5d88c">┅</b> เป้า ${radarTargetScore}%</span>
                 <span><b style="color:#fce5a2">✦</b> บท ROI #1</span>
               </div>
-              <div style="display:flex;gap:6px">
-                <button type="button" class="cockpit-toggle ${radarShowTarget ? 'active' : ''}" id="toggleTargetPolyBtn">เส้นเป้า</button>
-                ${hasSim ? '<button type="button" class="cockpit-toggle" id="resetSimBtn">รีเซ็ตจำลอง</button>' : ''}
-              </div>
+              <span class="xs" style="color:rgba(235,245,255,0.82);font-weight:700">แตะบทด้านล่างเพื่อเจาะลึก</span>
             </div>
           </section>
 
-          <!-- 2. Interactive 6-Chapter Mastery Heatmap & Targeted Drill Launcher -->
+          <!-- 2. Interactive 6-Chapter Mastery Matrix & Targeted Drill Launcher -->
           <section class="hub-card gold-rim">
             <div class="hub-card-title">
               <span>แผนที่ความถนัด 6 บทหลัก</span>
@@ -1139,6 +1179,7 @@
                 <button type="button" class="mastery-cell ${ch.tier === 'urgent' ? 'urgent' : ch.tier === 'strong' ? 'strong' : ''} ${i === selIdx ? 'active' : ''}" data-rpick="${i}">
                   <span class="mastery-cell-name">${ch.priorityRank === 1 ? '✦ ' : ''}${ch.label}</span>
                   <span class="mastery-cell-score">${ch.score}%</span>
+                  <span class="mastery-cell-bar"><i style="width:${ch.score}%"></i></span>
                   <span class="mastery-cell-meta">ROI #${ch.priorityRank} · จำ ${ch.retention}%</span>
                 </button>`).join('')}
             </div>
@@ -2027,20 +2068,21 @@
         const totalRemain = data.courses.reduce((s, c) => s + c.remain, 0);
         const presentCnt = data.attendance.filter((a) => a.status === 'present').length;
         const rate = Math.round((presentCnt / Math.max(1, data.attendance.length)) * 100);
-        const passQr = tools.renderQrSvg ? tools.renderQrSvg(`AWT-PASS|${data.student.code}|${data.student.id}`, { size: 176, quiet: 2, fg: '#172b4d', bg: '#ffffff' }) : '';
+        const passQr = tools.renderQrSvg ? tools.renderQrSvg(`AWT-PASS|${data.student.code}|${data.student.id}`, { size: 172, quiet: 2, fg: '#122854', bg: '#ffffff' }) : '';
         const memProf = tools.getMemberProfile ? tools.getMemberProfile({ nickname: data.student.fullName }) : { lifetimePoints: 360, school: 'โรงเรียนเตรียมอุดมศึกษา' };
-        const tierInfo = tools.computeMembershipTier ? tools.computeMembershipTier(memProf.lifetimePoints) : { current: { name: 'Sky Scholar', multiplier: 1.2 } };
-        const rw = tools.getRewardsState ? tools.getRewardsState() : { points: 240 };
+        const tierInfo = tools.computeMembershipTier ? tools.computeMembershipTier(memProf.lifetimePoints) : { current: { name: 'Sky Scholar', multiplier: 1.2 }, next: { name: 'Sapphire VIP' }, progressPct: 48, ptsToNext: 340 };
+        const rw = tools.getRewardsState ? tools.getRewardsState() : { points: 240, streakDays: 5 };
         const recCnt = (tools.getReceipts ? tools.getReceipts() : []).length;
         const cpCnt = (tools.getCoupons ? tools.getCoupons() : []).filter((c) => !c.used).length;
         const savedFacGoal = tools.getSavedFacultyGoal ? tools.getSavedFacultyGoal() : null;
-        return subShell('บัตรนักเรียนดิจิทัล 3D', 'AreWarin Tutor Official Student Pass · เอียงการ์ดเพื่อชมแสงโฮโลแกรม & สแกนหน้าห้องเรียน', `
-          <section class="id-card-pro holo-v2" id="holoIdCard">
+        return subShell('บัตรนักเรียนดิจิทัล 3D', 'AreWarin Royal Scholar Pass · เอียงการ์ดเพื่อชมแสงโฮโลแกรม & สแกนเช็กชื่อหน้าห้องเรียน', `
+          <section class="id-card-pro pass-v3-card" id="holoIdCard">
             <div class="id-card-upper">
               <div class="pass-holo-foil" aria-hidden="true"></div>
+              <div class="pass-v3-watermark" aria-hidden="true">AREWARIN</div>
               <div class="id-brand-row">
-                <span class="id-brand-mark">✦ AREWARIN TUTOR</span>
-                <span class="id-status-pill"><span class="live-pulse"></span> ACTIVE PASS</span>
+                <span class="id-brand-mark">✦ AREWARIN ACADEMY PASS</span>
+                <span class="id-status-pill"><span class="live-pulse"></span> ACTIVE</span>
               </div>
               <div class="id-person-row">
                 <div class="id-photo" aria-hidden="true"></div>
@@ -2058,16 +2100,26 @@
                 <span class="id-tier-chip">★ ${rw.points} แต้ม</span>
                 ${savedFacGoal ? `<span class="id-tier-chip">${savedFacGoal.icon} เป้า: ${savedFacGoal.short}</span>` : ''}
               </div>
+              <div class="pass-v3-tier-meter">
+                <div class="pass-v3-tier-top">
+                  <span>👑 ความคืบหน้าระดับสมาชิก</span>
+                  <span>${tierInfo.next ? `อีก ${tierInfo.ptsToNext} ★ สู่ ${tierInfo.next.name}` : 'ระดับสูงสุดแล้ว ✦'}</span>
+                </div>
+                <div class="pass-v3-tier-track"><i style="width:${Math.max(12, tierInfo.progressPct || 48)}%"></i></div>
+              </div>
               <div class="id-meta-grid">
                 <div class="id-meta-cell"><div class="id-meta-v">${totalRemain} ชม.</div><div class="id-meta-l">คงเหลือ</div></div>
                 <div class="id-meta-cell"><div class="id-meta-v">${rate}%</div><div class="id-meta-l">เข้าเรียน</div></div>
                 <div class="id-meta-cell"><div class="id-meta-v">${data.courses.length} คอร์ส</div><div class="id-meta-l">กำลังเรียน</div></div>
               </div>
             </div>
-            <div class="id-seam"></div>
+            <div class="pass-v3-notch" aria-hidden="true"><span class="pass-v3-dash"></span></div>
             <div class="id-qr-lower">
-              <div class="xs muted" style="font-weight:700">สแกน QR เพื่อเช็กชื่อเข้าเรียนอัตโนมัติ</div>
-              <div class="id-qr-frame">${passQr}</div>
+              <div class="xs muted" style="font-weight:700">✦ สแกน Smart QR เพื่อเช็กชื่อเข้าห้องเรียนอัตโนมัติ</div>
+              <div class="pass-v3-qr-stage">
+                <div class="pass-v3-scanline" aria-hidden="true"></div>
+                ${passQr}
+              </div>
               <div style="display:flex;gap:8px;width:100%">
                 <button type="button" class="btn-celestial btn-sm" style="flex:1;width:auto" id="profPassQrBtn">${ico('qr', 'ico ico-sm')} ขยาย QR เต็มจอ</button>
                 <button type="button" class="btn-pearl btn-sm" style="width:auto;white-space:nowrap" id="profReportBtn">ใบสรุป PNG ⬇</button>
@@ -2075,70 +2127,139 @@
             </div>
           </section>
 
-          <!-- Member Vault Quick Grid (2x2 VisionOS Glass Command Tiles) -->
-          <section class="learn-hub-dock" aria-label="คลังสมาชิกและเอกสาร">
-            <button type="button" class="learn-dock-tile gold-glow" data-go="membership">
-              <span class="learn-dock-ico">👑</span>
-              <div style="min-width:0"><div class="learn-dock-title">ระบบสมาชิก</div><div class="learn-dock-sub">${tierInfo.current.name}</div></div>
-            </button>
-            <button type="button" class="learn-dock-tile" data-go="receipts">
-              <span class="learn-dock-ico">🧾</span>
-              <div style="min-width:0"><div class="learn-dock-title">ใบเสร็จ (PNG)</div><div class="learn-dock-sub">เก็บไว้ ${recCnt} ฉบับ</div></div>
-            </button>
-            <button type="button" class="learn-dock-tile mint-glow" data-go="rewards">
-              <span class="learn-dock-ico">🎟</span>
-              <div style="min-width:0"><div class="learn-dock-title">แต้ม &amp; คูปอง</div><div class="learn-dock-sub">★ ${rw.points} · ${cpCnt} ใบ</div></div>
-            </button>
-            <button type="button" class="learn-dock-tile" data-go="attendance">
-              <span class="learn-dock-ico">⏱</span>
-              <div style="min-width:0"><div class="learn-dock-title">ประวัติเข้าเรียน</div><div class="learn-dock-sub">เหลือ ${totalRemain} ชม.</div></div>
-            </button>
+          <!-- Scholar Vault 3.0 (2x2 Gem-Toned Glass Grid) -->
+          <section style="display:grid;gap:9px" aria-label="คลังสมาชิกและเอกสาร">
+            <div class="v3-carousel-head">
+              <span class="v3-carousel-title"><span class="cat-dot"></span> คลังสมาชิก &amp; เอกสารส่วนตัว</span>
+              <span class="xs muted">แตะเพื่อเปิด ›</span>
+            </div>
+            <div class="pass-v3-vault-grid">
+              <button type="button" class="pass-v3-gem gem-gold" data-go="membership">
+                <div class="pass-v3-gem-top"><span class="pass-v3-gem-ico">👑</span><span class="pill warn" style="font-size:10px">${tierInfo.current.multiplier}x ★</span></div>
+                <div><div class="pass-v3-gem-title">ระบบสมาชิก VIP</div><div class="pass-v3-gem-sub">${tierInfo.current.name}</div></div>
+              </button>
+              <button type="button" class="pass-v3-gem gem-sky" data-go="receipts">
+                <div class="pass-v3-gem-top"><span class="pass-v3-gem-ico">🧾</span><span class="pill" style="font-size:10px">${recCnt} ฉบับ</span></div>
+                <div><div class="pass-v3-gem-title">ใบเสร็จดิจิทัล</div><div class="pass-v3-gem-sub">บันทึกเป็นภาพ PNG</div></div>
+              </button>
+              <button type="button" class="pass-v3-gem gem-mint" data-go="rewards">
+                <div class="pass-v3-gem-top"><span class="pass-v3-gem-ico">🎟</span><span class="pill ok" style="font-size:10px">${cpCnt} ใบ</span></div>
+                <div><div class="pass-v3-gem-title">แต้ม &amp; คูปอง</div><div class="pass-v3-gem-sub">★ ${rw.points} แต้มสะสม</div></div>
+              </button>
+              <button type="button" class="pass-v3-gem gem-royal" data-go="badges">
+                <div class="pass-v3-gem-top"><span class="pass-v3-gem-ico">🏅</span><span class="pill" style="font-size:10px">🔥 ${rw.streakDays || 5} วัน</span></div>
+                <div><div class="pass-v3-gem-title">เหรียญความขยัน</div><div class="pass-v3-gem-sub">สถิติ &amp; ประวัติเรียน</div></div>
+              </button>
+            </div>
           </section>
 
           <section class="hub-card gold-rim">
-            <div class="hub-card-title"><span>คอร์สที่ผูกกับบัตรนี้</span><span class="pill ok">${data.courses.length} คอร์ส</span></div>
-            <div class="row-list">
-              ${data.courses.map((c) => `<div class="row-item"><div><div style="font-weight:700;font-size:13.5px">${c.name}</div><div class="xs muted">ทั้งหมด ${c.purchased} ชม.</div></div><span class="pill ${c.remain <= 4 ? 'warn' : 'ok'}">เหลือ ${c.remain} ชม.</span></div>`).join('')}
+            <div class="hub-card-title"><span>คอร์สที่ผูกกับบัตรนี้</span><button type="button" class="cal-chip" data-go="attendance">ดูประวัติเรียน ›</button></div>
+            <div style="display:grid;gap:9px">
+              ${data.courses.map((c) => {
+                const pct = Math.max(8, Math.min(100, Math.round((c.remain / Math.max(1, c.purchased)) * 100)));
+                return `
+                <div class="pass-v3-course-strip">
+                  <div class="pass-v3-course-top">
+                    <div style="min-width:0">
+                      <div style="font-weight:700;font-size:13.5px;color:var(--ink)">${c.name}</div>
+                      <div class="xs muted">แพ็กเกจทั้งหมด ${c.purchased} ชม. · ใช้ไปแล้ว ${Math.max(0, c.purchased - c.remain)} ชม.</div>
+                    </div>
+                    <span class="pill ${c.remain <= 4 ? 'warn' : 'ok'}">เหลือ ${c.remain} ชม.</span>
+                  </div>
+                  <div class="prog-track ${c.remain <= 4 ? 'warn' : ''}"><div style="width:${pct}%"></div></div>
+                </div>`;
+              }).join('')}
             </div>
           </section>`);
       }
 
       function facultyPage() {
-        const quiz = tools.FACULTY_QUIZ || [];
         const savedGoal = tools.getSavedFacultyGoal ? tools.getSavedFacultyGoal() : null;
-        const answeredCnt = Object.keys(facultyAnswers).length;
+        const adaptive = tools.computeAdaptiveFacultyState
+          ? tools.computeAdaptiveFacultyState(facultyHistory, data.skills, facultyNote)
+          : { stepNumber: 1, totalSteps: 4, isComplete: false, confidencePct: 35, currentQuestion: null, lastReaction: '', liveTop3: [] };
+        const q = adaptive.currentQuestion;
         const res = facultyResult;
-        return learnStudioShell('faculty', 'ค้นหาคณะที่ใช่ด้วย AI', 'Serine AI คัดกรองความถนัด บุคลิก และเรดาร์ 6 บทหลัก เพื่อหาคณะที่เหมาะกับคุณที่สุด', savedGoal ? `เป้า: ${savedGoal.short}` : 'AI Guidance', `
-          <section class="faculty-hero-card">
+
+        return learnStudioShell('faculty', 'ค้นหาคณะที่ใช่ด้วย AI', 'Serine AI ค่อยๆ ถามทีละข้อและปรับคำถามตามตัวตนของคุณแบบเรียลไทม์', savedGoal ? `เป้า: ${savedGoal.short}` : `ขั้นที่ ${adaptive.isComplete ? 4 : adaptive.stepNumber}/4`, `
+          <!-- 1. Live Progressive AI Telemetry & Shifting Top-3 Hypothesis Bars -->
+          <section class="fac-live-radar">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span class="cockpit-kicker">✦ SERINE AI CAREER &amp; FACULTY DISCOVERY</span>
-              <span class="id-status-pill">${res?.mode?.startsWith('live-') ? '✦ Live AI' : '✦ AI Screening'}</span>
+              <span class="cockpit-kicker">✦ ADAPTIVE AI INTERVIEW · ${adaptive.isComplete ? 'วิเคราะห์ครบ 4 ขั้นแล้ว' : `ขั้นที่ ${adaptive.stepNumber} / ${adaptive.totalSteps}`}</span>
+              <span class="id-status-pill">ความแม่นยำ ${adaptive.confidencePct}%</span>
             </div>
-            <div style="font-family:var(--font-display);font-size:19px;font-weight:700;line-height:1.3">ค้นพบคณะในฝันสายวิทย์–สุขภาพที่ใช่สำหรับคุณ</div>
-            <div style="font-size:12.5px;color:rgba(235,245,255,0.92);line-height:1.55">วิเคราะห์จากคำตอบตัวตน 5 ข้อ + ความชอบส่วนตัว ผสานกับคะแนนเรดาร์ 6 บทหลักของคุณ</div>
-            ${savedGoal ? `<div style="display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;background:rgba(255,255,255,0.16);border:1px solid rgba(252,233,184,0.45);font-size:12px;font-weight:700;color:#fce9b8">🎯 คณะเป้าหมายปัจจุบัน: ${savedGoal.icon} ${savedGoal.name}</div>` : ''}
+
+            <div class="fac-steps-track" aria-label="ความคืบหน้าการสัมภาษณ์">
+              ${[0, 1, 2, 3].map((idx) => `<div class="fac-step-seg ${idx < facultyHistory.length ? 'done' : idx === facultyHistory.length && !adaptive.isComplete ? 'current' : ''}"></div>`).join('')}
+            </div>
+
+            <div class="fac-live-bars">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
+                <span style="font-size:10.5px;font-weight:800;color:#fce9b8;letter-spacing:0.03em">📡 แนวโน้มคณะนำแบบเรียลไทม์ (ปรับทุกคำตอบ)</span>
+                ${savedGoal ? `<span style="font-size:10px;font-weight:700;color:rgba(232,243,255,0.85)">เป้า: ${savedGoal.icon} ${savedGoal.short}</span>` : ''}
+              </div>
+              ${(adaptive.liveTop3 || []).map((f, fi) => `
+                <div class="fac-bar-row ${fi === 0 ? 'top1' : ''}">
+                  <div class="fac-bar-meta"><span>${f.icon}</span><span>${f.name}</span></div>
+                  <div class="fac-bar-pct">${f.matchPct}%</div>
+                  <div class="fac-bar-track"><div class="fac-bar-fill" style="width:${f.matchPct}%"></div></div>
+                </div>`).join('')}
+            </div>
           </section>
 
-          <div class="row-list">
-            ${quiz.map((q, qi) => `
-              <article class="faculty-q-card">
-                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-                  <span class="pulse-cat-chip sky">คำถามที่ ${qi + 1}/${quiz.length}</span>
-                  ${facultyAnswers[q.id] ? '<span class="xs" style="color:var(--ok-ink);font-weight:700">✓ เลือกแล้ว</span>' : ''}
-                </div>
-                <div style="font-family:var(--font-display);font-size:14.5px;font-weight:700;color:var(--ink);line-height:1.4">${q.title}</div>
-                <div style="display:grid;gap:7px">
-                  ${q.options.map((opt) => `<button type="button" class="faculty-opt-btn ${facultyAnswers[q.id] === opt.id ? 'active' : ''}" data-fq-qid="${q.id}" data-fq-oid="${opt.id}">${opt.label}</button>`).join('')}
-                </div>
-              </article>`).join('')}
-          </div>
-
-          <section class="hub-card">
-            <div class="hub-card-title"><span>เล่าความชอบ/งานอดิเรกเพิ่มเติม (ไม่บังคับ)</span></div>
-            <textarea id="facultyNoteInput" placeholder="เช่น ชอบดูแลสัตว์, ชอบทดลองเคมี, อยากทำแอปการแพทย์หรือ AI, ชอบวาดรูปและงานละเอียด…" style="min-height:74px;font-size:13.5px">${facultyNote}</textarea>
-            <button type="button" class="btn-celestial" style="margin-top:10px" id="runFacultyAiBtn" ${facultyLoading || answeredCnt < quiz.length ? 'disabled' : ''}>${facultyLoading ? '✦ Serine AI กำลังวิเคราะห์ตัวตนและคณะที่ใช่…' : '✦ ให้ Serine AI วิเคราะห์คณะที่เหมาะกับฉัน'}</button>
-            ${facultyLoading ? '<div class="ai-scan-bar" style="margin-top:10px"></div>' : ''}
+          <!-- 2. Serine AI Live Personalized Reaction Bubble -->
+          <section class="fac-ai-bubble">
+            <div class="v3-ai-orb-wrap" style="width:42px;height:42px"><div class="ai-avatar"></div></div>
+            <div style="flex:1;min-width:0">
+              <div class="xs" style="font-weight:800;color:var(--gold-deep);margin-bottom:3px">✦ Serine AI · ${adaptive.isComplete ? 'พร้อมสรุปผลลึกแล้ว' : (q?.stepLabel || 'กำลังวิเคราะห์ตัวตน')}</div>
+              <div class="fac-ai-text">${adaptive.lastReaction}</div>
+            </div>
           </section>
+
+          ${facultyHistory.length ? `
+          <div class="fac-trail" aria-label="เส้นทางคำตอบของคุณ">
+            ${facultyHistory.map((h, hi) => `<span class="fac-trail-chip">${hi + 1}. ${h.optIcon || '✦'} ${h.optLabel}</span>`).join('')}
+          </div>` : ''}
+
+          <!-- 3. Single-Focus Dynamic Branching Question Stage (One Question at a Time!) -->
+          ${!adaptive.isComplete && q ? `
+          <section class="fac-stage-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <span class="pulse-cat-chip sky">คำถามปรับเฉพาะคุณ · ข้อที่ ${adaptive.stepNumber}/${adaptive.totalSteps}</span>
+              <span class="xs muted">${q.stepLabel}</span>
+            </div>
+            <div class="fac-stage-title">${q.title}</div>
+            <div class="xs muted" style="margin-top:-6px">${q.subtitle || 'แตะเลือก 1 ข้อเพื่อเปิดคำถามถัดไปที่ปรับตามตัวตนของคุณ'}</div>
+            <div class="fac-choice-list">
+              ${q.options.map((opt) => `
+                <button type="button" class="fac-choice-tile" data-fq-pick="${q.id}" data-fq-opt="${opt.id}">
+                  <span class="fac-choice-ico">${opt.icon || '✦'}</span>
+                  <div style="flex:1;min-width:0">
+                    <div class="fac-choice-label">${opt.label}</div>
+                    <div class="fac-choice-desc">${opt.desc || ''}</div>
+                  </div>
+                  <span style="font-size:18px;color:var(--sky);font-weight:700">›</span>
+                </button>`).join('')}
+            </div>
+            <div class="fac-stage-nav">
+              ${facultyHistory.length ? '<button type="button" class="cal-chip" id="facBackBtn">← ย้อน 1 ข้อ</button>' : '<span class="xs muted">แต่ละคนจะได้ชุดคำถามต่างกันตามคำตอบ</span>'}
+              ${facultyHistory.length ? '<button type="button" class="cal-chip gold" id="facRestartBtn">↻ เริ่มใหม่</button>' : ''}
+            </div>
+          </section>` : `
+          <section class="fac-stage-card">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+              <span class="pulse-cat-chip mint">✓ สัมภาษณ์ครบ 4 ขั้นแล้ว</span>
+              <div style="display:flex;gap:6px">
+                <button type="button" class="cal-chip" id="facBackBtn">← แก้ข้อล่าสุด</button>
+                <button type="button" class="cal-chip gold" id="facRestartBtn">↻ ลองเส้นทางใหม่</button>
+              </div>
+            </div>
+            <div class="fac-stage-title">อยากเล่าความฝันหรือสิ่งที่กังวลให้ Serine AI ฟังเพิ่มอีกนิดไหม?</div>
+            <textarea id="facultyNoteInput" placeholder="ไม่บังคับ — เช่น ชอบดูแลสัตว์, อยากสร้างแอปสุขภาพ, อยากมีคลินิกของตัวเอง หรือกังวลวิชาเคมี…" style="min-height:68px;font-size:13px">${facultyNote}</textarea>
+            <button type="button" class="btn-celestial" id="runFacultyAiBtn" ${facultyLoading ? 'disabled' : ''}>${facultyLoading ? '✦ Serine AI กำลังสังเคราะห์ผลฉบับสมบูรณ์…' : res ? '↻ วิเคราะห์เจาะลึกใหม่อีกครั้ง' : '✦ เผยผลวิเคราะห์คณะที่ใช่โดย Serine AI'}</button>
+            ${facultyLoading ? '<div class="ai-scan-bar"></div>' : ''}
+          </section>`}
 
           ${res ? `
           <section class="hub-card gold-rim">
@@ -2971,16 +3092,36 @@
             render();
           };
         });
-        document.querySelectorAll('[data-fq-qid]').forEach((b) => {
-          b.onclick = () => { facultyAnswers[b.dataset.fqQid] = b.dataset.fqOid; render(); };
+        document.querySelectorAll('[data-fq-pick]').forEach((b) => {
+          b.onclick = async () => {
+            const qId = b.dataset.fqPick;
+            const optId = b.dataset.fqOpt;
+            const node = tools.FACULTY_ADAPTIVE_TREE?.[qId];
+            const opt = node?.options?.find((o) => o.id === optId);
+            if (!node || !opt) return;
+            facultyHistory.push({ qId, optId, qTitle: node.title, optLabel: opt.label, optIcon: opt.icon });
+            facultyResult = null;
+            const nextState = tools.computeAdaptiveFacultyState ? tools.computeAdaptiveFacultyState(facultyHistory, data.skills, facultyNote) : null;
+            if (nextState?.isComplete && tools.runSerineFacultyMatch) {
+              facultyLoading = true; render();
+              facultyResult = await tools.runSerineFacultyMatch(facultyHistory, data.skills, facultyNote, data.student.fullName);
+              facultyLoading = false;
+              toast(`✦ วิเคราะห์เสร็จสิ้น! คณะที่เหมาะที่สุดคือ ${facultyResult.top3?.[0]?.name} (${facultyResult.top3?.[0]?.matchPct}%)`);
+            }
+            render();
+          };
         });
+        const facBack = document.getElementById('facBackBtn');
+        if (facBack) facBack.onclick = () => { facultyHistory.pop(); facultyResult = null; render(); };
+        const facRestart = document.getElementById('facRestartBtn');
+        if (facRestart) facRestart.onclick = () => { facultyHistory = []; facultyResult = null; facultyNote = ''; toast('เริ่มวิเคราะห์เส้นทางใหม่แล้ว ✦'); render(); };
         const fnInp = document.getElementById('facultyNoteInput');
         if (fnInp) fnInp.oninput = (e) => { facultyNote = e.target.value; };
         const runFacBtn = document.getElementById('runFacultyAiBtn');
         if (runFacBtn) runFacBtn.onclick = async () => {
           if (!tools.runSerineFacultyMatch) return;
           facultyLoading = true; render();
-          facultyResult = await tools.runSerineFacultyMatch(facultyAnswers, data.skills, facultyNote, data.student.fullName);
+          facultyResult = await tools.runSerineFacultyMatch(facultyHistory, data.skills, facultyNote, data.student.fullName);
           facultyLoading = false;
           toast(`✦ Serine AI คัดกรองพบ "${facultyResult.top3?.[0]?.name}" เหมาะกับคุณ ${facultyResult.top3?.[0]?.matchPct}%!`);
           render();

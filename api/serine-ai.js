@@ -61,7 +61,8 @@ function safeParseAiJson(rawText) {
 }
 
 async function callGemini(token, model, prompt) {
-  const m = model || 'gemini-2.5-flash';
+  let m = String(model || process.env.SERINE_AI_MODEL || 'gemini-3.5-flash-lite').trim();
+  if (/^gemini-(1\.5|2\.0|2\.5)-/i.test(m)) m = 'gemini-3.5-flash-lite';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(token)}`;
   const resp = await fetch(url, {
     method: 'POST',
