@@ -3,31 +3,45 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="theme-color" content="#dbeeff" />
+  <meta name="theme-color" content="#f8fafe" />
   <meta name="awt-default-auth" content="line" />
   <title>AreWarin Tutor · Student Portal</title>
   <meta name="description" content="AreWarin Tutor — สมุดการเรียนนักเรียน ปฏิทินตารางเรียนรายเดือน และแจ้งเตือนผ่าน LINE" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./assets/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./student.css" />
+  <style>
+    /* Critical Zero-FOUC Celestial Prism Silk Splash */
+    html,body{margin:0;min-height:100vh;background:#fcfbf9;font-family:'IBM Plex Sans Thai',system-ui,-apple-system,sans-serif;color:#253858}
+    .st-loading{width:100%;min-height:100vh;padding:24px;box-sizing:border-box;display:grid;place-items:center;background:radial-gradient(circle at 12% 12%,rgba(164,212,255,.32) 0%,transparent 46%),radial-gradient(circle at 88% 16%,rgba(206,192,252,.28) 0%,transparent 46%),radial-gradient(circle at 18% 88%,rgba(154,224,206,.24) 0%,transparent 46%),linear-gradient(170deg,#f8fafe 0%,#fcfbf9 52%,#f4f7fc 100%)}
+    .st-splash-card{width:min(100%,328px);padding:34px 26px 28px;border-radius:30px;background:#ffffff;border:1px solid #e5ecf5;box-shadow:0 22px 48px -20px rgba(42,68,112,.14),inset 0 1px 0 #ffffff;display:grid;justify-items:center;text-align:center;gap:12px}
+    .st-loader-mark{width:76px;height:76px;border-radius:999px;background:#ffffff;border:2px solid #d4e4f8;display:grid;place-items:center;overflow:hidden;box-shadow:0 12px 26px -10px rgba(90,148,232,.24)}
+    .st-loader-mark img{width:100%;height:100%;object-fit:contain;display:block}
+    .st-splash-title{font-size:20px;font-weight:700;color:#253858;margin-top:2px}
+    .st-splash-sub{font-size:12.5px;color:#566b8e;margin-top:-6px}
+    .st-spin{width:100%;max-width:210px;height:5px;border-radius:999px;background:#eaeff6;overflow:hidden;position:relative;margin-top:4px}
+    .st-spin-fill{position:absolute;inset:0 auto 0 0;width:32%;border-radius:inherit;background:linear-gradient(90deg,#65a7f4,#9e94f0,#58bba8,#dfb968);transition:width .35s cubic-bezier(.22,1,.36,1)}
+    .st-splash-step{font-size:12px;font-weight:600;color:#566b8e;min-height:18px}
+  </style>
+  <link rel="stylesheet" href="./student.css?v=5.1" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2" defer></script>
   <script src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
   <script src="./config.js" defer></script>
-  <script src="./lib/awt-tools.js" defer></script>
-  <script src="./student-portal.js" defer></script>
+  <script src="./lib/awt-tools.js?v=5.1" defer></script>
+  <script src="./student-portal.js?v=5.1" defer></script>
 </head>
 <body>
   <div id="student-app">
-    <div class="st-loading">
+    <div class="st-loading" id="stSplashRoot">
       <div class="st-splash-card">
-        <div class="st-loader-orb"><div class="st-loader-mark">✦</div></div>
-        <span class="st-splash-badge">✦ AREWARIN SUPER-APP 4.0</span>
+        <div class="st-loader-orb"><div class="st-loader-mark"><img src="./assets/arewarin-logo.png" alt="AreWarin Tutor" /></div></div>
         <div class="st-splash-title">AreWarin Tutor</div>
-        <div class="st-splash-sub">กำลังเตรียมสมุดการเรียนและ Serine AI…</div>
-        <div class="st-spin" aria-label="กำลังโหลด"></div>
+        <div class="st-splash-sub">ชีวะครูพี่อาร์ · สมุดการเรียนนักเรียน</div>
+        <div class="st-spin" aria-label="กำลังโหลด"><div class="st-spin-fill" id="stSplashBar" style="width:28%"></div></div>
+        <div class="st-splash-step" id="stSplashStep">กำลังเชื่อมต่อระบบ…</div>
       </div>
     </div>
   </div>

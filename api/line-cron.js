@@ -87,7 +87,7 @@ async function prepareClassAlerts(now) {
 async function deliver(job) {
   const updated = await db()
     .from('awt_notification_jobs')
-    .update({ status: 'processing', attempts: (job.attempts || 0) + 1, locked_at: new Date().toISOString() })
+    .update({ status: 'processing', attempts: (job.attempts || 0) + 1 })
     .eq('id', job.id)
     .in('status', ['pending', 'failed'])
     .select('id')
@@ -129,7 +129,7 @@ async function deliver(job) {
         .eq('enrollment_id', job.enrollment_id);
       if (te) throw te;
       const left = Number(en.purchased_hours) + (trans || []).reduce((n, t) => n + Number(t.delta_hours), 0);
-      if (left > 4) {
+      if (Number(en.purchased_hours || 0) >= 9000 || left > 4) {
         await db().from('awt_notification_jobs').update({ status: 'cancelled' }).eq('id', job.id);
         return 'skipped';
       }
@@ -172,14 +172,14 @@ async function deliver(job) {
     const receipt = await push(line.data.line_user_id, flexMessage);
     const { error: e } = await db()
       .from('awt_notification_jobs')
-      .update({ status: 'sent', provider_message_id: receipt, locked_at: null })
+      .update({ status: 'sent', provider_message_id: receipt })
       .eq('id', job.id);
     if (e) throw e;
     return 'sent';
   } catch (e) {
     await db()
       .from('awt_notification_jobs')
-      .update({ status: 'failed', locked_at: null, scheduled_at: new Date(Date.now() + 5 * MINUTE).toISOString() })
+      .update({ status: 'failed', scheduled_at: new Date(Date.now() + 5 * MINUTE).toISOString() })
       .eq('id', job.id);
     return 'failed';
   }
@@ -198,9 +198,9 @@ module.exports = async (req, res) => {
     // Recover interrupted tasks for another attempt.
     await db()
       .from('awt_notification_jobs')
-      .update({ status: 'failed', locked_at: null })
+      .update({ status: 'failed' })
       .eq('status', 'processing')
-      .lt('locked_at', new Date(Date.now() - 20 * MINUTE).toISOString());
+      .lt('scheduled_at', new Date(Date.now() - 20 * MINUTE).toISOString());
     const { data, error } = await db()
       .from('awt_notification_jobs')
       .select('id,organization_id,student_id,session_id,enrollment_id,kind,attempts,status')

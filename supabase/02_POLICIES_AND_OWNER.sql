@@ -117,6 +117,11 @@ grant insert, update on public.awt_class_sessions to authenticated;
 grant insert, update on public.awt_leave_requests to authenticated;
 grant insert, update on public.awt_announcements to authenticated;
 grant insert, update on public.awt_invoices to authenticated;
+-- Ensure Supabase sb_secret / service_role backend APIs can access all awt_* tables cleanly
+grant usage on schema public to service_role;
+grant all on all tables in schema public to service_role;
+grant all on all sequences in schema public to service_role;
+grant execute on all functions in schema public to service_role;
 
 -- Auto-assign Owner: matches v_owner_email first, or falls back to the first user in auth.users.
 -- If no user exists yet, policies still commit cleanly (run 06_GRANT_OWNER_BY_EMAIL.sql later).

@@ -7,8 +7,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { URL } = require('node:url');
 
-const PORT = Number(process.env.PORT || 3000);
-const HOST = process.env.HOST || '127.0.0.1';
+const PORT = Number(process.env.PORT || 4000);
+const HOST = process.env.HOST || '';
 const ROOT = __dirname;
 
 // Auto-load local .env.local / .env (gitignored, never exposed to browser)
@@ -63,24 +63,26 @@ function readJsonBody(req) {
 
 const server = http.createServer(async (req, res) => {
   try {
-    const reqUrl = new URL(req.url || '/', `http://${HOST}:${PORT}`);
+    const reqUrl = new URL(req.url || '/', `http://${HOST || 'localhost'}:${PORT}`);
     const pathname = decodeURIComponent(reqUrl.pathname);
 
     // Local API endpoints for testing
     if (pathname === '/api/health') {
       return sendJson(res, 200, {
+        ok: true,
         app: 'AreWarin Tutor OS (Localhost)',
         mode: 'local-dev',
         supabaseServerReady: !!(process.env.SUPABASE_URL && (process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY)),
         lineLoginReady: !!process.env.LINE_LOGIN_CHANNEL_ID,
         messagingReady: !!process.env.LINE_CHANNEL_ACCESS_TOKEN,
+        geminiReady: !!process.env.GEMINI_API_KEY,
         cronReady: !!process.env.CRON_SECRET
       });
     }
 
     if (pathname === '/api/preview-flex') {
       const flex = require('./lib/awt-flex');
-      const portal = 'https://liff.line.me/2012751475-G2D9ZDuM';
+      const portal = process.env.AWT_STUDENT_URL || 'https://liff.line.me/2012751475-thGKAhuL';
       return sendJson(res, 200, {
         ok: true,
         cards: {
@@ -114,6 +116,12 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
+    if (pathname === '/api/promptpay-qr') {
+      const qrApi = require('./api/promptpay-qr');
+      req.query = Object.fromEntries(reqUrl.searchParams.entries());
+      return await qrApi(req, res);
+    }
+
     if (pathname === '/api/exam-sheets') {
       const examSheets = require('./api/exam-sheets');
       const body = req.method === 'POST' ? await readJsonBody(req) : {};
@@ -137,14 +145,23 @@ const server = http.createServer(async (req, res) => {
       });
     }
 
-    if (pathname === '/api/line-admin' && req.method === 'POST') {
-      const body = await readJsonBody(req);
-      if (body.action === 'linked-status') {
-        return sendJson(res, 200, { ok: true, accounts: [], jobs: [], localMock: true });
+    if (pathname === '/api/line' || pathname === '/api/line-admin') {
+      const body = req.method === 'POST' ? await readJsonBody(req) : {};
+      if (pathname === '/api/line' && Array.isArray(body.events)) {
+        return sendJson(res, 200, { ok: true, webhook: 'verified-local' });
       }
-      return sendJson(res, 503, {
-        error: 'โหมด Localhost ยังไม่ได้ตั้งค่า LINE_CHANNEL_ACCESS_TOKEN (ทดสอบพรีวิวการ์ดได้ที่ /preview.html)'
-      });
+      try {
+        const fn = require(pathname === '/api/line' ? './api/line' : './api/line-admin');
+        req.body = body;
+        res.status = (c) => { res.statusCode = c; return res; };
+        res.json = (b) => sendJson(res, res.statusCode || 200, b);
+        return await fn(req, res);
+      } catch (e) {
+        if (pathname === '/api/line-admin' && body.action === 'linked-status') {
+          return sendJson(res, 200, { ok: true, accounts: [], jobs: [], localMock: true });
+        }
+        return sendJson(res, 503, { error: 'Local dev needs npm install for Supabase server SDK (production Vercel installs it automatically)' });
+      }
     }
 
     // Serve static files safely inside ROOT (with Vercel-compatible clean URLs)
@@ -181,12 +198,15 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, HOST, () => {
+const onReady = () => {
   console.log('');
   console.log('✦ AreWarin Tutor OS — Localhost Server Ready');
-  console.log(`  หน้าหลักนักเรียน (Student Portal):  http://localhost:${PORT}/`);
-  console.log(`  หน้าผู้สอน (Teacher Manager):       http://localhost:${PORT}/manager.html`);
-  console.log(`  หน้าทดลองพรีวิวแบบไม่ต้องล็อกอิน:   http://localhost:${PORT}/preview.html`);
-  console.log(`  เช็กสถานะ API:                      http://localhost:${PORT}/api/health`);
+  console.log(`  โหมดทดสอบนักเรียน (รายชั่วโมง):     http://localhost:${PORT}/?demo=hourly`);
+  console.log(`  โหมดทดสอบค้นหาตัวเอง AI 2.0:         http://localhost:${PORT}/?demo=hourly&tab=faculty`);
+  console.log(`  โหมดทดสอบ Serine AI (Live Gemini):   http://localhost:${PORT}/?demo=hourly&tab=ai`);
+  console.log(`  หน้าผู้สอน (Teacher Manager):        http://localhost:${PORT}/manager.html`);
+  console.log(`  เช็กสถานะ API:                       http://localhost:${PORT}/api/health`);
   console.log('');
-});
+};
+if (HOST) server.listen(PORT, HOST, onReady);
+else server.listen(PORT, onReady);

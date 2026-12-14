@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AreWarin · Full-Art Celestial Pocket LINE Cards</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font: 'Noto Sans Thai', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --ink: #0F234B;
+      --ink-soft: #4B5F86;
+      --muted: #768AA9;
+      --gold: #C8942E;
+      --gold-deep: #966610;
+      --emerald: #0E7A70;
+      --blue: #1D4ED8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(circle at 15% 6%, rgba(154, 206, 255, 0.38), transparent 36%),
+        radial-gradient(circle at 86% 8%, rgba(244, 214, 152, 0.40), transparent 34%),
+        linear-gradient(180deg, #F1F6FE 0%, #FAF6ED 55%, #ECF3FC 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 24px 16px 64px;
+    }
+
+    .page { max-width: 1120px; margin: 0 auto; }
+
+    /* Top Header */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid #E5DFCE;
+      border-radius: 22px;
+      padding: 16px 22px;
+      box-shadow: 0 12px 32px rgba(15, 35, 75, 0.06);
+      margin-bottom: 22px;
+    }
+
+    .brand-block { display: flex; align-items: center; gap: 13px; }
+    .brand-logo {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid #E6CB8D; object-fit: cover;
+      box-shadow: 0 4px 14px rgba(200, 148, 46, 0.25);
+    }
+    .brand-title { font-size: 18.5px; font-weight: 800; color: var(--ink); letter-spacing: -0.01em; }
+    .brand-sub { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+
+    .spec-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 700; color: #0E6B64;
+      background: #EAFBF4; border: 1px solid #BCEAD7;
+      padding: 6px 13px; border-radius: 999px;
+    }
+
+    .section-head {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 12px; margin: 24px 0 14px;
+    }
+    .section-kicker {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--gold-deep);
+    }
+    .section-title { font-size: 17px; font-weight: 800; color: var(--ink); margin-top: 2px; }
+    .section-desc { font-size: 12.5px; color: var(--ink-soft); }
+
+    /* Theme Tabs */
+    .theme-tabs {
+      display: inline-flex; flex-wrap: wrap; gap: 6px;
+      background: rgba(255, 255, 255, 0.92);
+      padding: 5px; border-radius: 15px;
+      border: 1px solid #E5DFCE;
+      box-shadow: 0 4px 14px rgba(15, 35, 75, 0.06);
+    }
+    .theme-tab {
+      border: 0; background: transparent; color: var(--ink-soft);
+      font-family: var(--font); font-size: 12px; font-weight: 700;
+      padding: 8px 13px; border-radius: 10px; cursor: pointer;
+      transition: all 0.16s ease;
+    }
+    .theme-tab:hover { background: #F4F7FF; color: var(--ink); }
+    .theme-tab.active {
+      background: linear-gradient(135deg, #1B48C4, #102A6B);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(22, 58, 156, 0.28);
+    }
+
+    /* LINE Chat Stage */
+    .chat-stage {
+      background: linear-gradient(180deg, #87A2C2 0%, #7693B5 100%);
+      border-radius: 26px;
+      padding: 24px 18px 28px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 18px 42px rgba(15, 35, 75, 0.14);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 22px;
+      justify-items: center;
+    }
+    @media (max-width: 1020px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 680px)  { .grid-3 { grid-template-columns: 1fr; } }
+
+    .slot {
+      width: 300px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slot-meta {
+      display: flex; align-items: center; justify-content: space-between; padding: 0 4px;
+    }
+    .slot-label {
+      font-size: 12px; font-weight: 800; color: #FFFFFF;
+      text-shadow: 0 1px 3px rgba(15, 35, 75, 0.38);
+    }
+    .slot-height {
+      font-size: 10.5px; font-weight: 700; color: #0F234B;
+      background: rgba(255, 255, 255, 0.9);
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .slot-note {
+      font-size: 11px; color: rgba(255, 255, 255, 0.94);
+      text-align: center; line-height: 1.45; padding: 0 4px;
+    }
+
+    /* ============================================================
+       FULL-ART CELESTIAL LINE FLEX BUBBLE (EXACT 300px POCKET)
+       Validated 200 {} with LINE Messaging API!
+       ============================================================ */
+    .flex-card {
+      width: 300px;
+      border-radius: 18px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 16px 36px rgba(11, 26, 62, 0.30);
+      background-color: #EEF5FF;
+    }
+
+    /* Full-bleed Seamless Celestial Canvas Background */
+    .canvas-bg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Foreground Container */
+    .card-fg {
+      position: relative;
+      z-index: 1;
+      padding: 9px 11px 12px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Top Floating Jewel Badges (sits delicately in corners, unobstructed art!) */
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 22px;
+    }
+
+    .crest-pill {
+      display: inline-flex; align-items: center; gap: 4.5px;
+      background: rgba(255, 253, 248, 0.84);
+      border: 1px solid rgba(232, 206, 146, 0.9);
+      border-radius: 999px;
+      padding: 2px 7.5px 2px 2.5px;
+      box-shadow: 0 2px 8px rgba(15, 35, 75, 0.14);
+    }
+    .crest-pill img {
+      width: 16px; height: 16px; border-radius: 50%; object-fit: cover; display: block;
+    }
+    .crest-pill span {
+      font-size: 8.5px; font-weight: 800; letter-spacing: 0.08em; color: #122959;
+    }
+
+    .jewel-pill {
+      font-size: 9px; font-weight: 800; letter-spacing: 0.03em;
+      color: #FFFFFF;
+      padding: 3px 9px;
+      border-radius: 999px;
+      border: 1px solid rgba(246, 224, 165, 0.72);
+      box-shadow: 0 3px 10px rgba(15, 35, 75, 0.22);
+    }
+    .jp-blue    { background: linear-gradient(135deg, rgba(24, 72, 198, 0.92), rgba(16, 42, 112, 0.94)); }
+    .jp-gold    { background: linear-gradient(135deg, rgba(206, 150, 42, 0.94), rgba(154, 102, 16, 0.96)); }
+    .jp-emerald { background: linear-gradient(135deg, rgba(14, 132, 119, 0.94), rgba(9, 92, 84, 0.96)); }
+    .jp-navy    { background: linear-gradient(135deg, rgba(18, 40, 88, 0.94), rgba(10, 24, 58, 0.96)); color: #FBE4A4; }
+    .jp-sky     { background: linear-gradient(135deg, rgba(38, 116, 224, 0.92), rgba(22, 68, 178, 0.94)); }
+
+    /* Open Art Window showing Serine + Halo + Sky Castle + Cute Cube Mascot */
+    .art-window {
+      height: 98px;
+      flex-shrink: 0;
+    }
+
+    /* ============================================================
+       SHARED POCKET CONTENT TYPOGRAPHY (AIRY, NO BOX-IN-BOX!)
+       ============================================================ */
+    .glass-panel {
+      border-radius: 15px;
+      padding: 11px 13px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .c-head {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5px;
+    }
+    .c-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      line-height: 1.24;
+      letter-spacing: -0.01em;
+    }
+    .c-sub {
+      font-size: 10.5px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    /* Ornamental Gold Hairline with Center Star */
+    .star-divider {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      margin: -1px 0;
+    }
+    .star-divider::before,
+    .star-divider::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+    }
+    .star-divider span {
+      font-size: 8.5px;
+      line-height: 1;
+    }
+
+    /* Clean Open Metric Row (ZERO heavy bordered boxes!) */
+    .metric-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 2px 2px;
+    }
+    .m-col-r { text-align: right; }
+    .m-lbl { font-size: 9.5px; font-weight: 700; letter-spacing: 0.01em; }
+    .m-big { font-size: 18px; font-weight: 800; line-height: 1.15; margin-top: 1px; }
+    .m-med { font-size: 14.5px; font-weight: 800; line-height: 1.2; margin-top: 1px; }
+    .m-hint { font-size: 9.5px; font-weight: 600; margin-top: 1px; }
+    .v-hair { width: 1px; height: 28px; flex-shrink: 0; }
+
+    /* Horizontal QR Layout (Clean White Crystal Tile for 100% instant scan!) */
+    .qr-flex {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .qr-gem {
+      width: 74px;
+      height: 74px;
+      border-radius: 10px;
+      background: #FFFFFF;
+      padding: 2.5px;
+      flex-shrink: 0;
+      object-fit: contain;
+    }
+    .qr-gem-lg { width: 84px; height: 84px; }
+
+    .qr-meta { flex: 1; min-width: 0; }
+    .qr-badge {
+      display: inline-block;
+      font-size: 8.5px;
+      font-weight: 800;
+      padding: 1.5px 6.5px;
+      border-radius: 999px;
+      margin-bottom: 2px;
+    }
+    .qr-price { font-size: 21px; font-weight: 800; line-height: 1.1; }
+    .qr-acct { font-size: 11px; font-weight: 800; margin-top: 1.5px; }
+    .qr-owner { font-size: 9.5px; font-weight: 600; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .qr-due { font-size: 9px; font-weight: 700; margin-top: 2px; }
+
+    /* Compact 3-Row Receipt Table */
+    .rec-list { display: flex; flex-direction: column; gap: 4.5px; }
+    .rec-row {
+      display: flex; align-items: baseline; justify-content: space-between;
+      gap: 8px; font-size: 10.5px;
+    }
+    .rec-k { font-weight: 600; }
+    .rec-v { font-weight: 700; text-align: right; }
+    .rec-total { padding-top: 5px; margin-top: 1px; align-items: center; }
+    .rec-total .rec-v { font-size: 18px; font-weight: 800; }
+
+    /* Sleek Progress Bar */
+    .prog-row { display: flex; flex-direction: column; gap: 4px; }
+    .prog-top { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; }
+    .prog-track { height: 5.5px; border-radius: 999px; overflow: hidden; }
+    .prog-fill { height: 100%; width: 72.5%; border-radius: 999px; }
+
+    /* Schedule Hero */
+    .sched-time { font-size: 15px; font-weight: 800; line-height: 1.25; }
+    .sched-topic { font-size: 10.5px; font-weight: 600; margin-top: 2px; }
+
+    /* Jewel Pill CTA Button */
+    .cta-btn {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; height: 35px; border-radius: 10px;
+      font-family: var(--font); font-size: 11.5px; font-weight: 800;
+      text-decoration: none; border: 0; cursor: pointer;
+      margin-top: 1px;
+    }
+    .cta-link {
+      display: block; text-align: center;
+      font-size: 10.5px; font-weight: 700; text-decoration: none;
+      margin-top: -2px;
+    }
+
+    /* ============================================================
+       STYLE A: CELESTIAL PEARL GLASS (กระจกมุกขอบทองบนฟ้าสวรรค์)
+       Translucent pearl glass over full pastel sky + golden filigree
+       ============================================================ */
+    .style-pearl .glass-panel {
+      background: rgba(255, 253, 249, 0.80);
+      border: 1px solid #E7CE93;
+      box-shadow: 0 8px 22px rgba(24, 58, 128, 0.10);
+    }
+    .style-pearl .c-title { color: #0F234B; }
+    .style-pearl .c-sub { color: #4A608A; }
+    .style-pearl .dot-accent { color: #C58F28; }
+    .style-pearl .star-divider::before,
+    .style-pearl .star-divider::after { background: linear-gradient(90deg, rgba(218,178,94,0.12), #DEC07D, rgba(218,178,94,0.12)); }
+    .style-pearl .star-divider span { color: #C99530; }
+    .style-pearl .m-lbl { color: #6B7FA1; }
+    .style-pearl .m-med { color: #122854; }
+    .style-pearl .m-big { color: #9F6D10; }
+    .style-pearl .m-big-em { color: #0E7A70; }
+    .style-pearl .m-big-bl { color: #163E96; }
+    .style-pearl .m-hint { color: #546A92; }
+    .style-pearl .v-hair { background: rgba(206, 165, 82, 0.35); }
+    .style-pearl .qr-gem { border: 1px solid #E6CE95; box-shadow: 0 3px 10px rgba(20, 48, 112, 0.08); }
+    .style-pearl .qr-badge { background: rgba(22, 74, 194, 0.10); color: #153D96; }
+    .style-pearl .qr-price { color: #10244E; }
+    .style-pearl .qr-acct { color: #122854; }
+    .style-pearl .qr-owner { color: #566C92; }
+    .style-pearl .qr-due { color: #9B6B12; }
+    .style-pearl .rec-k { color: #6B7FA1; }
+    .style-pearl .rec-v { color: #122854; }
+    .style-pearl .rec-total { border-top: 1px dashed #DFC27F; }
+    .style-pearl .rec-total .rec-k { color: #9A6A12; font-weight: 800; }
+    .style-pearl .rec-total .rec-v { color: #0E7A70; }
+    .style-pearl .prog-top { color: #4A608A; }
+    .style-pearl .prog-track { background: rgba(29, 78, 216, 0.12); }
+    .style-pearl .prog-fill { background: linear-gradient(90deg, #2563EB 0%, #D9A43B 100%); }
+    .style-pearl .sched-time { color: #12337A; }
+    .style-pearl .sched-topic { color: #4D638C; }
+    .style-pearl .btn-primary {
+      background: linear-gradient(135deg, #1E4FD4 0%, #122E72 100%);
+      color: #FFFFFF; border: 1px solid #EBD39A;
+      box-shadow: 0 5px 14px rgba(22, 60, 158, 0.28);
+    }
+    .style-pearl .btn-gold {
+      background: linear-gradient(135deg, #CF9A32 0%, #9F6B12 100%);
+      color: #FFFFFF; border: 1px solid #F6E0A8;
+      box-shadow: 0 5px 14px rgba(176, 120, 22, 0.28);
+    }
+    .style-pearl .btn-emerald {
+      background: linear-gradient(135deg, #0F8479 0%, #0A5D55 100%);
+      color: #FFFFFF; border: 1px solid #BCEAD7;
+      box-shadow: 0 5px 14px rgba(14, 118, 108, 0.28);
+    }
+    .style-pearl .cta-link { color: #1848BC; }
+
+    /* ============================================================
+       STYLE B: ROYAL STARLIGHT AURORA (กระจกคริสตัลฟ้าราตรี × ทองคำ)
+       Translucent twilight sapphire glass + molten gold & starlight
+       ============================================================ */
+    .style-aurora .crest-pill {
+      background: rgba(14, 32, 72, 0.78);
+      border-color: rgba(238, 202, 120, 0.78);
+    }
+    .style-aurora .crest-pill span { color: #FAE4A8; }
+
+    .style-aurora .glass-panel {
+      background: rgba(12, 28, 66, 0.56);
+      border: 1px solid rgba(235, 198, 115, 0.65);
+      box-shadow: 0 10px 26px rgba(4, 12, 32, 0.35);
+    }
+    .style-aurora .c-title { color: #FFFFFF; text-shadow: 0 1px 4px rgba(4, 12, 32, 0.45); }
+    .style-aurora .c-sub { color: #C9DCFA; }
+    .style-aurora .dot-accent { color: #F1CB74; }
+    .style-aurora .star-divider::before,
+    .style-aurora .star-divider::after { background: linear-gradient(90deg, rgba(240,204,122,0.08), rgba(240,204,122,0.65), rgba(240,204,122,0.08)); }
+    .style-aurora .star-divider span { color: #F5D587; }
+    .style-aurora .m-lbl { color: #A6C0EA; }
+    .style-aurora .m-med { color: #FFFFFF; }
+    .style-aurora .m-big { color: #FCE198; }
+    .style-aurora .m-big-em { color: #6EF0C9; }
+    .style-aurora .m-big-bl { color: #B4DBFF; }
+    .style-aurora .m-hint { color: #C5D9F8; }
+    .style-aurora .v-hair { background: rgba(238, 202, 118, 0.32); }
+    .style-aurora .qr-gem { border: 1.5px solid #ECCB7B; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.28); }
+    .style-aurora .qr-badge { background: rgba(245, 213, 135, 0.18); color: #FCE3A1; border: 1px solid rgba(245, 213, 135, 0.35); }
+    .style-aurora .qr-price { color: #FCE198; }
+    .style-aurora .qr-acct { color: #FFFFFF; }
+    .style-aurora .qr-owner { color: #C5D9F8; }
+    .style-aurora .qr-due { color: #F5D587; }
+    .style-aurora .rec-k { color: #A8C2EC; }
+    .style-aurora .rec-v { color: #FFFFFF; }
+    .style-aurora .rec-total { border-top: 1px dashed rgba(240, 204, 122, 0.45); }
+    .style-aurora .rec-total .rec-k { color: #F5D587; font-weight: 800; }
+    .style-aurora .rec-total .rec-v { color: #6EF0C9; }
+    .style-aurora .prog-top { color: #C9DCFA; }
+    .style-aurora .prog-track { background: rgba(255, 255, 255, 0.16); }
+    .style-aurora .prog-fill { background: linear-gradient(90deg, #76C2FF 0%, #F5D076 100%); }
+    .style-aurora .sched-time { color: #FCE3A1; }
+    .style-aurora .sched-topic { color: #D4E4FC; }
+    .style-aurora .btn-primary {
+      background: linear-gradient(135deg, #EAC064 0%, #BF8A24 100%);
+      color: #0E1F47; border: 1px solid #FFF0C4;
+      box-shadow: 0 5px 16px rgba(234, 192, 100, 0.32);
+    }
+    .style-aurora .btn-gold {
+      background: linear-gradient(135deg, #EAC064 0%, #BF8A24 100%);
+      color: #0E1F47; border: 1px solid #FFF0C4;
+      box-shadow: 0 5px 16px rgba(234, 192, 100, 0.32);
+    }
+    .style-aurora .btn-emerald {
+      background: linear-gradient(135deg, #22B89B 0%, #0E806D 100%);
+      color: #FFFFFF; border: 1px solid #9EF5E1;
+      box-shadow: 0 5px 16px rgba(34, 184, 155, 0.32);
+    }
+    .style-aurora .cta-link { color: #F7DA8E; }
+
+    /* ============================================================
+       STYLE C: IMPERIAL CHAMPAGNE SILK (ผ้าไหมทองคำไร้กรอบ — สั้นที่สุด!)
+       Text & QR breathe directly on sunlit champagne filigree canvas
+       ============================================================ */
+    .style-vellum .card-fg { padding: 9px 15px 14px; }
+    .style-vellum .art-window { height: 96px; }
+    .style-vellum .glass-panel {
+      background: transparent;
+      border: 0;
+      padding: 4px 2px 2px;
+      gap: 7px;
+    }
+    .style-vellum .c-title { color: #12264F; }
+    .style-vellum .c-sub { color: #5C6D8A; }
+    .style-vellum .dot-accent { color: #C28C24; }
+    .style-vellum .star-divider::before,
+    .style-vellum .star-divider::after { background: linear-gradient(90deg, rgba(206,162,74,0.12), #D8B464, rgba(206,162,74,0.12)); }
+    .style-vellum .star-divider span { color: #BE8822; }
+    .style-vellum .m-lbl { color: #7C6E52; }
+    .style-vellum .m-med { color: #12264F; }
+    .style-vellum .m-big { color: #9A670E; }
+    .style-vellum .m-big-em { color: #0E7A70; }
+    .style-vellum .m-big-bl { color: #163E96; }
+    .style-vellum .m-hint { color: #6C6352; }
+    .style-vellum .v-hair { background: rgba(196, 150, 62, 0.34); }
+    .style-vellum .qr-gem { border: 1px solid #DFC27E; box-shadow: 0 4px 12px rgba(138, 102, 32, 0.12); }
+    .style-vellum .qr-badge { background: rgba(198, 146, 44, 0.14); color: #8F5E0E; }
+    .style-vellum .qr-price { color: #12264F; }
+    .style-vellum .qr-acct { color: #12264F; }
+    .style-vellum .qr-owner { color: #635D52; }
+    .style-vellum .qr-due { color: #9A670E; }
+    .style-vellum .rec-k { color: #7D7057; }
+    .style-vellum .rec-v { color: #12264F; }
+    .style-vellum .rec-total { border-top: 1px dashed #D8B669; }
+    .style-vellum .rec-total .rec-k { color: #96640E; font-weight: 800; }
+    .style-vellum .rec-total .rec-v { color: #0E7A70; }
+    .style-vellum .prog-top { color: #5D6A82; }
+    .style-vellum .prog-track { background: rgba(196, 150, 62, 0.18); }
+    .style-vellum .prog-fill { background: linear-gradient(90deg, #1E4FD4 0%, #CE962C 100%); }
+    .style-vellum .sched-time { color: #143375; }
+    .style-vellum .sched-topic { color: #5C6982; }
+    .style-vellum .btn-primary {
+      background: linear-gradient(135deg, #173C96 0%, #0E2359 100%);
+      color: #FDF3D7; border: 1px solid #E5C67E;
+      box-shadow: 0 5px 14px rgba(18, 42, 102, 0.24);
+    }
+    .style-vellum .btn-gold {
+      background: linear-gradient(135deg, #C9912A 0%, #986510 100%);
+      color: #FFFFFF; border: 1px solid #F3DC9E;
+      box-shadow: 0 5px 14px rgba(164, 112, 20, 0.26);
+    }
+    .style-vellum .btn-emerald {
+      background: linear-gradient(135deg, #0E7D73 0%, #095851 100%);
+      color: #FFFFFF; border: 1px solid #B7E6D4;
+      box-shadow: 0 5px 14px rgba(14, 118, 108, 0.25);
+    }
+    .style-vellum .cta-link { color: #173E9A; }
+
+    .footer-note {
+      margin-top: 22px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid #E5DFCE;
+      border-radius: 16px;
+      padding: 14px 18px;
+      font-size: 12px;
+      color: var(--ink-soft);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+    .footer-note strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <!-- Top Bar -->
+    <div class="topbar">
+      <div class="brand-block">
+        <img class="brand-logo" src="/assets/icon-192.png" alt="AreWarin" />
+        <div>
+          <div class="brand-title">AreWarin · Full-Art Celestial Pocket Cards</div>
+          <div class="brand-sub">ผสานภาพ Serine, ปราสาทลอยฟ้า และน้องคิวบ์แบบ <strong>เต็มใบไร้รอยต่อ</strong> พร้อมกรอบทองดาราจักรและกระจกโปร่งแสง</div>
+        </div>
+      </div>
+      <div class="spec-pill">✓ ผ่าน LINE Validate API 200 {} จริง 100%</div>
+    </div>
+
+    <!-- STEP 1: 3-STYLE FULL-ART COMPARISON -->
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Step 1 · เปรียบเทียบ 3 ระดับความสวย (Full-Art ไร้รอยต่อทั้งใบ)</div>
+        <div class="section-title">เลือกอารมณ์การ์ดที่ใช่ที่สุด (A กระจกมุกสวรรค์ · B ฟ้าราตรีทองคำ · C ผ้าไหมทองคำไร้กรอบ)</div>
+        <div class="section-desc">สังเกตขอบทั้ง 4 ด้าน: แสงฟ้า เมฆทอง ดาวประกาย และกรอบเส้นทองไหลต่อเนื่องทั้งใบ ไม่มีขอบขาวแข็งแบบเดิมแล้วครับ</div>
+      </div>
+    </div>
+
+    <div class="chat-stage">
+      <div class="grid-3">
+        <!-- A: Celestial Pearl Glass -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">A · กระจกมุกสวรรค์ ✨</span>
+            <span class="slot-height" id="h-cmp-a">~365px</span>
+          </div>
+          <div class="flex-card style-pearl" data-measure="h-cmp-a">
+            <img class="canvas-bg" src="/assets/card-art-pearl.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-blue">+2 ชม. รายชั่วโมง</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">บันทึกเวลาเรียนเรียบร้อย</div>
+                  <div class="c-sub">น้องมะนาว <span class="dot-accent">✦</span> ชีววิทยา โอลิมปิก <span class="dot-accent">•</span> 7 ธ.ค.</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="metric-row">
+                  <div>
+                    <div class="m-lbl">เรียนรอบนี้ (฿450/ชม.)</div>
+                    <div class="m-med">2 ชม. · ฿900</div>
+                  </div>
+                  <div class="v-hair"></div>
+                  <div class="m-col-r">
+                    <div class="m-lbl">ยอดทบรอชำระ (3.5 ชม.)</div>
+                    <div class="m-big">฿1,575</div>
+                  </div>
+                </div>
+                <div class="qr-flex">
+                  <img class="qr-gem" src="/api/promptpay-qr?amount=1575" alt="PromptPay QR" />
+                  <div class="qr-meta">
+                    <span class="qr-badge">พร้อมเพย์ · สแกนทันที</span>
+                    <div class="qr-acct">1-9010-01151-57-7</div>
+                    <div class="qr-owner">กวดวิชาชีววิทยา อาวริน</div>
+                    <div class="qr-due">ยังไม่ชำระ ทบยอดอัตโนมัติ</div>
+                  </div>
+                </div>
+                <a class="cta-btn btn-primary" href="javascript:void(0)">อัปโหลดสลิป / สมุดการเรียน</a>
+              </div>
+            </div>
+          </div>
+          <div class="slot-note">สว่าง ละมุน ฝันหวาน กระจกมุกขลิบทองลอยบนแสงฟ้า-ทอง เข้ากับแอปนักเรียนที่สุด</div>
+        </div>
+
+        <!-- B: Royal Starlight Aurora -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">B · ฟ้าราตรีทองคำ SSR 🌌</span>
+            <span class="slot-height" id="h-cmp-b">~365px</span>
+          </div>
+          <div class="flex-card style-aurora" data-measure="h-cmp-b">
+            <img class="canvas-bg" src="/assets/card-art-aurora.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-gold">+2 ชม. รายชั่วโมง</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">บันทึกเวลาเรียนเรียบร้อย</div>
+                  <div class="c-sub">น้องมะนาว <span class="dot-accent">✦</span> ชีววิทยา โอลิมปิก <span class="dot-accent">•</span> 7 ธ.ค.</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="metric-row">
+                  <div>
+                    <div class="m-lbl">เรียนรอบนี้ (฿450/ชม.)</div>
+                    <div class="m-med">2 ชม. · ฿900</div>
+                  </div>
+                  <div class="v-hair"></div>
+                  <div class="m-col-r">
+                    <div class="m-lbl">ยอดทบรอชำระ (3.5 ชม.)</div>
+                    <div class="m-big">฿1,575</div>
+                  </div>
+                </div>
+                <div class="qr-flex">
+                  <img class="qr-gem" src="/api/promptpay-qr?amount=1575" alt="PromptPay QR" />
+                  <div class="qr-meta">
+                    <span class="qr-badge">พร้อมเพย์ · สแกนทันที</span>
+                    <div class="qr-acct">1-9010-01151-57-7</div>
+                    <div class="qr-owner">กวดวิชาชีววิทยา อาวริน</div>
+                    <div class="qr-due">ยังไม่ชำระ ทบยอดอัตโนมัติ</div>
+                  </div>
+                </div>
+                <a class="cta-btn btn-primary" href="javascript:void(0)">อัปโหลดสลิป / สมุดการเรียน</a>
+              </div>
+            </div>
+          </div>
+          <div class="slot-note">หรูหราแฟนตาซีระดับการ์ด SSR วงแหวนดาราจักรเรืองแสงใต้กระจกฟ้าราตรี + ปุ่มทองคำ</div>
+        </div>
+
+        <!-- C: Imperial Champagne Silk -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">C · ผ้าไหมทองคำไร้กรอบ 👑</span>
+            <span class="slot-height" id="h-cmp-c">~345px</span>
+          </div>
+          <div class="flex-card style-vellum" data-measure="h-cmp-c">
+            <img class="canvas-bg" src="/assets/card-art-vellum.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-navy">+2 ชม. รายชั่วโมง</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">บันทึกเวลาเรียนเรียบร้อย</div>
+                  <div class="c-sub">น้องมะนาว <span class="dot-accent">✦</span> ชีววิทยา โอลิมปิก <span class="dot-accent">•</span> 7 ธ.ค.</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="metric-row">
+                  <div>
+                    <div class="m-lbl">เรียนรอบนี้ (฿450/ชม.)</div>
+                    <div class="m-med">2 ชม. · ฿900</div>
+                  </div>
+                  <div class="v-hair"></div>
+                  <div class="m-col-r">
+                    <div class="m-lbl">ยอดทบรอชำระ (3.5 ชม.)</div>
+                    <div class="m-big">฿1,575</div>
+                  </div>
+                </div>
+                <div class="qr-flex">
+                  <img class="qr-gem" src="/api/promptpay-qr?amount=1575" alt="PromptPay QR" />
+                  <div class="qr-meta">
+                    <span class="qr-badge">พร้อมเพย์ · สแกนทันที</span>
+                    <div class="qr-acct">1-9010-01151-57-7</div>
+                    <div class="qr-owner">กวดวิชาชีววิทยา อาวริน</div>
+                    <div class="qr-due">ยังไม่ชำระ ทบยอดอัตโนมัติ</div>
+                  </div>
+                </div>
+                <a class="cta-btn btn-primary" href="javascript:void(0)">อัปโหลดสลิป / สมุดการเรียน</a>
+              </div>
+            </div>
+          </div>
+          <div class="slot-note">บางเฉียบ สั้นที่สุด ไร้กล่องซ้อน หรูหราคลีนๆ เหมือนบัตรเชิญสถาบันชั้นสูง</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: FULL 6-CARD COLLECTION WITH LIVE SWITCHER -->
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">Step 2 · ชมครบทั้ง 6 การ์ดจริงในระบบ</div>
+        <div class="section-title">กดสลับธีม A / B / C ด้านขวาเพื่อดูการ์ดทั้ง 6 แบบในสไตล์นั้นทันที</div>
+      </div>
+      <div class="theme-tabs" role="tablist">
+        <button class="theme-tab active" data-style="style-aurora" data-bg="/assets/card-art-aurora.jpg">🌌 B · ฟ้าราตรีทองคำ</button>
+        <button class="theme-tab" data-style="style-pearl" data-bg="/assets/card-art-pearl.jpg">✨ A · กระจกมุกสวรรค์</button>
+        <button class="theme-tab" data-style="style-vellum" data-bg="/assets/card-art-vellum.jpg">👑 C · ผ้าไหมทองคำ</button>
+      </div>
+    </div>
+
+    <div class="chat-stage">
+      <div class="grid-3">
+        <!-- 1. Hourly Attendance + Rollover QR -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">① ลงเวลาเรียน (รายชั่วโมง + QR ทบยอด)</span>
+            <span class="slot-height" id="h-card-1">~365px</span>
+          </div>
+          <div class="flex-card style-aurora js-card" data-measure="h-card-1">
+            <img class="canvas-bg js-bg" src="/assets/card-art-aurora.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-gold">+2 ชม. รายชั่วโมง</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">บันทึกเวลาเรียนเรียบร้อย</div>
+                  <div class="c-sub">น้องมะนาว <span class="dot-accent">✦</span> ชีววิทยา โอลิมปิก <span class="dot-accent">•</span> 7 ธ.ค.</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="metric-row">
+                  <div>
+                    <div class="m-lbl">เรียนรอบนี้ (฿450/ชม.)</div>
+                    <div class="m-med">2 ชม. · ฿900</div>
+                  </div>
+                  <div class="v-hair"></div>
+                  <div class="m-col-r">
+                    <div class="m-lbl">ยอดทบรอชำระ (3.5 ชม.)</div>
+                    <div class="m-big">฿1,575</div>
+                  </div>
+                </div>
+                <div class="qr-flex">
+                  <img class="qr-gem" src="/api/promptpay-qr?amount=1575" alt="PromptPay QR" />
+                  <div class="qr-meta">
+                    <span class="qr-badge">พร้อมเพย์ · สแกนทันที</span>
+                    <div class="qr-acct">1-9010-01151-57-7</div>
+                    <div class="qr-owner">กวดวิชาชีววิทยา อาวริน</div>
+                    <div class="qr-due">ยังไม่ชำระ ทบยอดอัตโนมัติ</div>
+                  </div>
+                </div>
+                <a class="cta-btn btn-primary" href="javascript:void(0)">อัปโหลดสลิป / สมุดการเรียน</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Invoice + PromptPay QR -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">② แจ้งยอดค่าเรียน + QR โลโก้</span>
+            <span class="slot-height" id="h-card-2">~315px</span>
+          </div>
+          <div class="flex-card style-aurora js-card" data-measure="h-card-2">
+            <img class="canvas-bg js-bg" src="/assets/card-art-aurora.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-gold">รอชำระเงิน</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">แจ้งยอดค่าเรียนพร้อมเพย์</div>
+                  <div class="c-sub">น้องมะนาว <span class="dot-accent">✦</span> โอลิมปิกวิชาการ (2 ชม.)</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="qr-flex">
+                  <img class="qr-gem qr-gem-lg" src="/api/promptpay-qr?amount=400" alt="PromptPay QR" />
+                  <div class="qr-meta">
+                    <span class="qr-badge">ยอดสุทธิพร้อมเพย์</span>
+                    <div class="qr-price">฿400</div>
+                    <div class="qr-acct">1-9010-01151-57-7</div>
+                    <div class="qr-owner">กวดวิชาชีววิทยา อาวริน</div>
+                    <div class="qr-due">ครบกำหนด 12 ธ.ค. 69</div>
+                  </div>
+                </div>
+                <a class="cta-btn btn-gold" href="javascript:void(0)">แจ้งโอนเงิน / แนบสลิป</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Payment Confirmed -> Open Receipt -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">③ ยืนยันรับชำระ (ปุ่มเปิดใบเสร็จ)</span>
+            <span class="slot-height" id="h-card-3">~305px</span>
+          </div>
+          <div class="flex-card style-aurora js-card" data-measure="h-card-3">
+            <img class="canvas-bg js-bg" src="/assets/card-art-aurora.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-emerald">✓ ชำระเรียบร้อย</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">ยืนยันรับชำระเงินแล้ว</div>
+                  <div class="c-sub">น้องมะนาว <span class="dot-accent">✦</span> โอลิมปิกวิชาการ</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="metric-row">
+                  <div>
+                    <div class="m-lbl">ยอดรับชำระ</div>
+                    <div class="m-big m-big-em" style="font-size:22px;">฿400</div>
+                  </div>
+                  <div class="v-hair"></div>
+                  <div class="m-col-r">
+                    <div class="m-lbl">สถานะ</div>
+                    <div class="m-med" style="font-size:12px;">ตัดยอด 2 ชม. แล้ว ✓</div>
+                    <div class="m-hint">AW-REC-A1B2</div>
+                  </div>
+                </div>
+                <a class="cta-btn btn-emerald" href="/receipt.html?receiptNo=AW-REC-A1B2&student=%E0%B8%99%E0%B9%89%E0%B8%AD%E0%B8%87%E0%B8%A1%E0%B8%B0%E0%B8%99%E0%B8%B2%E0%B8%A7&course=%E0%B9%82%E0%B8%AD%E0%B8%A5%E0%B8%B4%E0%B8%A1%E0%B8%9B%E0%B8%B4%E0%B8%81%E0%B8%A7%E0%B8%B4%E0%B8%8A%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A3&amount=400" target="_blank">เปิดดูใบเสร็จรับเงิน ↗</a>
+                <a class="cta-link" href="javascript:void(0)">เปิดสมุดการเรียนของฉัน ›</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 4. Official Digital Receipt Card -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">④ การ์ดใบเสร็จรับเงินดิจิทัล</span>
+            <span class="slot-height" id="h-card-4">~320px</span>
+          </div>
+          <div class="flex-card style-aurora js-card" data-measure="h-card-4">
+            <img class="canvas-bg js-bg" src="/assets/card-art-aurora.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-navy">✦ OFFICIAL RECEIPT</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">ใบเสร็จรับเงินดิจิทัล</div>
+                  <div class="c-sub">กวดวิชาชีววิทยา อาวริน <span class="dot-accent">✦</span> 7 ธ.ค. 69</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="rec-list">
+                  <div class="rec-row"><span class="rec-k">เลขที่ใบเสร็จ</span><span class="rec-v">AW-REC-A1B2</span></div>
+                  <div class="rec-row"><span class="rec-k">ผู้เรียน</span><span class="rec-v">น้องมะนาว · โอลิมปิกฯ</span></div>
+                  <div class="rec-row rec-total"><span class="rec-k">ชำระครบถ้วนแล้ว</span><span class="rec-v">฿400</span></div>
+                </div>
+                <a class="cta-btn btn-primary" href="/receipt.html?receiptNo=AW-REC-A1B2&student=%E0%B8%99%E0%B9%89%E0%B8%AD%E0%B8%87%E0%B8%A1%E0%B8%B0%E0%B8%99%E0%B8%B2%E0%B8%A7&course=%E0%B9%82%E0%B8%AD%E0%B8%A5%E0%B8%B4%E0%B8%A1%E0%B8%9B%E0%B8%B4%E0%B8%81%E0%B8%A7%E0%B8%B4%E0%B8%8A%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A3&amount=400" target="_blank">เปิดดู / บันทึกใบเสร็จ PNG</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 5. Package Attendance Card -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">⑤ ลงเวลาเรียน (รายคอร์ส / เหมาชม.)</span>
+            <span class="slot-height" id="h-card-5">~305px</span>
+          </div>
+          <div class="flex-card style-aurora js-card" data-measure="h-card-5">
+            <img class="canvas-bg js-bg" src="/assets/card-art-aurora.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-blue">เข้าเรียนแล้ว</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">อัปเดตชั่วโมงเรียนคงเหลือ</div>
+                  <div class="c-sub">น้องมิ้นต์ <span class="dot-accent">✦</span> ชีววิทยา A-Level</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div class="metric-row">
+                  <div>
+                    <div class="m-lbl">เรียนรอบนี้</div>
+                    <div class="m-med">1.5 ชม.</div>
+                  </div>
+                  <div class="v-hair"></div>
+                  <div class="m-col-r">
+                    <div class="m-lbl">ชั่วโมงคงเหลือ</div>
+                    <div class="m-big m-big-bl">14.5 <span style="font-size:11px;font-weight:700;opacity:.8;">/ 20 ชม.</span></div>
+                  </div>
+                </div>
+                <div class="prog-row">
+                  <div class="prog-top"><span>คงเหลือ 72.5%</span><span>7 ธ.ค. · พันธุศาสตร์</span></div>
+                  <div class="prog-track"><div class="prog-fill"></div></div>
+                </div>
+                <a class="cta-btn btn-primary" href="javascript:void(0)">ดูประวัติเข้าเรียนทั้งหมด</a>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6. Class Reminder Card -->
+        <div class="slot">
+          <div class="slot-meta">
+            <span class="slot-label">⑥ แจ้งเตือนก่อนเริ่มเรียน</span>
+            <span class="slot-height" id="h-card-6">~280px</span>
+          </div>
+          <div class="flex-card style-aurora js-card" data-measure="h-card-6">
+            <img class="canvas-bg js-bg" src="/assets/card-art-aurora.jpg" alt="" />
+            <div class="card-fg">
+              <div class="top-bar">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-pill jp-sky">✦ เตรียมเข้าเรียน</div>
+              </div>
+              <div class="art-window"></div>
+              <div class="glass-panel">
+                <div class="c-head">
+                  <div class="c-title">ถึงเวลาเรียนแล้ววันนี้!</div>
+                  <div class="c-sub">ชีววิทยา โอลิมปิก <span class="dot-accent">✦</span> ครูพี่อาวริน</div>
+                </div>
+                <div class="star-divider"><span>✦</span></div>
+                <div>
+                  <div class="sched-time">อ. 8 ธ.ค. · 18:00 – 19:30 น.</div>
+                  <div class="sched-topic">หัวข้อ: พันธุศาสตร์และเทคโนโลยีดีเอ็นเอ</div>
+                </div>
+                <a class="cta-btn btn-primary" href="javascript:void(0)">เข้าห้องเรียนออนไลน์ ↗</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <div><strong>100% Native LINE Flex Verified (200 {}):</strong> ใช้ภาพ Full-Art Canvas (~74–79 KB) + กล่องกระจกโปร่งแสง (#FFFDF9CC / #0C1C428F) + ขอบทอง 1px จริงทุกใบ</div>
+      <div>ชอบแบบ <strong>A (กระจกมุกสวรรค์)</strong> · <strong>B (ฟ้าราตรีทองคำ SSR)</strong> · <strong>C (ผ้าไหมทองคำไร้กรอบ)</strong> หรืออยากผสมกัน บอกได้เลยครับ!</div>
+    </div>
+  </div>
+
+  <script>
+    function updateHeights() {
+      document.querySelectorAll('[data-measure]').forEach((el) => {
+        const badge = document.getElementById(el.getAttribute('data-measure'));
+        if (badge) badge.textContent = Math.round(el.getBoundingClientRect().height) + 'px';
+      });
+    }
+
+    document.querySelectorAll('.theme-tab').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.theme-tab').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const styleCls = btn.getAttribute('data-style');
+        const bgUrl = btn.getAttribute('data-bg');
+        document.querySelectorAll('.js-card').forEach((card) => {
+          card.classList.remove('style-pearl', 'style-aurora', 'style-vellum');
+          card.classList.add(styleCls);
+          const img = card.querySelector('.js-bg');
+          if (img) img.src = bgUrl;
+        });
+        requestAnimationFrame(updateHeights);
+      });
+    });
+
+    window.addEventListener('load', updateHeights);
+    setTimeout(updateHeights, 350);
+  </script>
+</body>
+</html>

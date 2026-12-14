@@ -6,13 +6,16 @@
   <meta name="theme-color" content="#dbeeff" />
   <title>AreWarin Tutor · Manager Demo</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./assets/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="./config.js"></script>
   <script src="./lib/awt-tools.js"></script>
+  <script src="./lib/awt-meet.js"></script>
 </head>
 <body>
   <div id="mgrDemo"></div>
@@ -26,6 +29,25 @@
 
       const demo = {
         tab: 'dashboard',
+        openNavGroup: '',
+        schedDraft: {
+          topic: '',
+          course: 'ชีววิทยา ม.ปลาย เข้มข้น',
+          date: '2026-12-10',
+          startTime: '18:00',
+          endTime: '19:30',
+          repeatMode: 'daily',
+          repeatCount: 5,
+          customDays: [1, 3, 5],
+          addNumber: true
+        },
+        attMode: 'meet',
+        meetQueue: [],
+        meetIndex: 0,
+        attHistory: [
+          { id: 'ah1', studentName: 'น้องอารียา วรินทร์', course: 'ชีววิทยา ม.ปลาย เข้มข้น', topic: 'โครงสร้างเซลล์ & ออร์แกเนลล์', date: '2026-12-05', clock: '18:00–19:30 น.', hours: 1.5, source: 'Google Meet' }
+        ],
+        quickAtt: { date: new Date().toISOString().slice(0, 10), checkIn: '18:00', checkOut: '19:30', topic: '', status: 'present', notifyLine: true, selectedIds: ['st1'] },
         courseType: 'video', // 'hourly' | 'package' | 'group' | 'video'
         diagReport: null,
         examDraft: {
@@ -179,16 +201,15 @@
               </p>
             </div>
             <div class="actions">
-              <button type="button" class="mgr-v4-dock-btn gold" id="dashQrBtn">✦ สแกน QR เช็กชื่อ</button>
+              <button type="button" class="mgr-v4-dock-btn gold" data-goto-att="meet">⏱ ลงเวลาเรียน / Google Meet</button>
               <button type="button" class="mgr-v4-dock-btn" data-nav="studio">💌 ส่งการ์ด LINE</button>
             </div>
           </div>
           <div class="mgr-v4-quickdock">
-            <button type="button" class="mgr-v4-dock-btn" data-nav="courses">🎬 คอร์ส 4 แบบ & คลิป</button>
-            <button type="button" class="mgr-v4-dock-btn" data-nav="exams">📝 คลังข้อสอบ Sheet (${examCount})</button>
-            <button type="button" class="mgr-v4-dock-btn" data-nav="members">👑 สมาชิก & AI Token</button>
-            <button type="button" class="mgr-v4-dock-btn" data-nav="students">👩‍🎓 นักเรียน & รายงาน</button>
-            <button type="button" class="mgr-v4-dock-btn" data-nav="diagnostics">🩺 ตรวจสถานะระบบ</button>
+            <button type="button" class="mgr-v4-dock-btn" data-goto-att="quick">⚡ ลงเวลาด่วน</button>
+            <button type="button" class="mgr-v4-dock-btn" data-nav="sessions">📅 สร้างตารางสอน</button>
+            <button type="button" class="mgr-v4-dock-btn" data-nav="courses">📚 คอร์ส &amp; ข้อสอบ (${examCount})</button>
+            <button type="button" class="mgr-v4-dock-btn" data-nav="students">👩‍🎓 รายชื่อนักเรียน</button>
           </div>
         </section>
 
@@ -400,12 +421,100 @@
         </div>`;
       }
 
+      function buildDemoRecurSlots(d) {
+        const mode = d.repeatMode || 'once';
+        const cnt = mode === 'once' ? 1 : Math.max(1, Math.min(30, Number(d.repeatCount) || 1));
+        const m = String(d.date || '2026-12-10').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        const base = m ? new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0)) : new Date();
+        const out = [];
+        const fmtTh = (dt) => new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short' }).format(dt);
+        if (mode === 'weekdays' || mode === 'custom_days') {
+          const allowed = mode === 'weekdays' ? [1, 2, 3, 4, 5] : ((d.customDays && d.customDays.length) ? d.customDays : [base.getUTCDay()]);
+          const cur = new Date(base.getTime());
+          let guard = 0;
+          while (out.length < cnt && guard < 400) {
+            if (allowed.includes(cur.getUTCDay())) {
+              const thDate = fmtTh(cur);
+              out.push({ idx: out.length + 1, total: cnt, thDate, timeStr: `${thDate} ${d.startTime} – ${d.endTime} น.` });
+            }
+            cur.setUTCDate(cur.getUTCDate() + 1);
+            guard++;
+          }
+          return out;
+        }
+        for (let i = 0; i < cnt; i++) {
+          const dt = new Date(base.getTime());
+          if (mode === 'daily') dt.setUTCDate(dt.getUTCDate() + i);
+          else if (mode === 'every2d') dt.setUTCDate(dt.getUTCDate() + i * 2);
+          else if (mode === 'weekly') dt.setUTCDate(dt.getUTCDate() + i * 7);
+          else if (mode === 'biweekly') dt.setUTCDate(dt.getUTCDate() + i * 14);
+          else if (mode === 'every3w') dt.setUTCDate(dt.getUTCDate() + i * 21);
+          else if (mode === 'monthly') dt.setUTCMonth(dt.getUTCMonth() + i);
+          const thDate = fmtTh(dt);
+          out.push({ idx: i + 1, total: cnt, thDate, timeStr: `${thDate} ${d.startTime} – ${d.endTime} น.` });
+        }
+        return out;
+      }
+
       function sessionsView() {
+        const sd = demo.schedDraft;
+        const slots = buildDemoRecurSlots(sd);
+        const modeLabels = { once: 'ครั้งเดียว', daily: 'ทุกวัน (รายวัน)', every2d: 'วันเว้นวัน (ทุก 2 วัน)', weekdays: 'เฉพาะ จ.–ศ.', custom_days: 'เลือกวันเอง', weekly: 'ทุกสัปดาห์ (ทุก 7 วัน)', biweekly: 'สัปดาห์เว้นสัปดาห์ (ทุก 14 วัน)', every3w: 'ทุก 3 สัปดาห์', monthly: 'ทุกเดือน' };
+        const dayLabels = [[0, 'อา.'], [1, 'จ.'], [2, 'อ.'], [3, 'พ.'], [4, 'พฤ.'], [5, 'ศ.'], [6, 'ส.']];
         return `
         <div class="sectionhead">
-          <div><h1>ตารางสอน &amp; เช็กชื่อด่วน</h1><div class="muted small">กดเช็กชื่อเพื่อหักชั่วโมงและส่งการ์ดสรุปเข้า LINE อัตโนมัติ</div></div>
+          <div><h1>ตารางสอน &amp; ตั้งคลาสซ้ำ</h1><div class="muted small">สร้างตารางสอนแบบรายวัน, วันเว้นวัน, เลือกวันเอง, ทุกสัปดาห์ หรือสัปดาห์เว้นสัปดาห์ พร้อมเช็กชื่อหักชั่วโมงได้ทันที</div></div>
           <button type="button" id="seQrBtn">✦ สแกน QR เช็กชื่อ</button>
         </div>
+
+        <form id="demoRecurForm" class="card" style="margin-bottom:16px;display:grid;gap:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <h3 style="margin:0">📅 สร้างคลาสเรียนใหม่</h3>
+            <span class="pill ok">✦ พรีวิววันเรียนอัตโนมัติ</span>
+          </div>
+          <div class="grid2">
+            <div class="formfield" style="margin:0"><label>คอร์สเรียน *</label><input name="course" required value="${sd.course}" /></div>
+            <div class="formfield" style="margin:0"><label>บทเรียน / หัวข้อเพิ่มเติม (ไม่บังคับ)</label><input name="topic" value="${sd.topic}" placeholder="เว้นว่างจะใช้ชื่อคอร์สอัตโนมัติ" /></div>
+          </div>
+          <div class="meet-settings-grid">
+            <div class="formfield" style="margin:0"><label>วันที่เริ่มคาบแรก *</label><input type="date" name="date" required value="${sd.date}" /></div>
+            <div class="formfield" style="margin:0"><label>เวลาเริ่ม–เลิกเรียน</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input type="time" name="startTime" value="${sd.startTime}" /><input type="time" name="endTime" value="${sd.endTime}" /></div></div>
+            <div class="formfield" style="margin:0"><label>ความถี่การสอนซ้ำ</label>
+              <select name="repeatMode">
+                <option value="once" ${sd.repeatMode === 'once' ? 'selected' : ''}>ครั้งเดียว (ไม่ซ้ำ)</option>
+                <option value="daily" ${sd.repeatMode === 'daily' ? 'selected' : ''}>✦ ทุกวัน (รายวัน)</option>
+                <option value="every2d" ${sd.repeatMode === 'every2d' ? 'selected' : ''}>วันเว้นวัน (ทุก 2 วัน)</option>
+                <option value="weekdays" ${sd.repeatMode === 'weekdays' ? 'selected' : ''}>เฉพาะ จ.–ศ. (วันธรรมดา)</option>
+                <option value="custom_days" ${sd.repeatMode === 'custom_days' ? 'selected' : ''}>เลือกวันในสัปดาห์เอง (จ./พ./ศ.)</option>
+                <option value="weekly" ${sd.repeatMode === 'weekly' ? 'selected' : ''}>ทุกสัปดาห์ (ทุก 7 วัน)</option>
+                <option value="biweekly" ${sd.repeatMode === 'biweekly' ? 'selected' : ''}>✦ สัปดาห์เว้นสัปดาห์ (ทุก 14 วัน)</option>
+                <option value="every3w" ${sd.repeatMode === 'every3w' ? 'selected' : ''}>ทุก 3 สัปดาห์ (ทุก 21 วัน)</option>
+                <option value="monthly" ${sd.repeatMode === 'monthly' ? 'selected' : ''}>ทุกเดือน</option>
+              </select>
+            </div>
+          </div>
+          <div class="recur-box" style="margin:0">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+              <div style="display:flex;align-items:center;gap:8px">
+                <span class="small" style="font-weight:700">จำนวนครั้ง:</span>
+                <input type="number" name="repeatCount" min="1" max="30" value="${sd.repeatCount}" style="width:74px;min-height:36px;text-align:center" ${sd.repeatMode === 'once' ? 'disabled' : ''} />
+                <span class="small muted">ครั้ง</span>
+              </div>
+              <label class="checkrow" style="margin:0"><input type="checkbox" name="addNumber" ${sd.addNumber ? 'checked' : ''} /><span>เติมเลขครั้งที่ต่อท้ายหัวข้อ (1/${slots.length}, 2/${slots.length}…)</span></label>
+            </div>
+            ${sd.repeatMode === 'custom_days' ? `<div class="recur-days-row">${dayLabels.map(([dow, lbl]) => `<label class="recur-day-pill ${(sd.customDays || []).includes(dow) ? 'active' : ''}"><input type="checkbox" data-demo-dow="${dow}" ${(sd.customDays || []).includes(dow) ? 'checked' : ''} />${lbl}</label>`).join('')}</div>` : ''}
+            <div class="recur-preview">
+              <div style="font-size:12px;font-weight:700;color:#143c82">📅 พรีวิววันเรียน: ${modeLabels[sd.repeatMode] || sd.repeatMode} · ทั้งหมด ${slots.length} คลาส</div>
+              <div class="recur-preview-chips">
+                ${slots.map((sl) => `<span class="recur-date-chip">${sl.idx}. ${sl.thDate} (${sd.startTime}–${sd.endTime})</span>`).join('')}
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:flex-end">
+            <button type="submit">✓ เพิ่มตารางเรียนทั้งหมด (${slots.length} คลาส)</button>
+          </div>
+        </form>
+
         <div style="display:grid;gap:12px">
           ${demo.sessions.map((se) => `
             <div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
@@ -705,9 +814,159 @@
         </div>`;
       }
 
+      function attendanceView() {
+        const M = window.AWT_MEET;
+        const mode = demo.attMode || 'meet';
+        const enrolled = demo.students.filter((s) => s.purchased > 0);
+        const curIdx = Math.min(demo.meetIndex || 0, Math.max(0, demo.meetQueue.length - 1));
+        const draft = demo.meetQueue[curIdx] || null;
+
+        let meetReview = '';
+        if (draft && M) {
+          const checkedRows = draft.people.filter((p) => p.include && !p.isTutor);
+          let totalHrs = 0;
+          const rowsHtml = draft.people.map((p, idx) => {
+            const clk = M.effectiveRowClock(draft, p);
+            const st = enrolled.find((x) => x.id === p.enrollmentId);
+            const newRem = st ? Math.round((st.remain - clk.hours) * 100) / 100 : null;
+            const isShort = p.include && st && newRem < 0;
+            if (p.include) totalHrs += clk.hours;
+            const badge = p.isTutor
+              ? '<span class="pill grey">👨‍🏫 ผู้สอน (ข้าม)</span>'
+              : p.matchConfidence === 'verified' || p.matchConfidence === 'high'
+              ? '<span class="pill ok">✓ จับคู่อัตโนมัติ</span>'
+              : '<span class="pill warn">เลือกจับคู่</span>';
+            return `
+            <tr class="${p.isTutor ? 'is-tutor' : isShort || (p.include && !p.enrollmentId) ? 'is-warn' : ''}">
+              <td style="width:36px;text-align:center"><input type="checkbox" data-dmeet-inc="${idx}" ${p.include ? 'checked' : ''} /></td>
+              <td><div style="font-weight:700">${p.meetName}</div><div class="muted xs">${p.meetEmail || '–'}</div><div style="margin-top:4px">${badge}</div></td>
+              <td><div style="font-weight:700">${p.joinTime && p.leaveTime ? `${p.joinTime}–${p.leaveTime} น.` : 'ตามเวลา'}</div><div class="muted xs">เข้าจริง ${M.fmtMinutesTh(p.actualMinutes)}</div></td>
+              <td style="min-width:200px">
+                <select data-dmeet-en="${idx}" style="min-height:38px;font-size:12.5px">
+                  <option value="">-- เลือกนักเรียน &amp; คอร์ส --</option>
+                  ${enrolled.map((s) => `<option value="${s.id}" ${p.enrollmentId === s.id ? 'selected' : ''}>${s.name} · ${s.course} (เหลือ ${s.remain} ชม.)</option>`).join('')}
+                </select>
+              </td>
+              <td style="min-width:130px">
+                <div style="display:flex;align-items:center;gap:6px"><input type="number" class="meet-min-input" min="5" max="480" step="5" data-dmeet-min="${idx}" value="${clk.minutes}" /><span class="xs muted">นาที</span></div>
+                <div class="xs" style="margin-top:4px;font-weight:700;color:${isShort ? '#c0392b' : '#1b50a8'}">หัก ${clk.hours} ชม.${st ? ` → เหลือ ${newRem} ชม.` : ''}</div>
+              </td>
+            </tr>`;
+          }).join('');
+
+          meetReview = `
+          <div class="meet-review-card">
+            <div class="flex between" style="flex-wrap:wrap;gap:8px">
+              <div><div style="font-weight:800;font-size:15px">📄 ${draft.filename}</div><div class="muted xs">ผู้เข้าร่วม ${draft.people.length} คน · เลือกบันทึก ${checkedRows.length} คน</div></div>
+              <button type="button" class="outline btnsmall" id="demoClearMeetBtn">ล้างไฟล์</button>
+            </div>
+            <div class="meet-settings-grid">
+              <div class="formfield" style="margin:0"><label>วันที่เรียนจริง</label><input type="date" data-dmeet-f="lessonDate" value="${draft.lessonDate}" /></div>
+              <div class="formfield" style="margin:0"><label>หัวข้อคาบเรียน</label><input type="text" data-dmeet-f="topic" value="${draft.topic}" /></div>
+              <div class="formfield" style="margin:0"><label>ช่วงเวลาสอนรวม (${M.fmtMinutesTh(draft.classMinutes)})</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input type="time" data-dmeet-f="classStart" value="${draft.classStart}" /><input type="time" data-dmeet-f="classEnd" value="${draft.classEnd}" /></div></div>
+            </div>
+            <div class="meet-controls-row">
+              <div class="meet-pill-group">
+                <span class="xs muted" style="font-weight:700">คิดเวลาจาก:</span>
+                <button type="button" class="meet-pill-btn ${draft.basis === 'class' ? 'active' : ''}" data-dmeet-basis="class">เวลาสอนรวมทั้งคลาส</button>
+                <button type="button" class="meet-pill-btn ${draft.basis === 'individual' ? 'active' : ''}" data-dmeet-basis="individual">เวลาเข้าจริงแต่ละคน</button>
+              </div>
+              <div class="meet-pill-group">
+                <span class="xs muted" style="font-weight:700">ปัดเวลา:</span>
+                ${[['exact', 'ตามจริง'], ['near-15', 'ใกล้ 15 น.'], ['ceil-30', 'ปัดขึ้น 30 น.'], ['fixed-60', '1 ชม.'], ['fixed-90', '1.5 ชม.'], ['fixed-120', '2 ชม.']]
+                  .map(([k, lbl]) => `<button type="button" class="meet-pill-btn ${draft.rounding === k ? 'active' : ''}" data-dmeet-round="${k}">${lbl}</button>`).join('')}
+              </div>
+            </div>
+            <div class="tablewrap">
+              <table class="meet-row-table">
+                <thead><tr><th>เลือก</th><th>ชื่อใน Google Meet</th><th>เวลาเข้า–ออกจริง</th><th>จับคู่นักเรียน &amp; คอร์ส</th><th>เวลาที่จะหัก</th></tr></thead>
+                <tbody>${rowsHtml}</tbody>
+              </table>
+            </div>
+            <div class="meet-action-bar">
+              <div><div style="font-weight:800;font-size:15px">พร้อมบันทึก ${checkedRows.length} คน · รวมหัก ${Math.round(totalHrs * 100) / 100} ชม.</div><div class="small">หักชั่วโมงคงเหลือ + ส่งการ์ด LINE + บันทึกลงประวัติทันที</div></div>
+              <button type="button" class="mgr-v4-dock-btn gold" id="demoSaveMeetBtn" ${!checkedRows.length || checkedRows.some((p) => !p.enrollmentId) ? 'disabled' : ''}>✓ บันทึกทั้งหมด (${checkedRows.length} คน)</button>
+            </div>
+          </div>`;
+        }
+
+        const qa = demo.quickAtt;
+        const qHrs = (() => {
+          const [ah, am] = (qa.checkIn || '18:00').split(':').map(Number);
+          const [bh, bm] = (qa.checkOut || '19:30').split(':').map(Number);
+          return Math.max(0, Math.round((((bh * 60 + bm) - (ah * 60 + am)) / 60) * 100) / 100);
+        })();
+
+        return `
+        <div class="sectionhead">
+          <div>
+            <h1>⏱ ศูนย์ลงเวลาเรียน &amp; นำเข้า Google Meet</h1>
+            <div class="muted small">ลากไฟล์ .xlsx / .csv จาก Google Meet มาวาง หรือลงเวลาด่วนใน 1 คลิก หักชั่วโมง + ส่งการ์ด LINE อัตโนมัติ</div>
+          </div>
+        </div>
+        <div class="att-mode-tabs">
+          <button type="button" class="att-mode-tab ${mode === 'meet' ? 'active' : ''}" data-datt-mode="meet">📥 นำเข้าไฟล์ Google Meet (.xlsx / .csv)</button>
+          <button type="button" class="att-mode-tab ${mode === 'quick' ? 'active' : ''}" data-datt-mode="quick">⚡ ลงเวลาด่วน (ไม่ต้องสร้างคลาส)</button>
+          <button type="button" class="att-mode-tab ${mode === 'history' ? 'active' : ''}" data-datt-mode="history">📋 ประวัติลงเวลา (${demo.attHistory.length})</button>
+        </div>
+        ${mode === 'meet' ? `
+          <div class="meet-steps-bar">
+            <div class="meet-step-chip"><strong>① ลากไฟล์ Google Meet มาวาง</strong>รองรับทั้ง .xlsx, .xls และ .csv (ไทย/อังกฤษ)</div>
+            <div class="meet-step-chip"><strong>② ตรวจชื่อนักเรียน &amp; เวลา</strong>รวมรอบเข้า-ออกซ้ำ ตัดชื่อครูออก และจำชื่อ Meet อัตโนมัติ</div>
+            <div class="meet-step-chip"><strong>③ กดบันทึกครั้งเดียวจบ</strong>หักชั่วโมง + ส่งการ์ด LINE + ซิงก์ Google Sheet ทันที</div>
+          </div>
+          <div class="meet-dropzone" id="demoMeetDrop">
+            <div class="meet-drop-ico">📥</div>
+            <div style="font-weight:800;font-size:15.5px;color:#102a58">ลากไฟล์รายงาน Google Meet มาวางที่นี่</div>
+            <div class="muted small">ลองลากไฟล์จริง .xlsx / .csv จากเครื่องครูมาวาง หรือกดปุ่มด้านล่างเพื่อลองไฟล์ตัวอย่าง</div>
+            <div class="actions" style="margin-top:6px;justify-content:center;flex-wrap:wrap">
+              <label class="mgr-v4-dock-btn" style="background:linear-gradient(135deg,#1a4da8,#3584f4);color:#fff;cursor:pointer" for="demoMeetFile">＋ เลือกไฟล์ Google Meet</label>
+              <button type="button" class="outline btnsmall" id="demoLoadSampleMeet">🧪 ทดลองโหลดไฟล์ Meet ตัวอย่าง</button>
+            </div>
+            <input id="demoMeetFile" type="file" accept=".xlsx,.xls,.csv,.tsv" multiple hidden />
+          </div>
+          ${meetReview}
+        ` : mode === 'quick' ? `
+          <form id="demoQuickAttForm" class="quick-att-card">
+            <div><h2 style="margin:0 0 4px">⚡ ลงเวลาเรียนด่วน</h2><div class="muted small">ติ๊กเลือกนักเรียน เลือกเวลา แล้วกดบันทึกได้ทันที ไม่ต้องสร้างคลาสก่อน</div></div>
+            <div class="quick-en-grid">
+              ${enrolled.map((s) => {
+                const sel = qa.selectedIds.includes(s.id);
+                return `<label class="quick-en-item ${sel ? 'checked' : ''}"><input type="checkbox" data-dquick-en="${s.id}" ${sel ? 'checked' : ''} /><div><div style="font-weight:700;font-size:13px">${s.name}</div><div class="xs muted">${s.course} · เหลือ <b>${s.remain} ชม.</b></div></div></label>`;
+              }).join('')}
+            </div>
+            <div class="meet-settings-grid">
+              <div class="formfield" style="margin:0"><label>วันที่เรียน</label><input type="date" name="date" value="${qa.date}" required /></div>
+              <div class="formfield" style="margin:0"><label>เวลาเข้า–ออก (${qHrs} ชม.)</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input type="time" name="checkIn" value="${qa.checkIn}" required /><input type="time" name="checkOut" value="${qa.checkOut}" required /></div></div>
+              <div class="formfield" style="margin:0"><label>หัวข้อที่สอน</label><input type="text" name="topic" value="${qa.topic}" placeholder="เช่น พันธุศาสตร์ & DNA" /></div>
+            </div>
+            <div class="meet-pill-group">
+              <span class="xs muted" style="font-weight:700">ตั้งระยะเวลาด่วน:</span>
+              <button type="button" class="meet-pill-btn" data-dquick-pre="60">1 ชม.</button>
+              <button type="button" class="meet-pill-btn" data-dquick-pre="90">1.5 ชม.</button>
+              <button type="button" class="meet-pill-btn" data-dquick-pre="120">2 ชม.</button>
+            </div>
+            <div class="meet-action-bar">
+              <div><div style="font-weight:800;font-size:15px">เลือกแล้ว ${qa.selectedIds.length} คน · หักคนละ ${qHrs} ชม.</div><div class="small">หักชั่วโมงคงเหลือ + ส่งการ์ด LINE ทันที</div></div>
+              <button type="submit" class="mgr-v4-dock-btn gold" ${!qa.selectedIds.length ? 'disabled' : ''}>✓ บันทึกเวลาเรียน (${qa.selectedIds.length} คน)</button>
+            </div>
+          </form>
+        ` : `
+          <div class="card tablewrap">
+            <table class="datatable">
+              <thead><tr><th>นักเรียน</th><th>คอร์ส / หัวข้อ</th><th>วันที่</th><th>เวลา</th><th>ชั่วโมง</th><th>ที่มา</th></tr></thead>
+              <tbody>
+                ${demo.attHistory.map((h) => `<tr><td><b>${h.studentName}</b></td><td>${h.topic}<div class="muted xs">${h.course}</div></td><td>${h.date}</td><td>${h.clock}</td><td><b>${h.hours} ชม.</b></td><td><span class="pill ok">${h.source}</span></td></tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+        `}`;
+      }
+
       function render() {
         const pages = {
           dashboard: dashboardView,
+          attendance: attendanceView,
           courses: coursesView,
           exams: examsView,
           members: membersView,
@@ -718,30 +977,32 @@
         };
         const examCount = (tools.getExamBank ? tools.getExamBank() : []).length;
         const couponCount = (tools.getCoupons ? tools.getCoupons() : []).filter((c) => !c.used).length;
-        const nav = [
-          ['dashboard', '📊', 'ภาพรวม (Command)', 0, 'COMMAND'],
-          ['courses', '🎬', 'คอร์ส 4 แบบ & คลิป', 0, 'SUPER-APP STUDIO'],
-          ['exams', '📝', 'คลังข้อสอบ Sheet', examCount, ''],
-          ['members', '👑', 'สมาชิก & AI Token', couponCount, ''],
-          ['students', '👩‍🎓', 'นักเรียน & รายงาน', 0, 'OPERATIONS & LINE'],
-          ['sessions', '📅', 'ตารางสอน & เช็กชื่อ', 0, ''],
-          ['studio', '💌', 'ส่งการ์ด LINE Studio', 0, ''],
-          ['diagnostics', '🩺', 'ตรวจสถานะระบบ', 0, '']
+        const demoHubs = [
+          { id: 'dashboard', ico: '📊', label: 'ภาพรวม', badge: 0, tabs: [['dashboard', 'ภาพรวม', 0]] },
+          { id: 'attendance', ico: '⏱️', label: 'ลงเวลา / Google Meet', badge: demo.meetQueue.length, tabs: [['attendance', 'ลงเวลา / Google Meet', 0]] },
+          { id: 'sessions', ico: '📅', label: 'ตาราง & นักเรียน', badge: 0, tabs: [['sessions', '📅 ตารางสอน', 0], ['students', '👩‍🎓 รายชื่อนักเรียน & รายงาน', 0]] },
+          { id: 'courses', ico: '📚', label: 'คอร์ส & ข้อสอบ', badge: examCount, tabs: [['courses', '🎬 คอร์ส 4 แบบ & คลิป HD', 0], ['exams', '📝 คลังข้อสอบ Sheet', examCount]] },
+          { id: 'studio', ico: '💌', label: 'LINE & VIP / AI', badge: couponCount, tabs: [['studio', '💌 ส่งการ์ด LINE Studio', 0], ['members', '👑 สมาชิก VIP & AI Token', couponCount]] },
+          { id: 'diagnostics', ico: '🩺', label: 'ตรวจสถานะระบบ', badge: 0, tabs: [['diagnostics', 'ตรวจสถานะระบบ', 0]] }
         ];
+        const activeDemoHub = demoHubs.find((h) => h.tabs.some(([tid]) => tid === demo.tab)) || demoHubs[0];
+        const demoSubTabs = activeDemoHub.tabs.length > 1
+          ? `<div class="page-subtabs" role="tablist">${activeDemoHub.tabs.map(([tid, tlbl, tb]) => `<button type="button" class="page-subtab ${demo.tab === tid ? 'active' : ''}" data-nav="${tid}">${tlbl}${tb > 0 ? ` <span class="nav-badge" style="margin-left:4px">${tb}</span>` : ''}</button>`).join('')}</div>`
+          : '';
+
         root.innerHTML = `
         <div class="shell">
           <aside class="sidebar">
             <div class="logo">
-              <span class="logo-mark">✦</span>
+              <span class="logo-mark"><img src="./assets/arewarin-logo.png" alt="AreWarin" class="brand-logo-img" /></span>
               <div>AreWarin Tutor<span class="logo-sub">Manager OS 4.0</span></div>
             </div>
             <nav class="navlist">
-              ${nav.map(([id, icoStr, lbl, badge, sec]) => `
-                ${sec ? `<div class="navsection">${sec}</div>` : ''}
-                <button type="button" class="navbtn ${demo.tab === id ? 'active' : ''}" data-nav="${id}">
-                  <span style="font-size:15px">${icoStr}</span>
-                  <span>${lbl}</span>
-                  ${badge > 0 ? `<span class="nav-badge">${badge}</span>` : ''}
+              ${demoHubs.map((h) => `
+                <button type="button" class="navbtn ${activeDemoHub.id === h.id ? 'active' : ''}" data-nav="${h.id}">
+                  <span style="font-size:15px">${h.ico}</span>
+                  <span>${h.label}</span>
+                  ${h.badge > 0 ? `<span class="nav-badge">${h.badge}</span>` : ''}
                 </button>`).join('')}
             </nav>
             <div class="sidefooter">
@@ -758,15 +1019,157 @@
                 <button type="button" class="cmd-trigger" id="topQrBtn"><span>✦ สแกน QR เช็กชื่อ</span></button>
               </div>
               <div class="actions">
-                <span class="purine-chip">✦ AreWarin Atelier</span>
                 <a class="link small" href="./preview.html">ดูแอปนักเรียน 4.0 ↗</a>
               </div>
             </header>
-            <main class="content">${(pages[demo.tab] || dashboardView)()}</main>
+            <main class="content">${demoSubTabs}${(pages[demo.tab] || dashboardView)()}</main>
           </div>
         </div>`;
 
-        document.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => { demo.tab = b.dataset.nav; render(); }; });
+        document.querySelectorAll('[data-nav]').forEach((b) => { b.onclick = () => { demo.tab = b.dataset.nav; demo.openNavGroup = ''; render(); }; });
+        document.querySelectorAll('[data-dnav-group]').forEach((b) => {
+          b.onclick = () => {
+            const gid = b.dataset.dnavGroup;
+            demo.openNavGroup = demo.openNavGroup === gid ? '__none__' : gid;
+            render();
+          };
+        });
+        const drf = document.getElementById('demoRecurForm');
+        if (drf) {
+          drf.querySelectorAll('input[name],select[name]').forEach((el) => {
+            el.onchange = () => {
+              demo.schedDraft[el.name] = el.type === 'checkbox' ? el.checked : el.value;
+              render();
+            };
+          });
+          drf.querySelectorAll('[data-demo-dow]').forEach((cb) => {
+            cb.onchange = () => {
+              const dVal = Number(cb.dataset.demoDow);
+              const set = new Set(demo.schedDraft.customDays || []);
+              if (cb.checked) set.add(dVal); else set.delete(dVal);
+              demo.schedDraft.customDays = [...set].sort((a, b) => a - b);
+              render();
+            };
+          });
+          drf.onsubmit = (e) => {
+            e.preventDefault();
+            const sd = demo.schedDraft;
+            const slots = buildDemoRecurSlots(sd);
+            const baseTopic = String(sd.topic || '').trim() || sd.course || 'คลาสเรียน';
+            slots.slice().reverse().forEach((sl) => {
+              const title = sd.addNumber && slots.length > 1 ? `${baseTopic} (ครั้งที่ ${sl.idx}/${sl.total})` : baseTopic;
+              demo.sessions.unshift({ id: 'se_' + Date.now() + '_' + sl.idx, topic: title, course: sd.course, time: sl.timeStr, checkedIn: false });
+            });
+            const mLbls = { daily: 'แบบรายวัน', every2d: 'แบบวันเว้นวัน', weekdays: 'แบบ จ.–ศ.', custom_days: 'แบบเลือกวันเอง', weekly: 'แบบทุกสัปดาห์', biweekly: 'แบบสัปดาห์เว้นสัปดาห์' };
+            toast(`✓ เพิ่มตารางเรียน${mLbls[sd.repeatMode] || ''}แล้ว ${slots.length} คลาส!`);
+            render();
+          };
+        }
+        document.querySelectorAll('[data-goto-att]').forEach((b) => { b.onclick = () => { demo.tab = 'attendance'; demo.attMode = b.dataset.gotoAtt || 'meet'; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
+        document.querySelectorAll('[data-datt-mode]').forEach((b) => { b.onclick = () => { demo.attMode = b.dataset.dattMode; render(); }; });
+
+        const loadDemoMeetFiles = async (files) => {
+          const M = window.AWT_MEET;
+          if (!M) return;
+          const enrolled = demo.students.filter((s) => s.purchased > 0);
+          const stuMap = enrolled.map((s) => ({ id: s.id, full_name: s.name, student_code: s.code }));
+          const enMap = enrolled.map((s) => ({ id: s.id, student_id: s.id, _remain: s.remain }));
+          for (const f of [...files]) {
+            try {
+              const d = await M.parseMeetFile(f, { students: stuMap, enrollments: enMap });
+              demo.meetQueue = [d];
+              demo.meetIndex = 0;
+              toast(`อ่านไฟล์ "${f.name}" สำเร็จ (${d.people.length} คน) ✦`);
+            } catch (err) { toast(err.message || 'อ่านไฟล์ไม่สำเร็จ', true); }
+          }
+          render();
+        };
+        const dmf = document.getElementById('demoMeetFile');
+        if (dmf) dmf.onchange = () => { if (dmf.files?.length) loadDemoMeetFiles(dmf.files); };
+        const dmd = document.getElementById('demoMeetDrop');
+        if (dmd) {
+          dmd.ondragover = (e) => { e.preventDefault(); dmd.classList.add('dragover'); };
+          dmd.ondragleave = () => dmd.classList.remove('dragover');
+          dmd.ondrop = (e) => { e.preventDefault(); dmd.classList.remove('dragover'); if (e.dataTransfer?.files?.length) loadDemoMeetFiles(e.dataTransfer.files); };
+        }
+        const dlsm = document.getElementById('demoLoadSampleMeet');
+        if (dlsm && window.AWT_MEET) dlsm.onclick = async () => {
+          const enrolled = demo.students.filter((s) => s.purchased > 0);
+          const sample = await window.AWT_MEET.createSampleMeetDraft({
+            students: enrolled.map((s) => ({ id: s.id, full_name: s.name, student_code: s.code })),
+            enrollments: enrolled.map((s) => ({ id: s.id, student_id: s.id, _remain: s.remain }))
+          });
+          demo.meetQueue = [sample];
+          demo.meetIndex = 0;
+          toast('โหลดไฟล์ Google Meet ตัวอย่างแล้ว ✦');
+          render();
+        };
+        const dcm = document.getElementById('demoClearMeetBtn');
+        if (dcm) dcm.onclick = () => { demo.meetQueue = []; render(); };
+        const dDraft = demo.meetQueue[demo.meetIndex || 0];
+        if (dDraft) {
+          document.querySelectorAll('[data-dmeet-f]').forEach((el) => { el.onchange = () => { dDraft[el.dataset.dmeetF] = el.value; render(); }; });
+          document.querySelectorAll('[data-dmeet-basis]').forEach((b) => { b.onclick = () => { dDraft.basis = b.dataset.dmeetBasis; dDraft.people.forEach((p) => { p.manualMinutes = null; }); render(); }; });
+          document.querySelectorAll('[data-dmeet-round]').forEach((b) => { b.onclick = () => { dDraft.rounding = b.dataset.dmeetRound; dDraft.people.forEach((p) => { p.manualMinutes = null; }); render(); }; });
+          document.querySelectorAll('[data-dmeet-inc]').forEach((cb) => { cb.onchange = () => { dDraft.people[Number(cb.dataset.dmeetInc)].include = cb.checked; render(); }; });
+          document.querySelectorAll('[data-dmeet-en]').forEach((sel) => { sel.onchange = () => { const p = dDraft.people[Number(sel.dataset.dmeetEn)]; p.enrollmentId = sel.value; p.studentId = sel.value; if (sel.value) p.include = true; render(); }; });
+          document.querySelectorAll('[data-dmeet-min]').forEach((inp) => { inp.onchange = () => { dDraft.people[Number(inp.dataset.dmeetMin)].manualMinutes = Math.max(5, Number(inp.value) || 60); render(); }; });
+          const dsm = document.getElementById('demoSaveMeetBtn');
+          if (dsm) dsm.onclick = () => {
+            const M = window.AWT_MEET;
+            const checked = dDraft.people.filter((p) => p.include && !p.isTutor && p.enrollmentId);
+            checked.forEach((p) => {
+              const st = demo.students.find((x) => x.id === p.enrollmentId);
+              const clk = M.effectiveRowClock(dDraft, p);
+              if (st) {
+                st.remain = Math.max(0, Math.round((st.remain - clk.hours) * 100) / 100);
+                demo.attHistory.unshift({ id: 'ah_' + Date.now() + Math.random(), studentName: st.name, course: st.course, topic: dDraft.topic, date: dDraft.lessonDate, clock: `${clk.checkIn}–${clk.checkOut} น.`, hours: clk.hours, source: 'Google Meet' });
+              }
+            });
+            demo.meetQueue = [];
+            demo.attMode = 'history';
+            toast(`✓ บันทึกเวลาเรียนจาก Google Meet สำเร็จ ${checked.length} คน + หักชั่วโมงแล้ว (Demo)`);
+            render();
+          };
+        }
+        document.querySelectorAll('[data-dquick-en]').forEach((cb) => {
+          cb.onchange = () => {
+            const set = new Set(demo.quickAtt.selectedIds);
+            if (cb.checked) set.add(cb.dataset.dquickEn); else set.delete(cb.dataset.dquickEn);
+            demo.quickAtt.selectedIds = [...set];
+            render();
+          };
+        });
+        document.querySelectorAll('[data-dquick-pre]').forEach((b) => {
+          b.onclick = () => {
+            const clk = window.AWT_MEET.computeClockPair(demo.quickAtt.checkIn || '18:00', Number(b.dataset.dquickPre));
+            demo.quickAtt.checkIn = clk.checkIn;
+            demo.quickAtt.checkOut = clk.checkOut;
+            render();
+          };
+        });
+        const dqf = document.getElementById('demoQuickAttForm');
+        if (dqf) dqf.onsubmit = (e) => {
+          e.preventDefault();
+          const fd = new FormData(dqf);
+          const date = String(fd.get('date') || demo.quickAtt.date);
+          const ci = String(fd.get('checkIn') || '18:00');
+          const co = String(fd.get('checkOut') || '19:30');
+          const topic = String(fd.get('topic') || '').trim() || `บันทึกเวลาเรียน (${date})`;
+          const [ah, am] = ci.split(':').map(Number);
+          const [bh, bm] = co.split(':').map(Number);
+          const hrs = Math.max(0.25, Math.round((((bh * 60 + bm) - (ah * 60 + am)) / 60) * 100) / 100);
+          demo.quickAtt.selectedIds.forEach((sid) => {
+            const st = demo.students.find((x) => x.id === sid);
+            if (st) {
+              st.remain = Math.max(0, Math.round((st.remain - hrs) * 100) / 100);
+              demo.attHistory.unshift({ id: 'ah_' + Date.now() + Math.random(), studentName: st.name, course: st.course, topic, date, clock: `${ci}–${co} น.`, hours: hrs, source: 'ลงเวลาด่วน' });
+            }
+          });
+          toast(`✓ ลงเวลาด่วนสำเร็จ ${demo.quickAtt.selectedIds.length} คน (หักคนละ ${hrs} ชม.)`);
+          demo.attMode = 'history';
+          render();
+        };
         const cmdBtn = document.getElementById('openCmdBtn'); if (cmdBtn) cmdBtn.onclick = openCmd;
         ['topQrBtn', 'dashQrBtn', 'stQrBtn', 'seQrBtn'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = openQrScanner; });
         document.querySelectorAll('[data-checkin]').forEach((b) => {
@@ -969,7 +1372,8 @@
           dTestAi.onclick = async () => {
             toast('กำลังทดสอบเรียก /api/serine-ai...');
             const r = await tools.runSerineChat({ mode: 'tutor', message: 'สรุปความต่างของ Mitosis กับ Meiosis สั้นๆ', history: [] });
-            toast(`✦ Serine AI ตอบกลับแล้ว (${r.source === 'ai' ? `${r.provider}/${r.model}` : 'Local Smart Fallback'})`);
+            const isLiveAi = r?.source === 'ai' || r?.mode === 'live-gemini' || r?.mode === 'live-openai';
+            toast(`✦ Serine AI ตอบกลับแล้ว (${isLiveAi ? `${r.provider || 'gemini'}/${r.model || 'gemini-3.5-flash-lite'}` : 'โหมดสำรองในระบบ'})`, !isLiveAi);
           };
         }
         const dCpForm = document.getElementById('demoCreateCouponForm');
@@ -1008,7 +1412,8 @@
             }
             try {
               const ai = await fetch('/api/serine-ai', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ task: 'chat', mode: 'tutor', message: 'ping' }) }).then((r) => r.json());
-              checks.push({ label: 'Serine AI Studio Engine', ok: !!ai?.ok, detail: ai?.source === 'ai' ? `เชื่อมต่อ LLM จริง (${ai.provider})` : 'พร้อมทำงาน (โหมดอัจฉริยะในระบบ)' });
+              const isLiveAi = ai?.source === 'ai' || ai?.mode === 'live-gemini' || ai?.mode === 'live-openai';
+              checks.push({ label: 'Serine AI Studio Engine', ok: !!ai?.ok && isLiveAi, detail: isLiveAi ? `เชื่อมต่อ Gemini จริงแล้ว (${ai.provider || 'gemini'}/${ai.model || 'gemini-3.5-flash-lite'})` : 'พร้อมทำงาน (โหมดอัจฉริยะในระบบ)' });
             } catch {
               checks.push({ label: 'Serine AI Studio Engine', ok: false, detail: 'เรียก /api/serine-ai ไม่สำเร็จ' });
             }

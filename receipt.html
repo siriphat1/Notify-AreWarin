@@ -1,0 +1,612 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#102b63" />
+  <title>ใบเสร็จรับเงิน · กวดวิชาชีววิทยา อาวริน (AreWarin Tutor)</title>
+  <link rel="icon" href="./assets/icon-192.png" type="image/png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --navy: #0f2554;
+      --sapphire: #1f56b8;
+      --gold: #c9973e;
+      --gold-soft: #f9efda;
+      --gold-line: #e5c681;
+      --ink: #162947;
+      --sub: #536c91;
+      --ok: #0c7a56;
+      --ok-bg: #e7f9f2;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: 'IBM Plex Sans Thai', system-ui, -apple-system, sans-serif;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 15% 12%, rgba(92, 165, 255, 0.24) 0%, transparent 45%),
+        radial-gradient(circle at 88% 18%, rgba(235, 195, 114, 0.28) 0%, transparent 48%),
+        linear-gradient(160deg, #e7f1ff 0%, #f7faff 54%, #fdf6e8 100%);
+      padding: 20px 14px 36px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .rc-shell {
+      width: 100%;
+      max-width: 480px;
+      display: grid;
+      gap: 14px;
+    }
+    .rc-paper {
+      position: relative;
+      background: #ffffff;
+      border-radius: 26px;
+      overflow: hidden;
+      border: 1.5px solid rgba(229, 198, 129, 0.7);
+      box-shadow: 0 24px 60px -22px rgba(15, 37, 84, 0.26);
+    }
+    .rc-head {
+      background: linear-gradient(135deg, #0e2554 0%, #235ec6 100%);
+      padding: 22px 22px 20px;
+      color: #ffffff;
+      position: relative;
+    }
+    .rc-head::after {
+      content: '';
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 4px;
+      background: linear-gradient(90deg, #c9973e, #f7df9f, #c9973e);
+    }
+    .rc-brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .rc-logo {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 2px solid #ecd08c;
+      padding: 2px;
+      object-fit: cover;
+      flex: 0 0 52px;
+      box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.35);
+    }
+    .rc-org-en {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-size: 13px;
+      letter-spacing: 0.14em;
+      color: #f9e3ad;
+      font-weight: 700;
+    }
+    .rc-org-th {
+      font-family: 'Prompt', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      margin-top: 1px;
+    }
+    .rc-sub-line {
+      font-size: 11.5px;
+      color: rgba(230, 243, 255, 0.85);
+      margin-top: 2px;
+    }
+    .rc-title-band {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid rgba(255, 255, 255, 0.18);
+    }
+    .rc-doc-title {
+      font-family: 'Prompt', sans-serif;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .rc-doc-en {
+      font-size: 11px;
+      letter-spacing: 0.08em;
+      color: #f9e3ad;
+      font-weight: 600;
+    }
+    .rc-paid-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: rgba(231, 249, 242, 0.96);
+      color: var(--ok);
+      font-size: 11.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .rc-body {
+      padding: 20px 22px 22px;
+      display: grid;
+      gap: 16px;
+    }
+    .rc-meta-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 12px 14px;
+      border-radius: 16px;
+      background: #f6faff;
+      border: 1px solid #deebfb;
+    }
+    .rc-meta-lbl {
+      font-size: 11px;
+      color: var(--sub);
+      font-weight: 600;
+    }
+    .rc-meta-val {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--ink);
+      margin-top: 2px;
+      word-break: break-word;
+    }
+    .rc-table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    .rc-table th {
+      text-align: left;
+      font-size: 11px;
+      color: var(--sub);
+      font-weight: 700;
+      padding: 0 0 8px;
+      border-bottom: 1.5px solid #e4eefb;
+    }
+    .rc-table th:last-child,
+    .rc-table td:last-child {
+      text-align: right;
+    }
+    .rc-table td {
+      padding: 12px 0;
+      font-size: 13.5px;
+      border-bottom: 1px dashed #dce7f7;
+      vertical-align: top;
+    }
+    .rc-item-sub {
+      font-size: 11.5px;
+      color: var(--sub);
+      margin-top: 2px;
+    }
+    .rc-total-card {
+      padding: 16px 18px;
+      border-radius: 18px;
+      background: linear-gradient(135deg, #fffaf0 0%, #f5f9ff 100%);
+      border: 1.5px solid var(--gold-line);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .rc-total-lbl {
+      font-size: 12px;
+      font-weight: 700;
+      color: #7c5a1d;
+    }
+    .rc-total-sub {
+      font-size: 11px;
+      color: var(--sub);
+      margin-top: 2px;
+    }
+    .rc-total-val {
+      font-family: 'Prompt', sans-serif;
+      font-size: 28px;
+      font-weight: 700;
+      color: #8f6315;
+      letter-spacing: -0.02em;
+    }
+    .rc-sign-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-top: 12px;
+      border-top: 1px solid #e7effb;
+    }
+    .rc-seal {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 12px;
+      border-radius: 14px;
+      background: var(--ok-bg);
+      border: 1px solid #a9e5ce;
+      color: var(--ok);
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+    .rc-sign-box {
+      text-align: right;
+    }
+    .rc-sign-name {
+      font-family: 'Cormorant Garamond', Georgia, serif;
+      font-style: italic;
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--navy);
+    }
+    .rc-sign-role {
+      font-size: 11px;
+      color: var(--sub);
+    }
+    .rc-foot-note {
+      text-align: center;
+      font-size: 11px;
+      color: #7c92b0;
+      padding: 0 22px 18px;
+    }
+    .rc-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .rc-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 46px;
+      padding: 0 16px;
+      border-radius: 15px;
+      border: 0;
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      text-decoration: none;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+    .rc-btn:active { transform: scale(0.98); }
+    .rc-btn.primary {
+      background: linear-gradient(135deg, #164498, #347ef2);
+      color: #ffffff;
+      box-shadow: 0 10px 24px -10px rgba(22, 68, 152, 0.55);
+    }
+    .rc-btn.outline {
+      background: #ffffff;
+      color: var(--navy);
+      border: 1.5px solid #cfe0f8;
+    }
+    .rc-btn.portal {
+      grid-column: 1 / -1;
+      background: linear-gradient(135deg, #fdf6e6, #eef6ff);
+      color: #163b80;
+      border: 1.5px solid var(--gold-line);
+    }
+    @media print {
+      body { background: #ffffff; padding: 0; }
+      .rc-actions { display: none !important; }
+      .rc-paper { box-shadow: none; border: 1px solid #d5c294; }
+    }
+  </style>
+</head>
+<body>
+  <div class="rc-shell">
+    <article class="rc-paper" id="receiptPaper">
+      <header class="rc-head">
+        <div class="rc-brand-row">
+          <img class="rc-logo" src="./assets/icon-192.png" alt="AreWarin Tutor" />
+          <div>
+            <div class="rc-org-en">✦ AREWARIN TUTOR ACADEMY</div>
+            <div class="rc-org-th">กวดวิชาชีววิทยา อาวริน</div>
+            <div class="rc-sub-line">PromptPay 1-9010-01151-57-7 · ระบบใบเสร็จอิเล็กทรอนิกส์</div>
+          </div>
+        </div>
+        <div class="rc-title-band">
+          <div>
+            <div class="rc-doc-en">OFFICIAL DIGITAL RECEIPT</div>
+            <div class="rc-doc-title">ใบเสร็จรับเงิน</div>
+          </div>
+          <span class="rc-paid-pill">✓ ชำระเรียบร้อยแล้ว</span>
+        </div>
+      </header>
+
+      <div class="rc-body">
+        <div class="rc-meta-grid">
+          <div>
+            <div class="rc-meta-lbl">เลขที่ใบเสร็จ</div>
+            <div class="rc-meta-val" id="rcNo">AW-REC-2569</div>
+          </div>
+          <div>
+            <div class="rc-meta-lbl">วันที่ออกใบเสร็จ</div>
+            <div class="rc-meta-val" id="rcDate">–</div>
+          </div>
+          <div>
+            <div class="rc-meta-lbl">ได้รับเงินจาก (นักเรียน)</div>
+            <div class="rc-meta-val" id="rcStudent">นักเรียน AreWarin Tutor</div>
+          </div>
+          <div>
+            <div class="rc-meta-lbl">ช่องทางการชำระเงิน</div>
+            <div class="rc-meta-val" id="rcMethod">PromptPay QR</div>
+          </div>
+        </div>
+
+        <table class="rc-table">
+          <thead>
+            <tr>
+              <th>รายการค่าเรียน</th>
+              <th>จำนวนเงิน</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>
+                <strong id="rcItemTitle">ค่าเรียนกวดวิชาชีววิทยา</strong>
+                <div class="rc-item-sub" id="rcItemSub">กวดวิชาชีววิทยา อาวริน</div>
+              </td>
+              <td><strong id="rcItemAmt">฿0</strong></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="rc-total-card">
+          <div>
+            <div class="rc-total-lbl">ยอดรับชำระสุทธิ (TOTAL PAID)</div>
+            <div class="rc-total-sub" id="rcNote">ยืนยันการรับชำระโดยครูผู้สอนเรียบร้อยแล้ว</div>
+          </div>
+          <div class="rc-total-val" id="rcTotal">฿0</div>
+        </div>
+
+        <div class="rc-sign-row">
+          <span class="rc-seal">✦ VERIFIED RECEIPT</span>
+          <div class="rc-sign-box">
+            <div class="rc-sign-name">AreWarin Tutor</div>
+            <div class="rc-sign-role">ผู้รับเงิน · กวดวิชาชีววิทยา อาวริน</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="rc-foot-note">เอกสารฉบับนี้ออกโดยระบบ AreWarin Tutor OS อัตโนมัติ สามารถใช้เป็นหลักฐานการชำระค่าเรียนได้ทันที</div>
+    </article>
+
+    <div class="rc-actions">
+      <button type="button" class="rc-btn primary" id="dlReceiptBtn">⬇ บันทึกเป็นภาพ PNG</button>
+      <button type="button" class="rc-btn outline" id="printReceiptBtn">🖨 พิมพ์ / PDF</button>
+      <a class="rc-btn portal" href="./index.html" id="portalLinkBtn">เปิดสมุดการเรียนของฉัน ›</a>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const q = new URLSearchParams(location.search);
+      const cleanName = (v) => {
+        const s = String(v || '').trim();
+        if (!s || /^https?:\/\//i.test(s) || /liff\.line\.me/i.test(s)) return 'นักเรียน AreWarin Tutor';
+        return s.slice(0, 100);
+      };
+      const money = (n) => Number(n || 0).toLocaleString('th-TH', { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+      const fmtDate = (iso) => {
+        if (!iso) return new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date());
+        const d = new Date(iso.length === 10 ? iso + 'T12:00:00+07:00' : iso);
+        if (Number.isNaN(d.getTime())) return iso;
+        return new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+      };
+
+      const rcNo = (q.get('no') || ('AW-REC-' + String(Date.now()).slice(-6))).slice(0, 40);
+      const student = cleanName(q.get('student'));
+      const amount = Math.max(0, Number(q.get('amount') || 0));
+      const dateStr = fmtDate(q.get('date') || '');
+      const course = String(q.get('course') || '').trim();
+      const hours = Number(q.get('hours') || 0);
+      const method = String(q.get('method') || 'PromptPay (1-9010-01151-57-7)').trim();
+      const note = String(q.get('note') || '').trim();
+
+      const itemTitle = course
+        ? (hours > 0 ? `ค่าเรียนรายชั่วโมง: ${course} (${money(hours)} ชม.)` : `ค่าเรียนคอร์ส: ${course}`)
+        : (hours > 0 ? `ค่าเรียนรายชั่วโมง (${money(hours)} ชม.)` : 'ค่าเรียนกวดวิชาชีววิทยา อาวริน');
+      const itemSub = note || 'ยืนยันรับชำระค่าเรียนเรียบร้อยแล้ว · AreWarin Tutor';
+
+      document.getElementById('rcNo').textContent = rcNo;
+      document.getElementById('rcDate').textContent = dateStr;
+      document.getElementById('rcStudent').textContent = student;
+      document.getElementById('rcMethod').textContent = method;
+      document.getElementById('rcItemTitle').textContent = itemTitle;
+      document.getElementById('rcItemSub').textContent = itemSub;
+      document.getElementById('rcItemAmt').textContent = '฿' + money(amount);
+      document.getElementById('rcTotal').textContent = '฿' + money(amount);
+      if (note) document.getElementById('rcNote').textContent = 'หมายเหตุ: ' + note;
+
+      document.getElementById('printReceiptBtn').onclick = () => window.print();
+
+      document.getElementById('dlReceiptBtn').onclick = () => {
+        const cv = document.createElement('canvas');
+        cv.width = 900;
+        cv.height = 1140;
+        const ctx = cv.getContext('2d');
+
+        // Background
+        const bg = ctx.createLinearGradient(0, 0, 900, 1140);
+        bg.addColorStop(0, '#eaf3ff');
+        bg.addColorStop(0.55, '#ffffff');
+        bg.addColorStop(1, '#fcf3e0');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 900, 1140);
+
+        // Main paper card
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.roundRect(50, 44, 800, 1052, 34);
+        ctx.fill();
+        ctx.strokeStyle = '#e5c681';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        // Header band
+        ctx.save();
+        ctx.beginPath();
+        ctx.roundRect(50, 44, 800, 238, [34, 34, 0, 0]);
+        ctx.clip();
+        const hg = ctx.createLinearGradient(50, 44, 850, 282);
+        hg.addColorStop(0, '#0e2554');
+        hg.addColorStop(1, '#235ec6');
+        ctx.fillStyle = hg;
+        ctx.fillRect(50, 44, 800, 238);
+        ctx.fillStyle = '#e5c681';
+        ctx.fillRect(50, 274, 800, 8);
+        ctx.restore();
+
+        const drawRest = () => {
+          ctx.fillStyle = '#f9e3ad';
+          ctx.font = '700 20px Georgia, serif';
+          ctx.fillText('✦ AREWARIN TUTOR ACADEMY', 184, 108);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 30px Prompt, sans-serif';
+          ctx.fillText('กวดวิชาชีววิทยา อาวริน', 184, 148);
+          ctx.fillStyle = '#d7e8ff';
+          ctx.font = '500 18px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText('PromptPay 1-9010-01151-57-7', 184, 178);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 32px Prompt, sans-serif';
+          ctx.fillText('ใบเสร็จรับเงิน · OFFICIAL RECEIPT', 90, 246);
+
+          // Paid badge
+          ctx.fillStyle = '#e7f9f2';
+          ctx.beginPath();
+          ctx.roundRect(620, 210, 190, 44, 22);
+          ctx.fill();
+          ctx.fillStyle = '#0c7a56';
+          ctx.font = '700 19px "IBM Plex Sans Thai", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText('✓ ชำระแล้ว', 715, 239);
+          ctx.textAlign = 'left';
+
+          // Meta box
+          ctx.fillStyle = '#f6faff';
+          ctx.beginPath();
+          ctx.roundRect(90, 320, 720, 176, 22);
+          ctx.fill();
+          ctx.strokeStyle = '#deebfb';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+
+          const meta = [
+            ['เลขที่ใบเสร็จ', rcNo, 122, 362],
+            ['วันที่ออกใบเสร็จ', dateStr, 470, 362],
+            ['ได้รับเงินจาก (นักเรียน)', student, 122, 442],
+            ['ช่องทางชำระเงิน', method.slice(0, 28), 470, 442]
+          ];
+          meta.forEach(([l, v, x, y]) => {
+            ctx.fillStyle = '#5d769b';
+            ctx.font = '600 18px "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText(l, x, y);
+            ctx.fillStyle = '#162947';
+            ctx.font = '700 22px "IBM Plex Sans Thai", sans-serif';
+            ctx.fillText(v, x, y + 32);
+          });
+
+          // Item row
+          ctx.fillStyle = '#5d769b';
+          ctx.font = '700 18px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText('รายการค่าเรียน', 94, 550);
+          ctx.textAlign = 'right';
+          ctx.fillText('จำนวนเงิน', 806, 550);
+          ctx.textAlign = 'left';
+          ctx.strokeStyle = '#dce7f7';
+          ctx.beginPath();
+          ctx.moveTo(90, 566);
+          ctx.lineTo(810, 566);
+          ctx.stroke();
+
+          ctx.fillStyle = '#162947';
+          ctx.font = '700 24px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText(itemTitle.slice(0, 42), 94, 616);
+          ctx.fillStyle = '#5d769b';
+          ctx.font = '500 18px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText(itemSub.slice(0, 56), 94, 650);
+          ctx.fillStyle = '#162947';
+          ctx.font = '700 26px Prompt, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText('฿' + money(amount), 806, 622);
+          ctx.textAlign = 'left';
+
+          // Total highlight box
+          ctx.fillStyle = '#fffaf0';
+          ctx.beginPath();
+          ctx.roundRect(90, 704, 720, 124, 24);
+          ctx.fill();
+          ctx.strokeStyle = '#e5c681';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          ctx.fillStyle = '#7c5a1d';
+          ctx.font = '700 22px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText('ยอดรับชำระสุทธิ (TOTAL PAID)', 124, 756);
+          ctx.fillStyle = '#5d769b';
+          ctx.font = '500 18px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText('ยืนยันการรับชำระเรียบร้อยแล้ว', 124, 792);
+          ctx.fillStyle = '#8f6315';
+          ctx.font = '700 48px Prompt, sans-serif';
+          ctx.textAlign = 'right';
+          ctx.fillText('฿' + money(amount), 780, 784);
+          ctx.textAlign = 'left';
+
+          // Footer signature
+          ctx.fillStyle = '#e7f9f2';
+          ctx.beginPath();
+          ctx.roundRect(90, 886, 260, 56, 18);
+          ctx.fill();
+          ctx.strokeStyle = '#a9e5ce';
+          ctx.stroke();
+          ctx.fillStyle = '#0c7a56';
+          ctx.font = '700 20px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText('✦ VERIFIED RECEIPT', 124, 922);
+
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#0f2554';
+          ctx.font = 'italic 700 30px Georgia, serif';
+          ctx.fillText('AreWarin Tutor', 806, 912);
+          ctx.fillStyle = '#5d769b';
+          ctx.font = '500 18px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText('ผู้รับเงิน · กวดวิชาชีววิทยา อาวริน', 806, 942);
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#8aa0bd';
+          ctx.font = '500 17px "IBM Plex Sans Thai", sans-serif';
+          ctx.fillText('เอกสารอิเล็กทรอนิกส์ออกโดย AreWarin Tutor OS', 450, 1044);
+
+          const a = document.createElement('a');
+          a.href = cv.toDataURL('image/png');
+          a.download = `${rcNo}.png`;
+          a.click();
+        };
+
+        const logo = new Image();
+        logo.crossOrigin = 'anonymous';
+        logo.onload = () => {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(128, 134, 42, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+          ctx.lineWidth = 4;
+          ctx.strokeStyle = '#ecd08c';
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(128, 134, 36, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(logo, 92, 98, 72, 72);
+          ctx.restore();
+          drawRest();
+        };
+        logo.onerror = drawRest;
+        logo.src = './assets/icon-192.png';
+      };
+    })();
+  </script>
+</body>
+</html>

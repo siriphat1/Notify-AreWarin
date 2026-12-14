@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AreWarin · เลือกดีไซน์หน้าบัตรนักเรียน (Student Pass Studio — Prism Silk)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Approved Celestial Prism Silk 4-Tone Harmony (70 / 12 / 8 / 6 / 4) */
+      --ink: #253858;
+      --ink-soft: #566B8E;
+      --muted: #7688A6;
+      --sky: #5A94E8;
+      --sky-bg: #EEF6FF;
+      --sky-bd: #D4E4F8;
+      --lilac: #7D7AE3;
+      --lilac-bg: #F4F1FF;
+      --lilac-bd: #DFDAFA;
+      --mint: #287A6F;
+      --mint-bg: #ECF8F4;
+      --mint-bd: #C8EAE0;
+      --gold: #9A7A3A;
+      --gold-bg: #FCF8EB;
+      --gold-bd: #E8DBBA;
+      --border: #E5ECF5;
+      --shadow: rgba(42, 68, 112, 0.06);
+      --bar: linear-gradient(90deg, #65A7F4 0%, #9E94F0 45%, #58BBA8 80%, #DFB968 100%);
+      --cta: linear-gradient(135deg, #5A94E8 0%, #7484E3 100%);
+      --orb: conic-gradient(from 0deg, #9AC8FA, #CAB8F8, #8ED8C8, #EED498, #9AC8FA);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans Thai', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 10% 8%, rgba(164, 212, 255, 0.28), transparent 36%),
+        radial-gradient(circle at 90% 10%, rgba(206, 192, 252, 0.26), transparent 36%),
+        radial-gradient(circle at 18% 90%, rgba(154, 224, 206, 0.24), transparent 38%),
+        radial-gradient(circle at 86% 90%, rgba(244, 220, 166, 0.26), transparent 38%),
+        linear-gradient(180deg, #F8FAFE 0%, #FCFBF8 54%, #F4F7FC 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 22px 16px 68px;
+    }
+
+    .wrap { max-width: 1240px; margin: 0 auto; }
+
+    /* Top Header */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 15px 22px;
+      box-shadow: 0 10px 28px var(--shadow);
+      margin-bottom: 20px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--sky-bd); object-fit: cover; }
+    .brand h1 { font-family: 'Prompt', sans-serif; font-size: 18px; font-weight: 700; color: var(--ink); }
+    .brand p { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+
+    .top-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .live-link {
+      font-size: 12px; font-weight: 700; color: #2D62B5; text-decoration: none;
+      background: var(--sky-bg); border: 1px solid var(--sky-bd);
+      padding: 8px 13px; border-radius: 12px;
+    }
+    .mode-switch {
+      display: inline-flex; gap: 4px; padding: 4px;
+      background: #F4F7FC; border: 1px solid var(--border); border-radius: 13px;
+    }
+    .mode-btn {
+      border: 0; background: transparent; color: var(--ink-soft);
+      font-family: inherit; font-size: 12px; font-weight: 700;
+      padding: 7.5px 14px; border-radius: 9px; cursor: pointer;
+    }
+    .mode-btn.active { background: var(--cta); color: #FFFFFF; box-shadow: 0 4px 12px rgba(94, 136, 224, 0.24); }
+
+    .sec-head { margin: 8px 0 14px; }
+    .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+    .sec-title { font-family: 'Prompt', sans-serif; font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+
+    /* Showcase Stage */
+    .stage {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(164, 212, 255, 0.24), transparent 44%),
+        radial-gradient(circle at 88% 12%, rgba(206, 192, 252, 0.24), transparent 44%),
+        radial-gradient(circle at 20% 92%, rgba(154, 224, 206, 0.22), transparent 44%),
+        linear-gradient(180deg, #F0F5FC 0%, #F7F5EF 100%);
+      border: 1px solid #DFEAFA;
+      border-radius: 28px;
+      padding: 24px 18px 28px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      justify-items: center;
+    }
+    @media (max-width: 1080px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 720px)  { .grid-3 { grid-template-columns: 1fr; } }
+
+    .col { width: 344px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+    .col-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+    .col-hd strong { font-family: 'Prompt', sans-serif; font-size: 14px; color: var(--ink); }
+    .col-hd span {
+      font-size: 10.5px; font-weight: 700; color: var(--mint);
+      background: var(--mint-bg); border: 1px solid var(--mint-bd);
+      padding: 2.5px 9px; border-radius: 999px;
+    }
+    .col-desc {
+      background: rgba(255,255,255,0.92); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 12px;
+      font-size: 11.5px; color: var(--ink-soft); line-height: 1.5;
+    }
+    .col-desc b { color: var(--ink); }
+
+    /* ============================================================
+       PRISM SILK PHONE FRAME (344 x 706 — REAL MOBILE PROPORTION)
+       ============================================================ */
+    .phone {
+      width: 100%;
+      height: 706px;
+      border-radius: 36px;
+      background:
+        radial-gradient(circle at 8% 12%, rgba(164, 212, 255, 0.22), transparent 44%),
+        radial-gradient(circle at 92% 16%, rgba(206, 192, 252, 0.20), transparent 44%),
+        radial-gradient(circle at 12% 84%, rgba(154, 224, 206, 0.20), transparent 46%),
+        radial-gradient(circle at 88% 88%, rgba(244, 220, 166, 0.22), transparent 46%),
+        linear-gradient(180deg, #FFFFFF 0%, #FCFBF9 54%, #F8FAFC 100%);
+      border: 5px solid #D7E1EE;
+      box-shadow: 0 24px 48px rgba(34, 56, 94, 0.13), inset 0 1px 0 #FFFFFF;
+      overflow: hidden;
+      position: relative;
+      display: flex; flex-direction: column;
+    }
+
+    .scr { flex: 1; overflow-y: auto; padding-bottom: 86px; scrollbar-width: none; }
+    .scr::-webkit-scrollbar { display: none; }
+
+    /* Subpage Header */
+    .sh-head {
+      padding: 15px 15px 9px;
+      background:
+        radial-gradient(circle at 12% 14%, rgba(164, 212, 255, 0.26), transparent 52%),
+        radial-gradient(circle at 88% 14%, rgba(206, 192, 252, 0.24), transparent 52%),
+        linear-gradient(180deg, #F6FAFF 0%, rgba(252,251,249,0.2) 100%);
+    }
+    .sh-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sh-title { font-family: 'Prompt', sans-serif; font-size: 17.5px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+    .sh-sub { font-size: 10.5px; color: var(--muted); margin-top: 2px; }
+
+    .body { padding: 6px 14px 14px; display: flex; flex-direction: column; gap: 10px; }
+
+    .p-card {
+      background: rgba(255,255,255,0.96);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 11px 12px;
+      box-shadow: 0 6px 18px var(--shadow);
+    }
+    .row-hd { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 7px; }
+    .row-hd b { font-family: 'Prompt', sans-serif; font-size: 12px; color: var(--ink); }
+
+    .pill { font-size: 9.5px; font-weight: 700; padding: 3px 8.5px; border-radius: 999px; white-space: nowrap; }
+    .pill.sky   { background: var(--sky-bg); color: #2D62B5; border: 1px solid var(--sky-bd); }
+    .pill.mint  { background: var(--mint-bg); color: var(--mint); border: 1px solid var(--mint-bd); }
+    .pill.lilac { background: var(--lilac-bg); color: #564FA6; border: 1px solid var(--lilac-bd); }
+    .pill.gold  { background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold-bd); }
+
+    .btn-cta {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7.5px 12px; border-radius: 11px; border: 0;
+      background: var(--cta); color: #FFFFFF; font-size: 10.5px; font-weight: 700;
+      box-shadow: 0 5px 14px rgba(90, 148, 232, 0.24); cursor: pointer;
+    }
+    .btn-soft {
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 7px 10px; border-radius: 11px;
+      background: rgba(255,255,255,0.95); color: var(--ink); border: 1px solid #DCE5F4;
+      font-size: 10.5px; font-weight: 700; cursor: pointer;
+    }
+
+    .prog { height: 5px; border-radius: 999px; background: #EAEFF6; overflow: hidden; }
+    .prog i { display: block; height: 100%; border-radius: 999px; background: var(--bar); }
+
+    /* Decorative Crisp Vector QR Mock */
+    .qr-svg {
+      display: block; border-radius: 10px; background: #FFFFFF;
+      border: 1px solid #E5ECF5; padding: 6px;
+      box-shadow: 0 4px 12px rgba(42, 68, 112, 0.06);
+    }
+
+    /* ============================================================
+       LAYOUT A: CELESTIAL PRISM BOARDING PASS (TICKET NOTCH)
+       ============================================================ */
+    .pass-ticket {
+      border-radius: 22px; overflow: hidden;
+      border: 1px solid #D8E4F6; background: #FFFFFF;
+      box-shadow: 0 12px 28px rgba(42, 68, 112, 0.09);
+    }
+    .pass-top {
+      position: relative; padding: 13px 13px 12px; overflow: hidden;
+      background: url('/assets/card-art-vellum.jpg') center top / cover no-repeat;
+    }
+    .pass-top::before {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.16) 0%, rgba(250,252,255,0.82) 52%, rgba(255,255,255,0.98) 100%);
+    }
+    .pass-top > * { position: relative; z-index: 1; }
+    .p-crest {
+      display: inline-flex; align-items: center; gap: 5px;
+      font-size: 9px; font-weight: 800; letter-spacing: 0.08em; color: var(--gold);
+      background: rgba(255,255,255,0.92); border: 1px solid var(--gold-bd);
+      padding: 3px 9px; border-radius: 999px;
+    }
+    .p-person { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+    .p-av-halo {
+      width: 48px; height: 48px; border-radius: 50%; padding: 2.5px; flex-shrink: 0;
+      background: var(--orb);
+    }
+    .p-av-halo img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #FFFFFF; display: block; }
+    .p-name { font-family: 'Prompt', sans-serif; font-size: 14.5px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+    .p-sub { font-size: 10px; color: var(--ink-soft); margin-top: 1px; }
+    .p-code-row { display: flex; align-items: center; gap: 5px; margin-top: 4px; }
+    .code-tag {
+      font-size: 9.5px; font-weight: 700; padding: 2px 7px; border-radius: 7px;
+      background: var(--sky-bg); color: #2D62B5; border: 1px solid var(--sky-bd);
+    }
+    .p-meta-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 10px; }
+    .pm-box {
+      background: rgba(255,255,255,0.92); border: 1px solid #E2EAF6;
+      border-radius: 11px; padding: 6px 4px; text-align: center;
+    }
+    .pm-box b { display: block; font-family: 'Prompt', sans-serif; font-size: 12px; color: #2D5CA8; }
+    .pm-box small { display: block; font-size: 8.5px; color: var(--muted); }
+
+    .notch-line {
+      position: relative; height: 16px; background: #FFFFFF;
+      display: flex; align-items: center; padding: 0 14px;
+    }
+    .notch-line::before, .notch-line::after {
+      content: ""; position: absolute; width: 14px; height: 14px; border-radius: 50%;
+      background: #F6F8FC; border: 1px solid #D8E4F6; top: 1px;
+    }
+    .notch-line::before { left: -8px; }
+    .notch-line::after { right: -8px; }
+    .notch-line span { width: 100%; border-top: 1.5px dashed #DCE5F4; }
+
+    .pass-qr-bot {
+      padding: 6px 13px 13px; background: #FFFFFF;
+      display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+
+    .gem-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .gem {
+      border-radius: 15px; padding: 9px 10px; border: 1px solid var(--border);
+      background: #FFFFFF; box-shadow: 0 4px 12px var(--shadow);
+    }
+    .gem.sky   { background: linear-gradient(145deg, #FFFFFF, #EFF6FF); border-color: var(--sky-bd); }
+    .gem.lilac { background: linear-gradient(145deg, #FFFFFF, #F5F2FF); border-color: var(--lilac-bd); }
+    .gem.mint  { background: linear-gradient(145deg, #FFFFFF, #EFFAF6); border-color: var(--mint-bd); }
+    .gem.gold  { background: linear-gradient(145deg, #FFFFFF, #FFFBF0); border-color: var(--gold-bd); }
+    .gem b { display: block; font-size: 11px; color: var(--ink); margin-top: 4px; }
+    .gem small { display: block; font-size: 9px; color: var(--muted); }
+
+    /* ============================================================
+       LAYOUT B: APPLE WALLET BENTO PASS (LANDSCAPE SMART CARD)
+       ============================================================ */
+    .wallet-card {
+      position: relative; border-radius: 22px; overflow: hidden; padding: 14px;
+      background: url('/assets/card-art-vellum.jpg') center top / cover no-repeat;
+      border: 1px solid #D6E4F8;
+      box-shadow: 0 14px 30px rgba(42, 68, 112, 0.11);
+    }
+    .wallet-card::before {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(244,249,255,0.72) 0%, rgba(255,255,255,0.88) 54%, rgba(247,243,255,0.92) 100%);
+    }
+    .wallet-card > * { position: relative; z-index: 1; }
+    .wc-mid { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+    .wc-qr-mini {
+      width: 58px; height: 58px; border-radius: 12px; background: #FFFFFF;
+      border: 1px solid #D8E4F6; padding: 4px; flex-shrink: 0;
+      display: grid; place-items: center; box-shadow: 0 4px 12px var(--shadow);
+    }
+
+    .kpi-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .kpi-box {
+      border-radius: 15px; padding: 8px 6px; text-align: center;
+      border: 1px solid var(--border); background: #FFFFFF; box-shadow: 0 4px 12px var(--shadow);
+    }
+    .kpi-box.sky   { background: linear-gradient(145deg, #FFFFFF, #EFF6FF); border-color: var(--sky-bd); }
+    .kpi-box.mint  { background: linear-gradient(145deg, #FFFFFF, #EFFAF6); border-color: var(--mint-bd); }
+    .kpi-box.lilac { background: linear-gradient(145deg, #FFFFFF, #F5F2FF); border-color: var(--lilac-bd); }
+    .kpi-box b { display: block; font-family: 'Prompt', sans-serif; font-size: 13.5px; color: var(--ink); }
+    .kpi-box span { display: block; font-size: 9px; color: var(--muted); margin-top: 1px; font-weight: 600; }
+
+    .quick-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .q-tile {
+      background: rgba(255,255,255,0.96); border: 1px solid var(--border);
+      border-radius: 14px; padding: 8px 3px; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      box-shadow: 0 4px 12px var(--shadow);
+    }
+    .q-ico { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 13px; }
+    .q-ico.sky { background: var(--sky-bg); }
+    .q-ico.gold { background: var(--gold-bg); }
+    .q-ico.lilac { background: var(--lilac-bg); }
+    .q-ico.mint { background: var(--mint-bg); }
+    .q-tile span { font-size: 9px; font-weight: 700; color: var(--ink); }
+
+    /* ============================================================
+       LAYOUT C: ROYAL SILK CREST PORTRAIT (COLLECTOR EDITION)
+       ============================================================ */
+    .crest-card {
+      position: relative; border-radius: 24px; overflow: hidden;
+      border: 1px solid #D8E4F6; background: #FFFFFF; text-align: center;
+      box-shadow: 0 14px 30px rgba(42, 68, 112, 0.10);
+    }
+    .crest-sky {
+      height: 112px; position: relative;
+      background: url('/assets/card-art-vellum.jpg') center top / cover no-repeat;
+    }
+    .crest-sky::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.92) 85%, #FFFFFF 100%);
+    }
+    .crest-body { padding: 0 14px 14px; margin-top: -42px; position: relative; z-index: 2; }
+    .crest-av {
+      width: 70px; height: 70px; border-radius: 50%; padding: 3px; margin: 0 auto 7px;
+      background: var(--orb); box-shadow: 0 8px 20px rgba(116, 132, 227, 0.26);
+    }
+    .crest-av img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2.5px solid #FFFFFF; display: block; }
+    .crest-serif { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 13px; font-weight: 700; color: var(--gold); }
+    .crest-qr-row {
+      display: flex; align-items: center; gap: 10px; text-align: left;
+      background: linear-gradient(135deg, #F5F9FF, #F7F4FF);
+      border: 1px solid #DFEAFA; border-radius: 15px; padding: 9px 10px; margin-top: 10px;
+    }
+    .svc-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8.5px 0; border-bottom: 1px solid #EEF3FA; font-size: 11.5px;
+    }
+    .svc-row:last-child { border-bottom: 0; padding-bottom: 0; }
+
+    /* Floating Bottom Dock */
+    .dock {
+      position: absolute; left: 10px; right: 10px; bottom: 9px;
+      height: 58px; border-radius: 22px;
+      background: rgba(255,255,255,0.97);
+      border: 1px solid #E3EBF5;
+      box-shadow: 0 8px 24px rgba(42, 68, 112, 0.11);
+      display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+      padding: 0 4px; z-index: 5;
+    }
+    .d-it {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 8.5px; font-weight: 600; color: #7688A6; padding: 5px 2px; border-radius: 12px;
+    }
+    .d-it.active { color: #366CC4; background: #EEF6FF; font-weight: 700; }
+    .d-it svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .d-orb-w { display: flex; flex-direction: column; align-items: center; margin-top: -16px; }
+    .d-orb { width: 38px; height: 38px; border-radius: 50%; padding: 2.5px; background: var(--orb); box-shadow: 0 5px 14px rgba(116, 132, 227, 0.28); }
+    .d-orb img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #FFF; display: block; }
+    .d-orb-l { font-size: 8.5px; font-weight: 700; color: #566B8E; margin-top: 2px; }
+
+    .footer-tip {
+      margin-top: 22px; background: rgba(255,255,255,0.94); border: 1px solid var(--border);
+      border-radius: 18px; padding: 15px 18px; font-size: 13px; color: var(--ink-soft);
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+    .footer-tip strong { color: var(--ink); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <img src="/assets/icon-192.png" alt="AreWarin" />
+        <div>
+          <h1>ดีไซน์หน้าบัตรนักเรียน (Student Pass Studio · ✦ Celestial Prism Silk)</h1>
+          <p>หน้าการเรียน A×B ขึ้นระบบจริงแล้ว — เลือกดีไซน์ <b>หน้าบัตรนักเรียน</b> 3 สไตล์ในโทนผสาน 4 สีครับ</p>
+        </div>
+      </div>
+      <div class="top-controls">
+        <a class="live-link" href="/?demo=hourly&tab=radar" target="_blank">✨ เปิดดูหน้าการเรียน A×B จริง ↗</a>
+        <div class="mode-switch">
+          <button class="mode-btn active" data-stu="hourly">⏱ รายชั่วโมง</button>
+          <button class="mode-btn" data-stu="package">📦 รายคอร์ส</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <div class="kicker">Step 4 · เลือกดีไซน์หน้า "บัตรนักเรียน" 3 สไตล์ (ขนาดมือถือจริง 344px)</div>
+      <div class="sec-title">A · Celestial Boarding Pass (ตั๋วพริซึมมีรอยปรุ) · B · Apple Wallet Bento Pass · C · Royal Silk Crest Portrait</div>
+    </div>
+
+    <div class="stage">
+      <div class="grid-3">
+        <!-- =======================================================
+             LAYOUT A: CELESTIAL PRISM BOARDING PASS
+             ======================================================= -->
+        <div class="col">
+          <div class="col-hd"><strong>A · Prism Boarding Pass ☁️</strong><span>แนะนำ ✨</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="sh-head">
+                <div class="sh-top">
+                  <div>
+                    <div class="sh-title">บัตรนักเรียนดิจิทัล</div>
+                    <div class="sh-sub">AreWarin Scholar Pass · สแกนเช็กชื่อหน้าห้อง</div>
+                  </div>
+                  <span class="pill mint">● ACTIVE</span>
+                </div>
+              </div>
+
+              <div class="body">
+                <!-- Boarding Pass Ticket -->
+                <div class="pass-ticket">
+                  <div class="pass-top">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <span class="p-crest">✦ AREWARIN PASS</span>
+                      <span class="pill lilac">PEARL · 1.5x ★</span>
+                    </div>
+                    <div class="p-person">
+                      <div class="p-av-halo"><img src="/assets/serine-avatar.jpg" alt="" /></div>
+                      <div style="flex:1;min-width:0;">
+                        <div class="p-name js-name">น.ส. พิมพ์ชนก วัฒนากูล</div>
+                        <div class="p-sub js-sub">น้องมะนาว · ม.6 · เตรียมอุดมศึกษา</div>
+                        <div class="p-code-row">
+                          <span class="code-tag">ID AW-2601</span>
+                          <span style="font-size:9.5px;color:#366CC4;font-weight:700;">คัดลอก</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div style="margin-top:9px;background:rgba(255,255,255,0.88);border:1px solid #E2EAF6;border-radius:10px;padding:6px 8px;">
+                      <div style="display:flex;justify-content:space-between;font-size:9px;color:var(--ink-soft);font-weight:700;margin-bottom:4px;">
+                        <span>👑 Pearl Scholar</span><span>อีก 45 ★ สู่ Sky Scholar</span>
+                      </div>
+                      <div class="prog"><i style="width:72%"></i></div>
+                    </div>
+
+                    <div class="p-meta-3">
+                      <div class="pm-box"><b class="js-m1-v">12.5 ชม.</b><small class="js-m1-l">เรียนสะสม</small></div>
+                      <div class="pm-box"><b>100%</b><small>เข้าเรียน</small></div>
+                      <div class="pm-box"><b class="js-m3-v">฿1,575</b><small class="js-m3-l">ทบรอชำระ</small></div>
+                    </div>
+                  </div>
+
+                  <div class="notch-line"><span></span></div>
+
+                  <div class="pass-qr-bot">
+                    <div style="font-size:9.5px;font-weight:700;color:var(--muted);">✦ สแกน Smart QR เพื่อเช็กชื่อเข้าห้องเรียน</div>
+                    <svg class="qr-svg" width="104" height="104" viewBox="0 0 100 100">
+                      <rect x="6" y="6" width="26" height="26" rx="4" fill="none" stroke="#253858" stroke-width="5"/>
+                      <rect x="13" y="13" width="12" height="12" rx="2" fill="#366CC4"/>
+                      <rect x="68" y="6" width="26" height="26" rx="4" fill="none" stroke="#253858" stroke-width="5"/>
+                      <rect x="75" y="13" width="12" height="12" rx="2" fill="#7D7AE3"/>
+                      <rect x="6" y="68" width="26" height="26" rx="4" fill="none" stroke="#253858" stroke-width="5"/>
+                      <rect x="13" y="75" width="12" height="12" rx="2" fill="#287A6F"/>
+                      <rect x="40" y="10" width="8" height="8" rx="1.5" fill="#253858"/><rect x="52" y="18" width="8" height="8" rx="1.5" fill="#253858"/>
+                      <rect x="40" y="38" width="20" height="20" rx="5" fill="#EEF6FF" stroke="#5A94E8" stroke-width="2"/>
+                      <circle cx="50" cy="48" r="5" fill="#5A94E8"/>
+                      <rect x="12" y="44" width="8" height="8" rx="1.5" fill="#253858"/><rect x="24" y="52" width="8" height="8" rx="1.5" fill="#253858"/>
+                      <rect x="68" y="42" width="8" height="8" rx="1.5" fill="#253858"/><rect x="82" y="48" width="10" height="8" rx="1.5" fill="#253858"/>
+                      <rect x="42" y="68" width="8" height="8" rx="1.5" fill="#253858"/><rect x="56" y="72" width="8" height="10" rx="1.5" fill="#253858"/>
+                      <rect x="70" y="68" width="10" height="8" rx="1.5" fill="#253858"/><rect x="84" y="80" width="10" height="10" rx="2" fill="#253858"/>
+                      <rect x="44" y="84" width="14" height="8" rx="1.5" fill="#253858"/>
+                    </svg>
+                    <div style="display:flex;gap:7px;width:100%;">
+                      <span class="btn-cta" style="flex:1;">ขยาย QR เต็มจอ</span>
+                      <span class="btn-soft">ใบสรุป PNG ⬇</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 2x2 Pastel Vault Gems -->
+                <div class="gem-2x2">
+                  <div class="gem gold"><div style="display:flex;justify-content:space-between;align-items:center;"><span>👑</span><span class="pill gold">1.5x ★</span></div><b>สมาชิก VIP</b><small>Pearl Scholar</small></div>
+                  <div class="gem sky"><div style="display:flex;justify-content:space-between;align-items:center;"><span>🧾</span><span class="pill sky">4 ฉบับ</span></div><b>ใบเสร็จดิจิทัล</b><small>บันทึกภาพ PNG</small></div>
+                  <div class="gem mint"><div style="display:flex;justify-content:space-between;align-items:center;"><span>🎟</span><span class="pill mint">2 ใบ</span></div><b>แต้ม &amp; คูปอง</b><small>★ 105 แต้ม</small></div>
+                  <div class="gem lilac"><div style="display:flex;justify-content:space-between;align-items:center;"><span>🏅</span><span class="pill lilac">🔥 6 วัน</span></div><b>เหรียญความขยัน</b><small>สถิติเรียน</small></div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it active"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>จุดเด่น A:</b> ฟีล Boarding Pass ผ้าไหมพริซึมมีรอยปรุตรงกลาง แยกโซนข้อมูลนักเรียนกับโซน Smart QR ชัดเจน หรูละมุนแต่ดูโปร่งมาก</div>
+        </div>
+
+        <!-- =======================================================
+             LAYOUT B: APPLE WALLET BENTO PASS (LANDSCAPE SMART CARD)
+             ======================================================= -->
+        <div class="col">
+          <div class="col-hd"><strong>B · Wallet Bento Pass 🌌</strong><span>เข้าชุดกับทั้ง 3 หน้า</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="sh-head">
+                <div class="sh-top">
+                  <div>
+                    <div class="sh-title">บัตร &amp; สมาชิก</div>
+                    <div class="sh-sub">Smart Card กระชับ + คลังเอกสารส่วนตัว</div>
+                  </div>
+                  <span class="pill sky">AW-2601</span>
+                </div>
+              </div>
+
+              <div class="body">
+                <!-- Landscape Apple-Wallet Style Smart Card -->
+                <div class="wallet-card">
+                  <div style="display:flex;justify-content:space-between;align-items:center;">
+                    <span class="p-crest">✦ AREWARIN WALLET</span>
+                    <span class="pill mint">● ACTIVE</span>
+                  </div>
+                  <div class="wc-mid">
+                    <div style="display:flex;align-items:center;gap:9px;min-width:0;">
+                      <div class="p-av-halo" style="width:44px;height:44px;"><img src="/assets/serine-avatar.jpg" alt="" /></div>
+                      <div style="min-width:0;">
+                        <div class="p-name js-name" style="font-size:13.5px;">น.ส. พิมพ์ชนก วัฒนากูล</div>
+                        <div class="p-sub js-sub">น้องมะนาว · ม.6</div>
+                        <span class="pill lilac" style="display:inline-block;margin-top:3px;">👑 Pearl · 1.5x ★</span>
+                      </div>
+                    </div>
+                    <div class="wc-qr-mini" title="แตะขยาย QR">
+                      <svg width="46" height="46" viewBox="0 0 100 100">
+                        <rect x="6" y="6" width="28" height="28" rx="4" fill="none" stroke="#253858" stroke-width="7"/>
+                        <rect x="66" y="6" width="28" height="28" rx="4" fill="none" stroke="#253858" stroke-width="7"/>
+                        <rect x="6" y="66" width="28" height="28" rx="4" fill="none" stroke="#253858" stroke-width="7"/>
+                        <rect x="44" y="44" width="16" height="16" rx="4" fill="#5A94E8"/>
+                        <rect x="70" y="70" width="22" height="22" rx="4" fill="#253858"/>
+                      </svg>
+                    </div>
+                  </div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid rgba(212,228,248,0.8);font-size:9.5px;color:var(--ink-soft);font-weight:700;">
+                    <span>ID: AW-2601 · คัดลอก</span>
+                    <span style="color:#2D62B5;">แตะ QR เพื่อขยายเต็มจอ ›</span>
+                  </div>
+                </div>
+
+                <!-- 3-Tile Pastel Bento KPI -->
+                <div class="kpi-3">
+                  <div class="kpi-box sky"><b class="js-m1-v">12.5 ชม.</b><span class="js-m1-l">เรียนสะสม</span></div>
+                  <div class="kpi-box mint"><b>100%</b><span>เข้าเรียน</span></div>
+                  <div class="kpi-box lilac"><b class="js-m3-v">฿1,575</b><span class="js-m3-l">ทบรอชำระ</span></div>
+                </div>
+
+                <!-- 4-Icon Quick Wallet Dock -->
+                <div class="quick-4">
+                  <div class="q-tile"><div class="q-ico sky">📲</div><span>ขยาย QR</span></div>
+                  <div class="q-tile"><div class="q-ico gold">🧾</div><span>ใบเสร็จ</span></div>
+                  <div class="q-tile"><div class="q-ico lilac">📄</div><span>ใบสรุป</span></div>
+                  <div class="q-tile"><div class="q-ico mint">👑</div><span>VIP</span></div>
+                </div>
+
+                <!-- Bound Course Card (Adaptive Hourly / Package) -->
+                <div class="p-card">
+                  <div class="row-hd"><b>คอร์สที่ผูกกับบัตรนี้</b><span class="pill mint">ประวัติเรียน ›</span></div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <div>
+                      <b style="font-size:12px;" class="js-c-name">โอลิมปิกวิชาการ</b>
+                      <div style="font-size:9.5px;color:var(--muted);margin-top:2px;" class="js-c-sub">⏱ รายชั่วโมง · เรียนสะสม 12.5 ชม.</div>
+                    </div>
+                    <span class="pill gold js-c-badge">ทบ 3.5 ชม.</span>
+                  </div>
+                  <div style="margin-top:9px;display:flex;gap:6px;">
+                    <span class="btn-cta js-c-cta" style="flex:1;">สแกนชำระ ฿1,575 ›</span>
+                    <span class="btn-soft">LINE OA</span>
+                  </div>
+                </div>
+
+                <!-- Tier & Coupons Strip -->
+                <div class="p-card" style="padding:10px 12px;">
+                  <div style="display:flex;justify-content:space-between;align-items:center;font-size:10.5px;font-weight:700;margin-bottom:5px;">
+                    <span>🎟 คูปอง 2 ใบ · ★ 105 แต้ม</span>
+                    <span style="color:#2D62B5;">แลกสิทธิ์ ›</span>
+                  </div>
+                  <div class="prog"><i style="width:72%"></i></div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it active"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>จุดเด่น B:</b> บัตรแนวนอนสไตล์ Apple Wallet กะทัดรัดไม่กินพื้นที่จอ + KPI 3 ช่อง + ปุ่มลัด 4 ไอคอน + คอร์สที่ผูกกับบัตร ครบในจอเดียว!</div>
+        </div>
+
+        <!-- =======================================================
+             LAYOUT C: ROYAL SILK CREST PORTRAIT
+             ======================================================= -->
+        <div class="col">
+          <div class="col-hd"><strong>C · Silk Crest Portrait 🌸</strong><span>เรียบหรูสะสม</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="body" style="padding-top:12px;">
+                <!-- Centered Collector Portrait Pass -->
+                <div class="crest-card">
+                  <div class="crest-sky">
+                    <div style="position:relative;z-index:2;display:flex;justify-content:space-between;padding:11px 12px 0;">
+                      <span class="p-crest">✦ AREWARIN</span>
+                      <span class="pill mint">● ACTIVE</span>
+                    </div>
+                  </div>
+                  <div class="crest-body">
+                    <div class="crest-av"><img src="/assets/serine-avatar.jpg" alt="" /></div>
+                    <div class="crest-serif">✦ Royal Scholar Pass</div>
+                    <div class="p-name js-name" style="margin-top:2px;">น.ส. พิมพ์ชนก วัฒนากูล</div>
+                    <div class="p-sub js-sub">น้องมะนาว · ม.6 · ID AW-2601</div>
+                    <div style="display:flex;justify-content:center;gap:5px;margin-top:7px;">
+                      <span class="pill lilac">👑 Pearl · 1.5x</span>
+                      <span class="pill gold js-c-badge">ทบ 3.5 ชม.</span>
+                    </div>
+
+                    <div class="crest-qr-row">
+                      <svg class="qr-svg" width="60" height="60" viewBox="0 0 100 100" style="padding:4px;flex-shrink:0;">
+                        <rect x="6" y="6" width="28" height="28" rx="4" fill="none" stroke="#253858" stroke-width="7"/>
+                        <rect x="66" y="6" width="28" height="28" rx="4" fill="none" stroke="#253858" stroke-width="7"/>
+                        <rect x="6" y="66" width="28" height="28" rx="4" fill="none" stroke="#253858" stroke-width="7"/>
+                        <rect x="44" y="44" width="16" height="16" rx="4" fill="#5A94E8"/>
+                        <rect x="70" y="70" width="22" height="22" rx="4" fill="#253858"/>
+                      </svg>
+                      <div style="flex:1;min-width:0;">
+                        <b style="font-size:11.5px;color:var(--ink);display:block;">Smart Check-in QR</b>
+                        <div style="font-size:9.5px;color:var(--muted);margin-top:1px;">ยื่นให้ครูสแกนเช็กชื่อหน้าห้อง</div>
+                        <span style="display:inline-block;margin-top:4px;font-size:10px;font-weight:700;color:#2D62B5;">ขยาย QR เต็มจอ ›</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Clean Stacked Member Services -->
+                <div class="p-card">
+                  <div class="row-hd"><b>บริการสมาชิก &amp; เอกสาร</b><span class="pill sky">ทั้งหมด</span></div>
+                  <div class="svc-row"><span>👑 ระบบสมาชิก VIP &amp; คูปอง (2 ใบ)</span><span style="color:var(--muted);">›</span></div>
+                  <div class="svc-row"><span>🧾 ใบเสร็จดิจิทัล &amp; ยอดชำระ</span><span style="color:var(--muted);">›</span></div>
+                  <div class="svc-row"><span>📄 ดาวน์โหลดใบสรุปผู้ปกครอง PNG</span><span style="color:var(--muted);">›</span></div>
+                  <div class="svc-row"><span>🔔 ศูนย์แจ้งเตือน LINE OA</span><span class="pill mint">เปิดอยู่</span></div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it active"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>จุดเด่น C:</b> บัตรโปรไฟล์แนวตั้งวางรูปกึ่งกลางใต้ท้องฟ้าพริซึม เหมือนการ์ดสมาชิกคอลเลกเตอร์ พร้อมเมนูรายการเรียบร้อยสไตล์ iOS Settings</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-tip">
+      <div><strong>เลือกดีไซน์หน้าบัตรนักเรียนแบบ A / B / C</strong> (หรือผสาน A×B เช่น บัตร Boarding Pass แบบ A + ปุ่มลัด 4 ไอคอน &amp; คอร์สแบบ B)</div>
+      <div>แจ้งแบบที่ถูกใจได้เลยครับ แล้วเราจะไปปิดท้ายด้วยหน้า <b>Serine AI Studio</b> ให้ครบทุกหน้าในธีมเดียวกันครับ!</div>
+    </div>
+  </div>
+
+  <script>
+    function setStu(mode) {
+      const isH = mode === 'hourly';
+      document.querySelectorAll('.js-name').forEach(el => el.textContent = isH ? 'น.ส. พิมพ์ชนก วัฒนากูล' : 'น.ส. กัญญารัตน์ สุขใจ');
+      document.querySelectorAll('.js-sub').forEach(el => el.textContent = isH ? 'น้องมะนาว · ม.6 · เตรียมอุดมศึกษา' : 'น้องมิ้นต์ · ม.6 · มหิดลวิทยานุสรณ์');
+      document.querySelectorAll('.js-m1-v').forEach(el => el.textContent = isH ? '12.5 ชม.' : '14.5 ชม.');
+      document.querySelectorAll('.js-m1-l').forEach(el => el.textContent = isH ? 'เรียนสะสม' : 'คงเหลือ');
+      document.querySelectorAll('.js-m3-v').forEach(el => el.textContent = isH ? '฿1,575' : '1 คอร์ส');
+      document.querySelectorAll('.js-m3-l').forEach(el => el.textContent = isH ? 'ทบรอชำระ' : 'กำลังเรียน');
+      document.querySelectorAll('.js-c-name').forEach(el => el.textContent = isH ? 'โอลิมปิกวิชาการ' : 'ชีววิทยา A-Level');
+      document.querySelectorAll('.js-c-sub').forEach(el => el.textContent = isH ? '⏱ รายชั่วโมง · เรียนสะสม 12.5 ชม.' : '📦 แพ็กเกจ 20 ชม. · ใช้ไป 5.5 ชม.');
+      document.querySelectorAll('.js-c-badge').forEach(el => el.textContent = isH ? 'ทบ 3.5 ชม.' : 'เหลือ 14.5 ชม.');
+      document.querySelectorAll('.js-c-cta').forEach(el => el.textContent = isH ? 'สแกนชำระ ฿1,575 ›' : 'ดูใบเสร็จ & ประวัติ ›');
+    }
+
+    document.querySelectorAll('[data-stu]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-stu]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        setStu(btn.getAttribute('data-stu'));
+      });
+    });
+  </script>
+</body>
+</html>

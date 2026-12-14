@@ -115,6 +115,20 @@ const state = {
   search: '',
   sessionFilter: 'all',
   invoiceFilter: 'all',
+  openNavGroup: '',
+  attMode: 'meet', // 'meet' | 'quick' | 'sessions'
+  meetQueue: [],
+  meetIndex: 0,
+  meetSaving: false,
+  quickAtt: {
+    date: '',
+    checkIn: '18:00',
+    checkOut: '19:30',
+    topic: '',
+    status: 'present',
+    notifyLine: true,
+    selectedIds: []
+  },
   cardDraft: {
     scope: 'all',
     studentId: '',
@@ -142,7 +156,8 @@ const tables = [
   'course_requests',
   'class_groups',
   'group_members',
-  'session_participants'
+  'session_participants',
+  'student_registrations'
 ];
 
 let toastTimer;
@@ -163,6 +178,19 @@ const course = (id) => list('courses').find((x) => x.id === id);
 const enrollment = (id) => list('enrollments').find((x) => x.id === id);
 const session = (id) => list('class_sessions').find((x) => x.id === id);
 const lineAccount = (studentId) => state.lineAccounts.find((a) => a.student_id === studentId);
+const HOURLY_SENTINEL = 9999;
+const isHourlyCourse = (c) => Number(c?.default_hours || 0) >= 9000;
+const isHourlyEnrollment = (en) => Number(en?.purchased_hours || 0) >= 9000 || isHourlyCourse(course(en?.course_id));
+const encodeHourlyHours = (rate) => {
+  const r = Number(rate);
+  if (Number.isFinite(r) && r >= 0 && r <= 900000) return round(10000 + r);
+  return HOURLY_SENTINEL;
+};
+const hourlyRateOf = (en) => {
+  const ph = Number(en?.purchased_hours || 0);
+  if (ph >= 10000) return round(ph - 10000);
+  return Number(course(en?.course_id)?.price || 0);
+};
 const remains = (en) =>
   round(
     Number(en.purchased_hours) +
@@ -170,6 +198,26 @@ const remains = (en) =>
         .filter((t) => t.enrollment_id === en.id)
         .reduce((a, b) => a + Number(b.delta_hours), 0)
   );
+// For hourly enrollments, unpaid (rolled-over) hours accumulate until teacher confirms payment & settles (+delta_hours).
+const unpaidHourlyHours = (en) => round(Math.max(0, Number(en?.purchased_hours || 0) - remains(en)));
+const lifetimeStudiedHours = (en) => {
+  const fromAtt = list('attendance')
+    .filter((a) => a.enrollment_id === en.id && a.status === 'present')
+    .reduce((s, a) => s + Number(a.hours || 0), 0);
+  if (fromAtt > 0) return round(fromAtt);
+  return unpaidHourlyHours(en);
+};
+const usedHours = (en) => unpaidHourlyHours(en);
+const hourlyAccruedFee = (en) => round(unpaidHourlyHours(en) * hourlyRateOf(en));
+const enrollmentHoursBadge = (en) => {
+  if (!isHourlyEnrollment(en)) return `รายคอร์ส · เหลือ ${formatHours(remains(en))} ชม.`;
+  const unpaid = unpaidHourlyHours(en);
+  const rate = hourlyRateOf(en);
+  const fee = hourlyAccruedFee(en);
+  return unpaid > 0
+    ? `รายชั่วโมง (฿${money(rate)}/ชม.) · ทบยอด ${formatHours(unpaid)} ชม.${fee > 0 ? ` = ฿${money(fee)}` : ''}`
+    : `รายชั่วโมง (฿${money(rate)}/ชม.) · ชำระครบ ✓`;
+};
 const registrations = (studentId) => list('enrollments').filter((x) => x.student_id === studentId);
 const attendeesFor = (ss) => {
   const inCourse = list('enrollments').filter((e) => e.course_id === ss.course_id);
@@ -201,6 +249,7 @@ function alerts() {
   const now = new Date();
   const notes = [];
   list('enrollments').forEach((e) => {
+    if (isHourlyEnrollment(e)) return;
     const r = remains(e);
     if (r <= 4) {
       notes.push({
@@ -265,57 +314,112 @@ function shell(inner) {
   const alertList = alerts();
   const pendingLeaves = list('leave_requests').filter((x) => x.status === 'pending').length;
   const pendingRenewals = list('course_requests').filter((x) => x.status === 'pending').length;
+  const pendingRegs = list('student_registrations').filter((x) => x.status === 'pending').length;
   const linkedCount = state.lineAccounts.filter((a) => a.notifications_enabled !== false).length;
 
-  const menu = [
-    ['dashboard', 'dashboard', 'ภาพรวม', 0],
-    ['students', 'students', 'นักเรียน', 0],
-    ['courses', 'courses', 'คอร์สเรียน', 0],
-    ['videoStudio', 'courses', 'คอร์ส 4 แบบ & คลิป', 0],
-    ['groups', 'groups', 'กลุ่มเรียน', 0],
-    ['enrollments', 'enrollments', 'ลงทะเบียน', 0],
-    ['sessions', 'sessions', 'ตารางเรียน', 0],
-    ['attendance', 'attendance', 'ลงเวลาเรียน', 0],
-    ['leaves', 'leaves', 'แจ้งลา', pendingLeaves],
-    ['renewals', 'renewals', 'ต่อ / ยุติคอร์ส', pendingRenewals],
-    ['invoices', 'invoices', 'ค่าเรียน', 0],
-    ['examSheets', 'spark', 'คลังข้อสอบ Sheet', 0],
-    ['memberAdmin', 'spark', 'สมาชิก & AI Token', 0],
-    ['cardStudio', 'cardStudio', 'ส่งการ์ด LINE', 0],
-    ['notifications', 'notifications', 'ศูนย์แจ้งเตือน', alertList.length],
-    ['announcements', 'announcements', 'ประกาศ', 0],
-    ['settings', 'settings', 'ตั้งค่า / LINE', 0]
+  const hubs = [
+    { id: 'dashboard', ico: 'dashboard', label: 'ภาพรวม', badge: 0, tabs: [['dashboard', 'ภาพรวม', 0]] },
+    { id: 'attendance', ico: 'attendance', label: 'ลงเวลา / Google Meet', badge: 0, tabs: [['attendance', 'ลงเวลา / Google Meet', 0]] },
+    {
+      id: 'students',
+      ico: 'students',
+      label: 'นักเรียน',
+      badge: pendingRegs,
+      tabs: [
+        ['students', '👩‍🎓 รายชื่อนักเรียน', 0],
+        ['registrations', '⏳ อนุมัตินักเรียนใหม่', pendingRegs],
+        ['groups', '👥 กลุ่มเรียน', 0]
+      ]
+    },
+    {
+      id: 'sessions',
+      ico: 'sessions',
+      label: 'ตารางสอน',
+      badge: pendingLeaves,
+      tabs: [
+        ['sessions', '📅 ตารางสอนทั้งหมด', 0],
+        ['leaves', '📝 คำร้องแจ้งลา', pendingLeaves]
+      ]
+    },
+    {
+      id: 'courses',
+      ico: 'courses',
+      label: 'คอร์ส & ลงทะเบียน',
+      badge: 0,
+      tabs: [
+        ['courses', '📚 คอร์ส & ลงทะเบียน', 0],
+        ['videoStudio', '🎬 คอร์สคลิป HD', 0],
+        ['examSheets', '📝 คลังข้อสอบ Sheet', 0]
+      ]
+    },
+    {
+      id: 'invoices',
+      ico: 'invoices',
+      label: 'การเงิน & ต่อคอร์ส',
+      badge: pendingRenewals,
+      tabs: [
+        ['invoices', '💳 ค่าเรียน & ใบแจ้งหนี้', 0],
+        ['renewals', '🔄 คำขอต่อ / ยุติคอร์ส', pendingRenewals]
+      ]
+    },
+    {
+      id: 'cardStudio',
+      ico: 'cardStudio',
+      label: 'LINE & แจ้งเตือน',
+      badge: alertList.length,
+      tabs: [
+        ['cardStudio', '💌 ส่งการ์ด LINE Flex', 0],
+        ['announcements', '📢 ประกาศหน้าแอป', 0],
+        ['notifications', '🔔 ศูนย์แจ้งเตือน', alertList.length]
+      ]
+    },
+    {
+      id: 'settings',
+      ico: 'settings',
+      label: 'ตั้งค่า & AI',
+      badge: 0,
+      tabs: [
+        ['settings', '⚙️ ตั้งค่าระบบ / LINE OA', 0],
+        ['memberAdmin', '👑 สมาชิก VIP & Serine AI', 0]
+      ]
+    }
   ];
 
-  const sectionLabel = (idx) => {
-    if (idx === 0) return '<div class="navsection">WORKSPACE</div>';
-    if (idx === 7) return '<div class="navsection">OPERATIONS</div>';
-    if (idx === 11) return '<div class="navsection">SUPER-APP & AI</div>';
-    if (idx === 13) return '<div class="navsection">LINE & SYSTEM</div>';
-    return '';
-  };
+  const activeSection = state.section === 'detail' ? 'sessions' : state.section;
+  const activeHub = hubs.find((h) => h.tabs.some(([tid]) => tid === activeSection)) || hubs[0];
+  const subTabsHtml =
+    activeHub.tabs.length > 1
+      ? `<div class="page-subtabs" role="tablist" aria-label="แท็บย่อยในหมวด${safe(activeHub.label)}">${activeHub.tabs
+          .map(
+            ([tid, tlbl, tbadge]) =>
+              `<button type="button" class="page-subtab ${activeSection === tid ? 'active' : ''}" data-nav="${tid}">${tlbl}${
+                tbadge > 0 ? ` <span class="nav-badge ${tid === 'notifications' ? 'warn' : ''}" style="margin-left:4px">${tbadge}</span>` : ''
+              }</button>`
+          )
+          .join('')}</div>`
+      : '';
 
   return `
   <div class="shell">
     <aside class="sidebar">
       <div class="logo">
-        <span class="logo-mark">✦</span>
+        <span class="logo-mark"><img src="./assets/arewarin-logo.png" alt="AreWarin" class="brand-logo-img" /></span>
         <div>
           AreWarin Tutor
           <span class="logo-sub">Tutor OS · Pearl Sky</span>
         </div>
       </div>
       <nav class="navlist" aria-label="เมนูหลัก">
-        ${menu
-          .map(
-            ([id, ic, label, badge], i) => `
-          ${sectionLabel(i)}
-          <button class="navbtn ${state.section === id ? 'active' : ''}" data-nav="${id}">
-            ${icon(ic)}
-            <span>${label}</span>
-            ${badge > 0 ? `<span class="nav-badge ${id === 'notifications' ? 'warn' : ''}">${badge}</span>` : ''}
-          </button>`
-          )
+        ${hubs
+          .map((h) => {
+            const isAct = activeHub.id === h.id;
+            return `
+            <button class="navbtn ${isAct ? 'active' : ''}" data-nav="${h.id}">
+              ${icon(h.ico)}
+              <span>${h.label}</span>
+              ${h.badge > 0 ? `<span class="nav-badge ${h.id === 'cardStudio' ? 'warn' : ''}">${h.badge}</span>` : ''}
+            </button>`;
+          })
           .join('')}
       </nav>
       <div class="sidefooter">
@@ -334,18 +438,18 @@ function shell(inner) {
           <button type="button" class="cmd-trigger" id="openQrScanBtn"><span>✦ สแกน QR เช็กชื่อ</span></button>
         </div>
         <div class="actions">
-          <span class="purine-chip">✦ AreWarin Atelier</span>
           <button type="button" class="subtle btnicon" data-nav="notifications" title="ศูนย์แจ้งเตือน" aria-label="ศูนย์แจ้งเตือน">
             ${icon('notifications')}
             ${alertList.length ? `<span class="bell-dot">${alertList.length > 9 ? '9+' : alertList.length}</span>` : ''}
           </button>
           <a class="link small" href="./index.html" target="_blank" rel="noopener noreferrer">
-            หน้าหลักนักเรียน ${icon('external', 'ico ico-sm')}
+            แอปนักเรียน ${icon('external', 'ico ico-sm')}
           </a>
           <button class="outline btnsmall" data-action="logout">${icon('logout', 'ico ico-sm')} ออก</button>
         </div>
       </header>
       <main class="content">
+        ${subTabsHtml}
         ${inner}
         <div class="footerhint">AreWarin Tutor OS v3.0 • ข้อมูลเชื่อมต่อ Supabase จริง • เวลา Asia/Bangkok • ส่งข้อความรูปแบบ LINE Flex Card</div>
       </main>
@@ -440,9 +544,8 @@ function authView(msg = '') {
         </form>
 
         <div class="auth-role-switch">
-          <span class="muted xs">ทางลัดเพิ่มเติม:</span>
+          <span class="muted xs">สำหรับนักเรียน:</span>
           <div class="actions" style="gap:12px">
-            <a class="link small" href="./manager-demo.html">ทดลอง Manager Demo →</a>
             <a class="link small" href="./index.html">หน้าหลักนักเรียน →</a>
           </div>
         </div>
@@ -509,7 +612,7 @@ function setupError(message) {
   root.innerHTML = `
   <div class="auth">
     <div class="authbox" style="max-width:560px">
-      <div class="logo"><span class="logo-mark">✦</span> AreWarin Tutor OS</div>
+      <div class="logo"><span class="logo-mark"><img src="./assets/arewarin-logo.png" alt="AreWarin" class="brand-logo-img" /></span> AreWarin Tutor OS</div>
       <h1>บัญชีนี้ยังไม่ได้รับสิทธิ์ครู (Owner)</h1>
       ${notice('ต้องเพิ่มบัญชีนี้เข้าตาราง awt_staff_members', safe(message))}
       <p class="small" style="margin-top:14px">ล็อกอินอยู่ด้วยอีเมล: <strong>${email}</strong><br>
@@ -520,7 +623,6 @@ function setupError(message) {
       <div class="actions" style="margin-top:14px;flex-wrap:wrap">
         <button id="retryOwner">ลองใหม่</button>
         <button class="outline" id="copyOwnerSqlBtn" data-copy-text="${safe(ownerSql)}">คัดลอก SQL</button>
-        <a class="outline" href="./manager-demo.html" style="text-decoration:none;display:inline-flex;align-items:center;padding:8px 14px">เปิด Manager Demo</a>
         <button class="outline" id="logoutOwner">ออกจากระบบ</button>
       </div>
     </div>
@@ -553,7 +655,7 @@ async function fetchLineMeta() {
 }
 
 async function boot() {
-  root.innerHTML = '<div class="loading"><div class="loading-card"><div class="loading-orb"><div class="loading-mark">✦</div></div><span class="loading-badge">✦ MANAGER OS 4.0</span><div class="loading-title">AreWarin Tutor</div><div class="loading-text">กำลังเชื่อมต่อข้อมูลสถาบันจาก Supabase…</div><div class="spin"></div></div></div>';
+  root.innerHTML = '<div class="loading"><div class="loading-card"><div class="loading-orb"><div class="loading-mark">A<span class="loading-spark">✦</span></div></div><div class="loading-title">AreWarin Tutor</div><div class="loading-text">ระบบจัดการสำหรับผู้สอน</div><div class="spin"></div><div class="loading-step">กำลังเชื่อมต่อข้อมูลสถาบันจาก Supabase…</div></div></div>';
   try {
     const { data: who, error: whoErr } = await state.db.auth.getUser();
     if (whoErr) throw whoErr;
@@ -591,17 +693,21 @@ async function boot() {
   }
 }
 
-const optionalTables = new Set(['course_requests', 'class_groups', 'group_members', 'session_participants']);
+const optionalTables = new Set(['course_requests', 'class_groups', 'group_members', 'session_participants', 'student_registrations']);
 
-async function refresh() {
+async function refresh(targetTables = null) {
+  const listToFetch = Array.isArray(targetTables) && targetTables.length ? targetTables : tables;
   const results = await Promise.all(
-    tables.map((t) => state.db.from(t).select('*').eq('organization_id', orgId()).limit(1000))
+    listToFetch.map((t) => state.db.from(t).select('*').eq('organization_id', orgId()).limit(1000))
   );
-  const failed = results.find((r, i) => r.error && !optionalTables.has(tables[i]));
+  const failed = results.find((r, i) => r.error && !optionalTables.has(listToFetch[i]));
   if (failed) throw failed.error;
-  tables.forEach((t, i) => (state.items[t] = results[i].error ? [] : (results[i].data || [])));
-  await fetchLineMeta();
+  listToFetch.forEach((t, i) => (state.items[t] = results[i].error ? [] : (results[i].data || [])));
   render();
+  // Refresh LINE status/jobs in background without blocking the UI
+  fetchLineMeta().then(() => {
+    if (!state.modal) render();
+  }).catch(() => {});
 }
 
 function heading(title, subtitle, rightHtml = '') {
@@ -619,6 +725,15 @@ function tr(cols) {
 }
 
 function progress(en) {
+  if (isHourlyEnrollment(en)) {
+    const unpaid = unpaidHourlyHours(en);
+    const totalStudied = lifetimeStudiedHours(en);
+    const rate = hourlyRateOf(en);
+    const fee = round(unpaid * rate);
+    return `<div style="display:flex;flex-direction:column;gap:3px">${
+      unpaid > 0 ? pill(`⏳ ทบยอดรอชำระ ${formatHours(unpaid)} ชม.`, 'warn') : pill('✓ ชำระครบแล้ว (ยอดทบ 0)', 'ok')
+    }<small class="muted">${rate > 0 ? `฿${money(rate)}/ชม.` : 'รายชั่วโมง'}${unpaid > 0 && fee > 0 ? ` · ค้าง <b>฿${money(fee)}</b>` : ''} · เรียนรวม ${formatHours(totalStudied)} ชม.</small></div>`;
+  }
   const rem = remains(en);
   const used = Math.max(0, Number(en.purchased_hours) - rem);
   const p = Math.min(100, Math.round((100 * used) / Math.max(0.01, Number(en.purchased_hours))));
@@ -644,28 +759,28 @@ function dashboard() {
   const linkedCount = state.lineAccounts.filter((a) => a.notifications_enabled !== false).length;
   const sentToday = state.notificationJobs.filter((j) => j.status === 'sent').length;
 
+  const pendingRegs = list('student_registrations').filter((x) => x.status === 'pending').length;
+
   return `
   <section class="mgr-v4-hero">
     <div class="mgr-v4-hero-top">
       <div>
         <span class="mgr-v4-badge">✦ AREWARIN MANAGER OS 4.0 · LIVE COMMAND</span>
-        <h1 style="margin:12px 0 6px;color:#ffffff">${greetingTh()}, ${safe(state.org.name)}</h1>
-        <p style="margin:0;color:rgba(232,243,255,0.88);font-size:13.5px;max-width:560px">
-          ศูนย์บัญชาการสถาบันครบวงจร: คอร์ส 4 รูปแบบ & คอร์สคลิป, คลังข้อสอบ Google Sheets, สมาชิก VIP, Serine AI และส่งการ์ด LINE Flex Card
+        <h1 style="margin:10px 0 5px;color:#ffffff">${greetingTh()}, ${safe(state.org.name)}</h1>
+        <p style="margin:0;color:rgba(232,243,255,0.88);font-size:13.5px;max-width:520px">
+          จัดการนักเรียน ตารางสอน ลงเวลาเรียน ค่าเรียน และส่งการ์ดแจ้งเตือน LINE Flex Card ในที่เดียว
         </p>
       </div>
       <div class="actions">
-        ${btn('newStudent', `${icon('plus', 'ico ico-sm')} เพิ่มนักเรียน`, '', 'mgr-v4-dock-btn gold')}
-        ${btn('gotoCardStudio', `${icon('cardStudio', 'ico ico-sm')} ส่งการ์ด LINE`, '', 'mgr-v4-dock-btn')}
+        <button type="button" class="mgr-v4-dock-btn gold" data-goto-att="meet">⏱ ลงเวลาเรียน / Google Meet</button>
+        ${btn('newStudent', `${icon('plus', 'ico ico-sm')} เพิ่มนักเรียน`, '', 'mgr-v4-dock-btn')}
       </div>
     </div>
     <div class="mgr-v4-quickdock">
+      <button type="button" class="mgr-v4-dock-btn" data-goto-att="quick">⚡ ลงเวลาด่วน</button>
       ${btn('newSession', `${icon('plus', 'ico ico-sm')} สร้างคลาสใหม่`, '', 'mgr-v4-dock-btn')}
-      <button type="button" class="mgr-v4-dock-btn" id="dashQrScanBtn">✦ สแกน QR เช็กชื่อ</button>
-      <button type="button" class="mgr-v4-dock-btn" data-nav="videoStudio">🎬 คอร์ส 4 แบบ & คลิป</button>
-      <button type="button" class="mgr-v4-dock-btn" data-nav="examSheets">📊 คลังข้อสอบ Sheet</button>
-      <button type="button" class="mgr-v4-dock-btn" data-nav="memberAdmin">👑 สมาชิก & AI Token</button>
-      <button type="button" class="mgr-v4-dock-btn" data-nav="settings">🩺 ตรวจสถานะระบบ</button>
+      ${pendingRegs > 0 ? `<button type="button" class="mgr-v4-dock-btn gold" data-nav="registrations">⏳ รออนุมัติ ${pendingRegs} คน</button>` : '<button type="button" class="mgr-v4-dock-btn" data-nav="courses">📚 คอร์ส &amp; ข้อสอบ</button>'}
+      ${btn('gotoCardStudio', `${icon('cardStudio', 'ico ico-sm')} ส่งการ์ด LINE`, '', 'mgr-v4-dock-btn')}
     </div>
   </section>
 
@@ -759,17 +874,82 @@ function alertQuickAction(a) {
   return '';
 }
 
+function registrationsPage() {
+  const allRegs = list('student_registrations')
+    .slice()
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  const pending = allRegs.filter((r) => r.status === 'pending');
+  const reviewed = allRegs.filter((r) => r.status !== 'pending');
+
+  const pendingCards = pending.length
+    ? `<div class="reg-admin-grid">${pending
+        .map((r) => {
+          const fullName = `${r.first_name || ''} ${r.last_name || ''}`.trim();
+          const driveLink = r.photo_drive_id ? `https://drive.google.com/file/d/${r.photo_drive_id}/view` : '';
+          return `
+          <div class="card reg-admin-card">
+            <div class="flex" style="align-items:flex-start;gap:14px">
+              ${r.photo_url
+                ? `<a href="${safe(driveLink || r.photo_url)}" target="_blank" rel="noopener" title="เปิดรูปใน Google Drive"><img class="reg-admin-photo" src="${safe(r.photo_url)}" alt="${safe(fullName)}" /></a>`
+                : `<div class="reg-admin-photo">${safe((r.nickname || r.first_name || 'A').slice(0, 2))}</div>`}
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap">
+                  <strong style="font-size:15.5px">${safe(fullName)} ${r.nickname ? `(น้อง${safe(r.nickname)})` : ''}</strong>
+                  ${pill('รอครูอนุมัติ', 'warn')}
+                </div>
+                <div class="muted small" style="margin-top:4px">ชั้น ${safe(r.grade_level || '–')} · ${safe(r.school || '–')}</div>
+                ${r.preferred_note ? `<div class="small" style="margin-top:6px;padding:7px 10px;border-radius:10px;background:#f5f9ff;border:1px solid #d9e8ff">📝 ${safe(r.preferred_note)}</div>` : ''}
+                <div class="muted xs" style="margin-top:6px">ส่งเมื่อ ${fmtDateTime(r.created_at)} · ช่องทาง ${r.line_user_id ? 'LINE OA' : 'Email'}${driveLink ? ` · <a href="${safe(driveLink)}" target="_blank" rel="noopener">เปิดรูปใน Google Drive ↗</a>` : ''}</div>
+              </div>
+            </div>
+            <div class="actions" style="margin-top:12px;justify-content:flex-end">
+              ${btn('approveRegModal', '✓ อนุมัติ & เพิ่มคอร์ส / วันเรียน', r.id, 'line-cta btnsmall')}
+              ${btn('rejectRegAction', 'ปฏิเสธ', r.id, 'outline btnsmall')}
+              ${btn('deleteRegistration', '🗑 ลบ', r.id, 'danger btnsmall')}
+            </div>
+          </div>`;
+        })
+        .join('')}</div>`
+    : empty('ยังไม่มีคำขอลงทะเบียนใหม่ที่รอตรวจ ✦');
+
+  const historyRows = reviewed.map((r) =>
+    tr([
+      `<div class="flex">${r.photo_url ? `<img class="avatar-img" src="${safe(r.photo_url)}" alt="" />` : `<span class="avatar">${safe((r.nickname || r.first_name || 'A').slice(0, 2))}</span>`}<div><b>${safe(`${r.first_name || ''} ${r.last_name || ''}`.trim())}</b><div class="muted xs">${r.nickname ? `น้อง${safe(r.nickname)} · ` : ''}${safe(r.grade_level || '')} ${safe(r.school || '')}</div></div></div>`,
+      r.photo_drive_id ? `<a href="https://drive.google.com/file/d/${safe(r.photo_drive_id)}/view" target="_blank" rel="noopener">ดูรูป Drive ↗</a>` : '–',
+      fmtDateTime(r.created_at),
+      r.status === 'approved' ? pill('อนุมัติแล้ว') : pill('ปฏิเสธ', 'grey'),
+      buttons([`<span class="muted xs">${safe(r.reject_reason || (r.reviewed_at ? fmtDateTime(r.reviewed_at) : '–'))}</span>`, btn('deleteRegistration', '🗑 ลบ', r.id, 'danger btnsmall')])
+    ])
+  );
+
+  return `
+  ${heading(
+    `คำขอลงทะเบียนนักเรียนใหม่ (${pending.length} รอตรวจ)`,
+    'ตรวจสอบข้อมูล รูปถ่ายใน Google Drive แล้วกดอนุมัติพร้อมเพิ่มคอร์ส/วันเรียน และส่งการ์ด LINE แจ้งเด็กอัตโนมัติ',
+    `<a class="button outline btnsmall" href="https://drive.google.com/drive/folders/1a9pci7fRI0ysHnvbhyx7_bHyGwt_pGR6" target="_blank" rel="noopener">📁 เปิดโฟลเดอร์รูป Google Drive ↗</a>`
+  )}
+  ${pendingCards}
+  <h2 style="margin:26px 0 12px">ประวัติคำขอที่ดำเนินการแล้ว (${reviewed.length})</h2>
+  ${table(['นักเรียน', 'รูป Google Drive', 'วันที่สมัคร', 'สถานะ', 'หมายเหตุ / เวลาตรวจ'], historyRows)}`;
+}
+
 function studentsPage() {
   const q = state.search.trim().toLowerCase();
   const filtered = list('students').filter(
-    (s) => !q || s.full_name.toLowerCase().includes(q) || s.student_code.toLowerCase().includes(q)
+    (s) =>
+      !q ||
+      s.full_name.toLowerCase().includes(q) ||
+      s.student_code.toLowerCase().includes(q) ||
+      String(s.nickname || '').toLowerCase().includes(q) ||
+      String(s.school || '').toLowerCase().includes(q)
   );
   const rows = filtered.map((s) => {
     const acc = lineAccount(s.id);
     const regs = registrations(s.id);
     const enrolled = regs.length > 0;
+    const subMeta = [s.student_code, s.nickname ? `น้อง${s.nickname}` : '', s.grade_level, s.school].filter(Boolean).join(' · ');
     return tr([
-      `<div class="flex"><span class="avatar">${safe(initials(s.full_name))}</span><div><b>${safe(s.full_name)}</b><div class="muted xs">${safe(s.student_code)}</div></div></div>`,
+      `<div class="flex">${s.photo_url ? `<img class="avatar-img" src="${safe(s.photo_url)}" alt="" />` : `<span class="avatar">${safe(initials(s.full_name))}</span>`}<div><b>${safe(s.full_name)}</b><div class="muted xs">${safe(subMeta)}</div></div></div>`,
       !enrolled
         ? pill('ยังไม่ลงคอร์ส', 'warn')
         : acc
@@ -778,16 +958,42 @@ function studentsPage() {
           : pill('● LINE เชื่อมแล้ว', 'line')
         : pill('รอผูก LINE', 'info'),
       enrolled ? `${regs.length} คอร์ส` : '<span class="muted">0 คอร์ส</span>',
-      regs.map((e) => `${safe(course(e.course_id)?.name || '')} · <b>${formatHours(remains(e))} ชม.</b>`).join('<br>') || '–',
-      buttons(
-        enrolled
+      regs
+        .map((e) => {
+          const cName = safe(course(e.course_id)?.name || 'คอร์ส');
+          if (isHourlyEnrollment(e)) {
+            const unpaid = unpaidHourlyHours(e);
+            const fee = hourlyAccruedFee(e);
+            return `<div class="stu-course-chip ${unpaid > 0 ? 'is-unpaid' : ''}">
+              ${pill('⏱ รายชม.', 'info')}
+              <span><b>${cName}</b> · ${unpaid > 0 ? `<b style="color:var(--warn-ink)">ทบยอด ${formatHours(unpaid)} ชม.${fee > 0 ? ` (฿${money(fee)})` : ''}</b>` : '<span style="color:var(--ok-ink);font-weight:700">ชำระครบ ✓</span>'}</span>
+              ${btn('editEnrollment', '✎', e.id, 'outline stu-course-edit-btn')}
+              ${unpaid > 0 ? btn('billHourlyEnrollment', '📲 QR', e.id, 'subtle stu-course-edit-btn') : ''}
+              ${unpaid > 0 ? btn('settleHourlyModal', '✓ ตัดยอด', e.id, 'line-cta stu-course-edit-btn') : ''}
+              ${btn('deleteEnrollment', '🗑', e.id, 'danger stu-course-edit-btn')}
+            </div>`;
+          }
+          const rem = remains(e);
+          return `<div class="stu-course-chip">
+            ${pill('📦 รายคอร์ส', 'ok')}
+            <span><b>${cName}</b> · เหลือ <b style="color:${rem <= 4 ? 'var(--warn-ink)' : 'inherit'}">${formatHours(rem)} ชม.</b></span>
+            ${btn('editEnrollment', '✎', e.id, 'outline stu-course-edit-btn')}
+            ${btn('deleteEnrollment', '🗑', e.id, 'danger stu-course-edit-btn')}
+          </div>`;
+        })
+        .join('') || '–',
+      buttons([
+        btn('editStudentModal', '✎ แก้ไข', s.id, 'outline btnsmall'),
+        ...(enrolled
           ? [
               btn('newEnrollmentFor', '＋ ลงคอร์ส', s.id),
               btn('generateInvite', 'รหัสเชิญ LINE', s.id, 'subtle btnsmall'),
               ...(acc ? [btn('openCardForStudent', `${icon('send', 'ico ico-sm')} ส่งการ์ด`, s.id, 'line-cta btnsmall')] : [])
             ]
-          : [btn('newEnrollmentFor', '＋ ลงคอร์สก่อนเปิด LINE', s.id, '')]
-      )
+          : [btn('newEnrollmentFor', '＋ ลงคอร์สก่อนเปิด LINE', s.id, '')]),
+        ...(acc ? [btn('unlinkStudentLine', '✂ ยกเลิก LINE', s.id, 'outline btnsmall')] : []),
+        btn('deleteStudent', '🗑 ลบนักเรียน', s.id, 'danger btnsmall')
+      ])
     ]);
   });
 
@@ -799,35 +1005,109 @@ function studentsPage() {
 }
 
 function coursesPage() {
-  const rows = list('courses').map((c) =>
-    tr([
+  const allCourses = list('courses');
+  const allEnrollments = list('enrollments');
+  const hourlyEns = allEnrollments.filter((e) => isHourlyEnrollment(e));
+  const pkgEns = allEnrollments.filter((e) => !isHourlyEnrollment(e));
+  const totalUnpaidHrs = round(hourlyEns.reduce((s, e) => s + unpaidHourlyHours(e), 0));
+  const totalUnpaidFee = round(hourlyEns.reduce((s, e) => s + hourlyAccruedFee(e), 0));
+  const ef = state.enrollFilter || 'all';
+  const filteredEns =
+    ef === 'hourly' ? hourlyEns : ef === 'package' ? pkgEns : allEnrollments;
+
+  const courseRows = allCourses.map((c) => {
+    const hourly = isHourlyCourse(c);
+    const cnt = allEnrollments.filter((e) => e.course_id === c.id).length;
+    return tr([
       `<b>${safe(c.name)}</b>`,
-      `${formatHours(c.default_hours)} ชม.`,
-      `<b>฿${money(c.price)}</b>`,
-      `${list('enrollments').filter((e) => e.course_id === c.id).length} คน`,
-      btn('newEnrollmentForCourse', '＋ ลงทะเบียน', c.id)
-    ])
-  );
+      hourly ? pill('⏱ รายชั่วโมง (ทบยอด)', 'info') : pill('📦 รายคอร์ส (เหมาชม.)', 'ok'),
+      hourly ? '<span class="muted">ไม่จำกัด · ทบยอดจนกว่าจะชำระ</span>' : `${formatHours(c.default_hours)} ชม.`,
+      hourly ? `<b>฿${money(c.price)}</b> <span class="muted xs">/ ชม.</span>` : `<b>฿${money(c.price)}</b> <span class="muted xs">/ คอร์ส</span>`,
+      `${cnt} คน`,
+      buttons([
+        btn('editCourse', '✎ แก้ไข', c.id, 'outline btnsmall'),
+        btn('newEnrollmentForCourse', '＋ เพิ่มนักเรียน', c.id, 'subtle btnsmall'),
+        btn('deleteCourse', '🗑 ลบ', c.id, 'danger btnsmall')
+      ])
+    ]);
+  });
+
+  const enrollRows = filteredEns.map((e) => {
+    const hourly = isHourlyEnrollment(e);
+    const rem = remains(e);
+    const unpaid = unpaidHourlyHours(e);
+    const totalStudied = lifetimeStudiedHours(e);
+    const fee = hourlyAccruedFee(e);
+    return tr([
+      `<b>${safe(student(e.student_id)?.full_name || '–')}</b><div class="muted xs">${safe(student(e.student_id)?.student_code || '')}</div>`,
+      safe(course(e.course_id)?.name || '–'),
+      hourly
+        ? `${pill('⏱ รายชั่วโมง', 'info')}<div class="muted xs" style="margin-top:3px">฿${money(hourlyRateOf(e))}/ชม.${Number(e.purchased_hours || 0) >= 10000 ? ' (เรตเฉพาะบุคคล)' : ''}</div>`
+        : `${pill('📦 รายคอร์ส', 'ok')}<div class="muted xs" style="margin-top:3px">ซื้อ ${formatHours(e.purchased_hours)} ชม.</div>`,
+      hourly
+        ? unpaid > 0
+          ? `<b style="color:var(--warn-ink)">ทบยอดค้าง ${formatHours(unpaid)} ชม.</b>${fee > 0 ? `<div class="xs" style="color:var(--brand);font-weight:800">รอชำระ ≈ ฿${money(fee)}</div>` : ''}<div class="muted xs">เรียนสะสมทั้งหมด ${formatHours(totalStudied)} ชม.</div>`
+          : `<b style="color:var(--ok-ink)">ชำระครบแล้ว ✓</b><div class="muted xs">เรียนสะสมทั้งหมด ${formatHours(totalStudied)} ชม.</div>`
+        : `<b style="color:${rem <= 4 ? 'var(--warn-ink)' : 'inherit'}">เหลือ ${formatHours(rem)} ชม.</b> ${rem <= 4 ? pill('ใกล้หมด', 'warn') : ''}`,
+      progress(e),
+      buttons([
+        ...(hourly && unpaid > 0
+          ? [
+              btn('settleHourlyModal', '✓ รับชำระ & ตัดยอด', e.id, 'line-cta btnsmall'),
+              btn('billHourlyEnrollment', '📲 บิล + QR', e.id, 'subtle btnsmall')
+            ]
+          : !hourly && rem <= 4
+          ? [btn('notifyLowHours', `${icon('send', 'ico ico-sm')} การ์ดเตือน`, e.id)]
+          : []),
+        btn('editEnrollment', '✎ แก้ไข', e.id, 'outline btnsmall'),
+        btn('deleteEnrollment', '🗑 ลบ', e.id, 'danger btnsmall')
+      ])
+    ]);
+  });
+
   return `
-  ${heading('คอร์สเรียน', 'กำหนดแพ็กเกจชั่วโมงเรียนและราคาต่อคอร์ส', btn('newCourse', `${icon('plus', 'ico ico-sm')} เพิ่มคอร์ส`, '', ''))}
-  ${table(['ชื่อคอร์ส', 'ชั่วโมงเริ่มต้น', 'ราคา', 'ผู้ลงทะเบียน', 'จัดการ'], rows)}`;
+  ${heading(
+    '📚 คอร์สเรียน & ลงทะเบียนนักเรียน (รวมในที่เดียว)',
+    'สร้างคอร์สพร้อมเลือกนักเรียนได้ในครั้งเดียว รองรับทั้ง "⏱ รายชั่วโมง (ทบยอดจนกว่าจะชำระและครูยืนยันตัดยอด)" และ "📦 รายคอร์ส (เหมาชั่วโมง)"',
+    buttons([
+      btn('newEnrollment', '＋ ลงคอร์สให้นักเรียน', '', 'outline btnsmall'),
+      btn('newCourse', `${icon('plus', 'ico ico-sm')} สร้างคอร์ส & ลงทะเบียน`, '', '')
+    ])
+  )}
+
+  <section class="mgr-v4-kpi-grid" style="margin-bottom:18px">
+    <div class="mgr-v4-kpi gem-sky">
+      <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">📚</span><span class="pill ok">${allCourses.length} คอร์ส</span></div>
+      <div class="mgr-v4-kpi-val">${allEnrollments.length}</div>
+      <div class="mgr-v4-kpi-lbl">รายการลงเรียนทั้งหมด (รายชม. ${hourlyEns.length} · รายคอร์ส ${pkgEns.length})</div>
+    </div>
+    <div class="mgr-v4-kpi gem-gold">
+      <div class="mgr-v4-kpi-top"><span class="mgr-v4-kpi-ico">⏱</span><span class="pill warn">ยอดทบรายชม.</span></div>
+      <div class="mgr-v4-kpi-val">฿${money(totalUnpaidFee)}</div>
+      <div class="mgr-v4-kpi-lbl">ชั่วโมงทบค้างชำระรวม ${formatHours(totalUnpaidHrs)} ชม. (รอครูยืนยันตัดยอด)</div>
+    </div>
+  </section>
+
+  <h2 style="margin:0 0 10px">1. รายการคอร์สเรียน (${allCourses.length} คอร์ส)</h2>
+  ${table(['ชื่อคอร์ส', 'รูปแบบการคิดเงิน', 'ชั่วโมงมาตรฐาน', 'อัตรา / ราคา', 'ผู้เรียน', 'จัดการ'], courseRows)}
+
+  <div class="flex between wrap" style="margin:26px 0 10px;gap:10px">
+    <h2 style="margin:0">2. นักเรียนที่ลงเรียน & ยอดทบรายชั่วโมง (${filteredEns.length} รายการ)</h2>
+    <div class="filter-tabs">
+      ${[
+        ['all', `ทั้งหมด (${allEnrollments.length})`],
+        ['hourly', `⏱ รายชั่วโมง (${hourlyEns.length})`],
+        ['package', `📦 รายคอร์ส (${pkgEns.length})`]
+      ]
+        .map(([v, l]) => `<button type="button" class="filter-tab ${ef === v ? 'active' : ''}" data-enroll-filter="${v}">${l}</button>`)
+        .join('')}
+    </div>
+  </div>
+  ${table(['นักเรียน', 'คอร์ส', 'รูปแบบ', 'ยอดทบ / คงเหลือ', 'สถานะ', 'จัดการ'], enrollRows)}`;
 }
 
 function enrollmentsPage() {
-  const rows = list('enrollments').map((e) => {
-    const rem = remains(e);
-    return tr([
-      `<b>${safe(student(e.student_id)?.full_name || '–')}</b>`,
-      safe(course(e.course_id)?.name || '–'),
-      `${formatHours(e.purchased_hours)} ชม.`,
-      `<b style="color:${rem <= 4 ? 'var(--warn-ink)' : 'inherit'}">${formatHours(rem)} ชม.</b> ${rem <= 4 ? pill('ใกล้หมด', 'warn') : ''}`,
-      progress(e),
-      rem <= 4 ? btn('notifyLowHours', `${icon('send', 'ico ico-sm')} การ์ดเตือน`, e.id) : '<span class="muted xs">ปกติ</span>'
-    ]);
-  });
-  return `
-  ${heading('ลงทะเบียนคอร์ส', 'ติดตามชั่วโมงที่ซื้อ ใช้ไป คงเหลือ และส่งการ์ดเตือนเมื่อใกล้หมด', btn('newEnrollment', `${icon('plus', 'ico ico-sm')} ลงทะเบียนใหม่`, '', ''))}
-  ${table(['นักเรียน', 'คอร์ส', 'ชั่วโมงที่ซื้อ', 'คงเหลือ', 'ความคืบหน้า', 'แจ้งเตือน'], rows)}`;
+  return coursesPage();
 }
 
 function groupsPage() {
@@ -840,7 +1120,7 @@ function groupsPage() {
         .filter((m) => m.group_id === g.id)
         .map((m) => safe(student(enrollment(m.enrollment_id)?.student_id)?.full_name || '–'))
         .join(', ') || '–',
-      btn('editGroup', 'แก้ไขกลุ่ม', g.id)
+      buttons([btn('editGroup', 'แก้ไขกลุ่ม', g.id), btn('deleteGroup', '🗑 ลบ', g.id, 'danger btnsmall')])
     ])
   );
   return `
@@ -875,12 +1155,14 @@ function sessionsPage() {
       `${attendeesFor(s).length} คน`,
       buttons([
         btn('detail', 'ดูรายละเอียด', s.id),
+        btn('editSession', '✎ แก้ไข', s.id, 'outline btnsmall'),
         ...(s.status === 'scheduled'
           ? [
               btn('remindClass', `${icon('send', 'ico ico-sm')} การ์ดเตือน`, s.id, 'line-cta btnsmall'),
-              btn('openCancelClass', 'ยกเลิก', s.id, 'danger btnsmall')
+              btn('openCancelClass', 'ยกเลิก', s.id, 'outline btnsmall')
             ]
-          : [])
+          : []),
+        btn('deleteSession', '🗑 ลบ', s.id, 'danger btnsmall')
       ])
     ])
   );
@@ -950,6 +1232,7 @@ function detailPage() {
       <p class="small"><b>รูปแบบการเรียน</b><br><span class="muted">${safe(kindInfo(s))}</span></p>
       <div class="actions" style="margin-top:16px">
         ${btn('attendanceFor', 'ลงเวลาเรียน', s.id)}
+        ${btn('editSession', '✎ แก้ไขคลาส', s.id, 'outline btnsmall')}
         ${s.status === 'scheduled' ? btn('openCancelClass', 'ยกเลิกคลาส & แจ้ง LINE', s.id, 'danger btnsmall') : ''}
       </div>
     </div>
@@ -968,7 +1251,7 @@ function detailPage() {
               <span class="avatar">${safe(initials(stObj?.full_name))}</span>
               <div>
                 <b>${safe(stObj?.full_name || '–')}</b>
-                <div class="muted xs">คงเหลือ ${formatHours(remains(x))} ชั่วโมง · ${acc ? 'ผูก LINE แล้ว' : 'ยังไม่ผูก LINE'}</div>
+                <div class="muted xs">${enrollmentHoursBadge(x)} · ${acc ? 'ผูก LINE แล้ว' : 'ยังไม่ผูก LINE'}</div>
               </div>
             </div>
             ${btn('attendanceFor', 'ลงเวลาเรียน', s.id)}
@@ -981,49 +1264,629 @@ function detailPage() {
 }
 
 function attendancePage() {
-  const rows = [...list('class_sessions')]
-    .filter((s) => s.status !== 'cancelled')
-    .sort((a, b) => new Date(b.starts_at) - new Date(a.starts_at))
-    .map((s) =>
-      tr([
-        `<b>${safe(s.topic)}</b><div class="muted xs">${safe(kindInfo(s))}</div>`,
-        safe(course(s.course_id)?.name || '–'),
-        fmtDateTime(s.starts_at),
-        pill(`${list('attendance').filter((a) => a.session_id === s.id).length}/${attendeesFor(s).length} คน`, 'info'),
-        btn('attendanceFor', 'เช็กชื่อ / ลงเวลา', s.id)
-      ])
-    );
-
-  const histRows = list('attendance')
-    .slice()
-    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-    .map((a) => {
-      const en = enrollment(a.enrollment_id);
-      const se = session(a.session_id);
-      return tr([
-        `<b>${safe(student(en?.student_id)?.full_name || '–')}</b>`,
-        `${safe(se?.topic || '–')}<div class="muted xs">${safe(se ? kindName(se) : '')}</div>`,
-        safe(a.lesson_date || '–'),
-        a.status === 'present' ? `${fmtTime(a.check_in_at)}–${fmtTime(a.check_out_at)} น.` : '–',
-        `<b>${formatHours(a.hours)} ชม.</b>`,
-        a.status === 'present' ? pill('มาเรียน') : a.status === 'excused' ? pill('ลา', 'warn') : pill('ขาด', 'grey'),
-        btn('notifyAttendance', `${icon('send', 'ico ico-sm')} ส่งการ์ดสรุป`, a.id, 'outline btnsmall')
-      ]);
-    });
-
+  const M = window.AWT_MEET;
+  const mode = state.attMode || 'meet';
+  const enrollments = list('enrollments').map((e) => ({
+    ...e,
+    _student: student(e.student_id),
+    _course: course(e.course_id),
+    _remain: remains(e)
+  }));
   const hasSheet = !!(window.AWT_TOOLS?.getGoogleSheetExamUrl && window.AWT_TOOLS.getGoogleSheetExamUrl());
+
+  const renderMeetPanel = () => {
+    const queue = state.meetQueue || [];
+    const curIdx = Math.min(state.meetIndex || 0, Math.max(0, queue.length - 1));
+    const draft = queue[curIdx] || null;
+
+    let reviewHtml = '';
+    if (draft && M) {
+      const checkedRows = draft.people.filter((p) => p.include && !p.isTutor);
+      let totalDeductHrs = 0;
+      const missingEn = checkedRows.filter((p) => !p.enrollmentId);
+      const lowBal = [];
+
+      const rowsHtml = draft.people
+        .map((p, rIdx) => {
+          const clk = M.effectiveRowClock(draft, p);
+          const enObj = enrollments.find((e) => e.id === p.enrollmentId);
+          const isHr = enObj ? isHourlyEnrollment(enObj) : false;
+          const newRem = enObj ? round(enObj._remain - clk.hours) : null;
+          const isShort = p.include && enObj && !isHr && newRem < 0;
+          if (p.include) totalDeductHrs += clk.hours;
+          if (isShort) lowBal.push(enObj._student?.full_name || p.meetName);
+
+          const matchBadge = p.isTutor
+            ? pill('👨‍🏫 ผู้สอน (ข้าม)', 'grey')
+            : p.matchConfidence === 'verified'
+            ? pill('✓ จดจำไว้แล้ว', 'ok')
+            : p.matchConfidence === 'high'
+            ? pill('✓ ตรงชื่อในระบบ', 'ok')
+            : p.matchConfidence === 'suggest'
+            ? pill('คล้ายชื่อ · ตรวจอีกครั้ง', 'info')
+            : pill('ยังไม่รู้จัก · เลือกจับคู่', 'warn');
+
+          return `
+          <tr class="${p.isTutor ? 'is-tutor' : isShort || (p.include && !p.enrollmentId) ? 'is-warn' : ''}">
+            <td style="width:36px;text-align:center">
+              <input type="checkbox" data-meet-row-inc="${rIdx}" ${p.include ? 'checked' : ''} aria-label="เลือกบันทึก ${safe(p.meetName)}" />
+            </td>
+            <td>
+              <div style="font-weight:700;color:#102a58">${safe(p.meetName)}</div>
+              <div class="muted xs">${safe(p.meetEmail || 'ไม่มีอีเมลในไฟล์')}</div>
+              <div style="margin-top:4px">${matchBadge}${p.joins > 1 ? ` <span class="muted xs">(${p.joins} รอบเข้า-ออก)</span>` : ''}</div>
+            </td>
+            <td>
+              <div style="font-weight:700">${p.joinTime && p.leaveTime ? `${safe(p.joinTime)}–${safe(p.leaveTime)} น.` : 'ตามระยะเวลา'}</div>
+              <div class="muted xs">เข้าจริง ${M.fmtMinutesTh(p.actualMinutes)}</div>
+            </td>
+            <td style="min-width:210px">
+              <select data-meet-row-en="${rIdx}" style="min-height:38px;font-size:12.5px">
+                <option value="">-- เลือกนักเรียน & คอร์ส --</option>
+                ${enrollments
+                  .map(
+                    (e) =>
+                      `<option value="${safe(e.id)}" ${p.enrollmentId === e.id ? 'selected' : ''}>${safe(e._student?.full_name || '–')} · ${safe(e._course?.name || 'คอร์ส')} (${enrollmentHoursBadge(e)})</option>`
+                  )
+                  .join('')}
+              </select>
+              ${
+                p.enrollmentId && !p.isTutor
+                  ? `<label class="xs muted" style="display:inline-flex;align-items:center;gap:5px;margin-top:5px;cursor:pointer"><input type="checkbox" style="width:14px;height:14px;min-height:14px" data-meet-row-rem="${rIdx}" ${p.rememberAlias ? 'checked' : ''} /> จำชื่อ Meet นี้ไว้จับคู่อัตโนมัติครั้งหน้า</label>`
+                  : ''
+              }
+            </td>
+            <td style="min-width:140px">
+              <div style="display:flex;align-items:center;gap:6px">
+                <input type="number" class="meet-min-input" min="5" max="480" step="5" data-meet-row-min="${rIdx}" value="${clk.minutes}" title="ปรับนาทีที่จะหักได้เอง" />
+                <span class="xs muted">นาที</span>
+              </div>
+              <div class="xs" style="margin-top:4px;font-weight:700;color:${isShort ? '#c0392b' : '#1b50a8'}">
+                ${
+                  isHr
+                    ? (() => {
+                        const r = hourlyRateOf(enObj);
+                        const sessFee = round(clk.hours * r);
+                        const newTotFee = round((unpaidHourlyHours(enObj) + clk.hours) * r);
+                        return `⏱ รายชั่วโมง · +${formatHours(clk.hours)} ชม.${r > 0 ? ` = ฿${money(sessFee)} (ยอดทบใหม่ ฿${money(newTotFee)})` : ''}`;
+                      })()
+                    : `หัก ${formatHours(clk.hours)} ชม.${enObj ? (isShort ? ` · ⚠️ เหลือไม่พอ (${formatHours(enObj._remain)} ชม.)` : ` → เหลือ ${formatHours(newRem)} ชม.`) : ''}`
+                }
+              </div>
+            </td>
+          </tr>`;
+        })
+        .join('');
+
+      const dateBadge =
+        draft.dateSource === 'file'
+          ? pill('อ่านวันที่จากในไฟล์', 'ok')
+          : draft.dateSource === 'filename'
+          ? pill('อ่านวันที่จากชื่อไฟล์', 'info')
+          : pill('ใช้วันที่วันนี้ · แก้ได้', 'warn');
+
+      reviewHtml = `
+      ${
+        queue.length > 1
+          ? `<div class="meet-file-tabs">${queue
+              .map(
+                (q, idx) =>
+                  `<button type="button" class="meet-file-tab ${idx === curIdx ? 'active' : ''} ${q.saved ? 'done' : ''}" data-meet-tab="${idx}">${q.saved ? '✓ ' : '📄 '}${safe(q.filename)}</button>`
+              )
+              .join('')}</div>`
+          : ''
+      }
+      <div class="meet-review-card">
+        <div class="flex between" style="flex-wrap:wrap;gap:8px">
+          <div>
+            <div style="font-weight:800;font-size:15px;color:#102a58">📄 ${safe(draft.filename)}</div>
+            <div class="muted xs">ตรวจพบผู้เข้าร่วม ${draft.people.length} คน · เลือกบันทึก ${checkedRows.length} คน ${draft.saved ? '· บันทึกไฟล์นี้แล้ว ✓' : ''}</div>
+          </div>
+          <div class="actions">
+            ${dateBadge}
+            <button type="button" class="outline btnsmall" id="clearMeetQueueBtn">ล้างไฟล์</button>
+          </div>
+        </div>
+
+        ${
+          draft.duplicateInfo
+            ? `<div class="notice"><strong>⚠️ ตรวจพบไฟล์ซ้ำ!</strong> ไฟล์นี้เคยนำเข้าเมื่อ ${fmtDateTime(draft.duplicateInfo.savedAt)} (บันทึกไป ${draft.duplicateInfo.savedCount} คน) — กรุณาตรวจสอบก่อนกดบันทึกซ้ำ</div>`
+            : ''
+        }
+
+        <div class="meet-settings-grid">
+          <div class="formfield" style="margin:0">
+            <label>วันที่เรียนจริง *</label>
+            <input type="date" data-meet-field="lessonDate" value="${safe(draft.lessonDate)}" />
+          </div>
+          <div class="formfield" style="margin:0">
+            <label>หัวข้อคาบเรียน (แสดงบนการ์ด LINE)</label>
+            <input type="text" data-meet-field="topic" value="${safe(draft.topic)}" placeholder="เช่น ชีวะ A-Level บทพันธุศาสตร์" />
+          </div>
+          <div class="formfield" style="margin:0">
+            <label>ช่วงเวลาสอนรวม (${M.fmtMinutesTh(draft.classMinutes)})</label>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+              <input type="time" data-meet-field="classStart" value="${safe(draft.classStart)}" />
+              <input type="time" data-meet-field="classEnd" value="${safe(draft.classEnd)}" />
+            </div>
+          </div>
+        </div>
+
+        <div class="meet-controls-row">
+          <div class="meet-pill-group">
+            <span class="xs muted" style="font-weight:700">คิดเวลาจาก:</span>
+            <button type="button" class="meet-pill-btn ${draft.basis === 'class' ? 'active' : ''}" data-meet-basis="class">เวลาสอนรวมทั้งคลาส</button>
+            <button type="button" class="meet-pill-btn ${draft.basis === 'individual' ? 'active' : ''}" data-meet-basis="individual">เวลาเข้าจริงแต่ละคน</button>
+          </div>
+          <div class="meet-pill-group">
+            <span class="xs muted" style="font-weight:700">ปัดเวลา:</span>
+            ${[
+              ['exact', 'ตามจริง'],
+              ['near-15', 'ใกล้ 15 น.'],
+              ['ceil-30', 'ปัดขึ้น 30 น.'],
+              ['fixed-60', '1 ชม.'],
+              ['fixed-90', '1.5 ชม.'],
+              ['fixed-120', '2 ชม.']
+            ]
+              .map(([k, lbl]) => `<button type="button" class="meet-pill-btn ${draft.rounding === k ? 'active' : ''}" data-meet-round="${k}">${lbl}</button>`)
+              .join('')}
+          </div>
+        </div>
+
+        <div class="tablewrap">
+          <table class="meet-row-table">
+            <thead>
+              <tr>
+                <th style="width:36px">เลือก</th>
+                <th>ชื่อใน Google Meet</th>
+                <th>เวลาเข้า–ออกจริง</th>
+                <th>จับคู่นักเรียน & คอร์สในระบบ</th>
+                <th>เวลาที่จะหัก</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+        </div>
+
+        <label class="checkrow" style="margin:0">
+          <input type="checkbox" data-meet-field="notifyLine" ${draft.notifyLine ? 'checked' : ''} />
+          <span>ส่งการ์ดสรุปการเรียนเข้าแชท LINE OA ของนักเรียนทุกคนที่ผูกบัญชีแล้วทันที</span>
+        </label>
+
+        ${
+          missingEn.length
+            ? `<div class="notice"><strong>ยังไม่ได้จับคู่ ${missingEn.length} คน:</strong> กรุณาเลือกนักเรียน & คอร์สในช่องสีเหลือง หรือเอาติ๊กถูกออกก่อนกดบันทึก</div>`
+            : ''
+        }
+        ${
+          lowBal.length
+            ? `<div class="notice"><strong>ชั่วโมงคงเหลือไม่พอ:</strong> ${safe(lowBal.join(', '))} — ปรับนาทีที่จะหัก หรือเติมชั่วโมงให้ก่อนบันทึกครับ</div>`
+            : ''
+        }
+
+        <div class="meet-action-bar">
+          <div>
+            <div style="font-weight:800;font-size:15px">พร้อมบันทึก ${checkedRows.length} คน · รวมหัก ${formatHours(totalDeductHrs)} ชม.</div>
+            <div class="small">ระบบสร้างคาบเรียนให้อัตโนมัติ ไม่ต้องไปสร้างในตารางก่อน · หักชั่วโมงใน Supabase + ซิงก์ Sheet</div>
+          </div>
+          <button type="button" class="mgr-v4-dock-btn gold" id="saveMeetDraftBtn" ${state.meetSaving || !checkedRows.length || missingEn.length || lowBal.length ? 'disabled' : ''}>
+            ${state.meetSaving ? 'กำลังบันทึกและส่งการ์ด LINE…' : `✓ บันทึกทั้งหมด (${checkedRows.length} คน)`}
+          </button>
+        </div>
+      </div>`;
+    }
+
+    return `
+    <div class="meet-steps-bar">
+      <div class="meet-step-chip"><strong>① ลากไฟล์ Google Meet มาวาง</strong>รองรับทั้ง .xlsx, .xls และ .csv (ภาษาไทยและอังกฤษ) หลายไฟล์พร้อมกัน</div>
+      <div class="meet-step-chip"><strong>② ตรวจชื่อนักเรียน & เวลา</strong>ระบบรวมรอบเข้า-ออกซ้ำ ตัดชื่อครูออก และจำชื่อ Meet ให้อัตโนมัติ</div>
+      <div class="meet-step-chip"><strong>③ กดบันทึกครั้งเดียวจบ</strong>หักชั่วโมงใน Supabase + ส่งการ์ด LINE + บันทึกลง Google Sheet อัตโนมัติ</div>
+    </div>
+
+    <div class="meet-dropzone" id="meetDropzone">
+      <div class="meet-drop-ico">📥</div>
+      <div style="font-weight:800;font-size:15.5px;color:#102a58">ลากไฟล์รายงานการเข้าร่วม Google Meet มาวางที่นี่</div>
+      <div class="muted small">รองรับ .xlsx · .xls · .csv จาก Google Meet ทั้งเวอร์ชันภาษาไทยและภาษาอังกฤษ</div>
+      <div class="actions" style="margin-top:6px;justify-content:center;flex-wrap:wrap">
+        <label class="mgr-v4-dock-btn" style="background:linear-gradient(135deg,#1a4da8,#3584f4);color:#fff;cursor:pointer" for="meetFileInput">＋ เลือกไฟล์ Google Meet</label>
+        <button type="button" class="outline btnsmall" id="loadSampleMeetBtn">🧪 ทดลองโหลดไฟล์ Meet ตัวอย่าง</button>
+      </div>
+      <input id="meetFileInput" type="file" accept=".xlsx,.xls,.csv,.tsv" multiple hidden />
+    </div>
+    ${reviewHtml}`;
+  };
+
+  const renderQuickPanel = () => {
+    const qa = state.quickAtt;
+    const today = M ? M.todayBkk() : new Date().toISOString().slice(0, 10);
+    if (!qa.date) qa.date = today;
+    const mins = M ? (() => {
+      const a = M.parseTimeCell(qa.checkIn);
+      const b = M.parseTimeCell(qa.checkOut);
+      if (!a || !b) return 90;
+      const [ah, am] = a.split(':').map(Number);
+      const [bh, bm] = b.split(':').map(Number);
+      return Math.max(0, (bh * 60 + bm) - (ah * 60 + am));
+    })() : 90;
+    const hrs = round(mins / 60);
+
+    return `
+    <form id="quickAttForm" class="quick-att-card">
+      <div>
+        <h2 style="margin:0 0 4px">⚡ ลงเวลาเรียนด่วน (ไม่ต้องสร้างคลาสในตารางก่อน)</h2>
+        <div class="muted small">เหมาะสำหรับสอนสดที่สถาบันหรือ Zoom — แค่ติ๊กชื่อนักเรียน เลือกเวลา แล้วกดบันทึก ระบบหักชั่วโมงและส่งการ์ด LINE ให้ทันที</div>
+      </div>
+
+      <div>
+        <label style="margin-bottom:8px">1. เลือกนักเรียน & คอร์สที่เรียน (เลือกได้หลายคนพร้อมกัน)</label>
+        ${
+          enrollments.length
+            ? `<div class="quick-en-grid">${enrollments
+                .map((e) => {
+                  const sel = qa.selectedIds.includes(e.id);
+                  return `
+                  <label class="quick-en-item ${sel ? 'checked' : ''}">
+                    <input type="checkbox" data-quick-en="${safe(e.id)}" ${sel ? 'checked' : ''} />
+                    <div style="min-width:0">
+                      <div style="font-weight:700;font-size:13px;color:#102a58">${safe(e._student?.full_name || '–')}</div>
+                      <div class="xs muted">${safe(e._course?.name || 'คอร์ส')} · ${isHourlyEnrollment(e) ? `<b style="color:#1b50a8">รายชม. ฿${money(hourlyRateOf(e))}/ชม. · ทบ ${formatHours(unpaidHourlyHours(e))} ชม.</b>` : `เหลือ <b style="color:${e._remain <= 4 ? '#c47b08' : '#147a56'}">${formatHours(e._remain)} ชม.</b>`}</div>
+                    </div>
+                  </label>`;
+                })
+                .join('')}</div>`
+            : empty('ยังไม่มีนักเรียนที่ลงทะเบียนคอร์ส กรุณาไปที่เมนู "ลงทะเบียนคอร์ส" ก่อนครับ')
+        }
+      </div>
+
+      <div class="meet-settings-grid">
+        <div class="formfield" style="margin:0">
+          <label>2. วันที่เรียนจริง *</label>
+          <input type="date" name="date" required value="${safe(qa.date)}" />
+        </div>
+        <div class="formfield" style="margin:0">
+          <label>เวลาเข้า – เวลาออก (${hrs > 0 ? `${formatHours(hrs)} ชม.` : 'กรุณาตรวจเวลา'})</label>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+            <input type="time" name="checkIn" required value="${safe(qa.checkIn)}" />
+            <input type="time" name="checkOut" required value="${safe(qa.checkOut)}" />
+          </div>
+        </div>
+        <div class="formfield" style="margin:0">
+          <label>สถานะการเรียน</label>
+          <select name="status">
+            <option value="present" ${qa.status === 'present' ? 'selected' : ''}>มาเรียน (หักชั่วโมง)</option>
+            <option value="excused" ${qa.status === 'excused' ? 'selected' : ''}>ลา (ไม่หักชั่วโมง)</option>
+            <option value="absent" ${qa.status === 'absent' ? 'selected' : ''}>ขาด (ไม่หักชั่วโมง)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="meet-pill-group">
+        <span class="xs muted" style="font-weight:700">ตั้งระยะเวลาด่วน:</span>
+        <button type="button" class="meet-pill-btn" data-quick-preset="60">1 ชม.</button>
+        <button type="button" class="meet-pill-btn" data-quick-preset="90">1.5 ชม.</button>
+        <button type="button" class="meet-pill-btn" data-quick-preset="120">2 ชม.</button>
+        <button type="button" class="meet-pill-btn" data-quick-preset="180">3 ชม.</button>
+      </div>
+
+      <div class="formfield" style="margin:0">
+        <label>หัวข้อที่สอนวันนี้ (แสดงบนการ์ด LINE · ไม่บังคับ)</label>
+        <input type="text" name="topic" maxlength="120" value="${safe(qa.topic)}" placeholder="เช่น พันธุศาสตร์และโครงสร้าง DNA" />
+      </div>
+
+      <label class="checkrow" style="margin:0">
+        <input type="checkbox" name="notifyLine" ${qa.notifyLine ? 'checked' : ''} />
+        <span>ส่งการ์ดสรุปการเรียน + ชั่วโมงคงเหลือเข้า LINE OA นักเรียนทันที</span>
+      </label>
+
+      <div class="meet-action-bar">
+        <div>
+          ${(() => {
+            const hourlySelectedFee = qa.status === 'present'
+              ? round(
+                  qa.selectedIds.reduce((sum, eid) => {
+                    const enObj = enrollments.find((x) => x.id === eid);
+                    return enObj && isHourlyEnrollment(enObj) ? sum + round(hrs * hourlyRateOf(enObj)) : sum;
+                  }, 0)
+                )
+              : 0;
+            return `<div style="font-weight:800;font-size:15px">เลือกแล้ว ${qa.selectedIds.length} คน · ${qa.status === 'present' ? `บันทึกคนละ ${formatHours(hrs)} ชม.${hourlySelectedFee > 0 ? ` · ค่าเรียนรายชม. รอบนี้ ฿${money(hourlySelectedFee)}` : ''}` : 'ไม่หักชั่วโมง'}</div>
+            <div class="small">ระบบคำนวณยอดรายบุคคล + ส่งแจ้งยอดพร้อม PromptPay QR เข้า LINE และทบยอดต่ออัตโนมัติ</div>`;
+          })()}
+        </div>
+        <button type="submit" class="mgr-v4-dock-btn gold" ${state.meetSaving || !qa.selectedIds.length ? 'disabled' : ''}>
+          ${state.meetSaving ? 'กำลังบันทึก…' : `✓ บันทึกเวลาเรียน (${qa.selectedIds.length} คน)`}
+        </button>
+      </div>
+    </form>`;
+  };
+
+  const renderSessionsAndHistory = () => {
+    const rows = [...list('class_sessions')]
+      .filter((s) => s.status !== 'cancelled')
+      .sort((a, b) => new Date(b.starts_at) - new Date(a.starts_at))
+      .map((s) =>
+        tr([
+          `<b>${safe(s.topic)}</b><div class="muted xs">${safe(kindInfo(s))}</div>`,
+          safe(course(s.course_id)?.name || '–'),
+          fmtDateTime(s.starts_at),
+          pill(`${list('attendance').filter((a) => a.session_id === s.id).length}/${attendeesFor(s).length} คน`, 'info'),
+          btn('attendanceFor', 'เช็กชื่อ / ลงเวลา', s.id)
+        ])
+      );
+
+    const histRows = list('attendance')
+      .slice()
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      .map((a) => {
+        const en = enrollment(a.enrollment_id);
+        const se = session(a.session_id);
+        return tr([
+          `<b>${safe(student(en?.student_id)?.full_name || '–')}</b>`,
+          `${safe(se?.topic || '–')}<div class="muted xs">${safe(se ? kindName(se) : '')}</div>`,
+          safe(a.lesson_date || '–'),
+          a.status === 'present' ? `${fmtTime(a.check_in_at)}–${fmtTime(a.check_out_at)} น.` : '–',
+          `<b>${formatHours(a.hours)} ชม.</b>`,
+          a.status === 'present' ? pill('มาเรียน') : a.status === 'excused' ? pill('ลา', 'warn') : pill('ขาด', 'grey'),
+          buttons([
+            btn('notifyAttendance', `${icon('send', 'ico ico-sm')} ส่งการ์ดสรุป`, a.id, 'outline btnsmall'),
+            btn('deleteAttendance', '🗑 ลบ & คืนชม.', a.id, 'danger btnsmall')
+          ])
+        ]);
+      });
+
+    return `
+    <h2 style="margin:0 0 10px">คลาสในตารางสอน</h2>
+    ${table(['คลาส', 'คอร์ส', 'วันเวลา', 'บันทึกแล้ว', ''], rows)}
+    <h2 style="margin:26px 0 12px">ประวัติลงเวลาเรียนทั้งหมด (${list('attendance').length} รายการ)</h2>
+    ${table(['นักเรียน', 'คลาส', 'วันที่เรียนจริง', 'เวลาเข้า–ออก', 'ชั่วโมง', 'สถานะ', 'จัดการ'], histRows)}`;
+  };
+
   return `
   ${heading(
-    'ลงเวลาเรียน (ซิงก์ Google Sheet อัตโนมัติ)',
-    'ทุกครั้งที่บันทึกเวลาเรียน ระบบจะหักชั่วโมงใน Supabase ส่งการ์ด LINE และบันทึกลงแท็บ AttendanceLog ใน Google Sheet ให้อัตโนมัติ',
+    '⏱ ศูนย์ลงเวลาเรียน & นำเข้า Google Meet',
+    'เลือกวิธีที่สะดวกที่สุด: ลากไฟล์ Google Meet (.xlsx/.csv) มาวาง หรือกรอกเวลาด่วน ระบบหักชั่วโมง ส่งการ์ด LINE และซิงก์ Google Sheet ให้อัตโนมัติ',
     buttons([
-      btn('syncAllAttendanceToSheet', '📊 ส่งประวัติทั้งหมดขึ้น Sheet', '', 'outline btnsmall'),
-      `<span class="pill ${hasSheet ? 'ok' : 'warn'}">${hasSheet ? '● Google Sheet พร้อมซิงก์' : 'ตั้ง URL Sheet ในเมนูคลังข้อสอบ'}</span>`
+      btn('testAttendanceCardModal', '🧪 ทดสอบการ์ด LINE', '', 'subtle btnsmall'),
+      btn('syncAllAttendanceToSheet', '📊 ซิงก์ประวัติขึ้น Sheet', '', 'outline btnsmall'),
+      `<span class="pill ${hasSheet ? 'ok' : 'warn'}">${hasSheet ? '● Sheet พร้อมซิงก์' : 'ตั้ง URL Sheet ได้ในเมนูคลังข้อสอบ'}</span>`
     ])
   )}
-  ${table(['คลาส', 'คอร์ส', 'วันเวลา', 'บันทึกแล้ว', ''], rows)}
-  <h2 style="margin:26px 0 12px">ประวัติลงเวลาเรียน</h2>
-  ${table(['นักเรียน', 'คลาส', 'วันที่เรียนจริง', 'เวลาเข้า–ออก', 'ชั่วโมง', 'สถานะ', 'แจ้ง LINE'], histRows)}`;
+  <div class="att-mode-tabs" role="tablist">
+    <button type="button" class="att-mode-tab ${mode === 'meet' ? 'active' : ''}" data-att-mode="meet">📥 นำเข้าไฟล์ Google Meet (.xlsx / .csv)</button>
+    <button type="button" class="att-mode-tab ${mode === 'quick' ? 'active' : ''}" data-att-mode="quick">⚡ ลงเวลาด่วน (ไม่ต้องสร้างคลาส)</button>
+    <button type="button" class="att-mode-tab ${mode === 'sessions' ? 'active' : ''}" data-att-mode="sessions">📋 คลาสในตาราง & ประวัติ (${list('attendance').length})</button>
+  </div>
+  ${mode === 'meet' ? renderMeetPanel() : mode === 'quick' ? renderQuickPanel() : renderSessionsAndHistory()}`;
+}
+
+async function handleMeetFiles(fileList) {
+  const M = window.AWT_MEET;
+  if (!M) { toast('ไม่พบโมดูลอ่านไฟล์ Google Meet', true); return; }
+  const files = [...(fileList || [])].filter((f) => /\.(xlsx|xls|csv|tsv)$/i.test(f?.name || ''));
+  if (!files.length) { toast('กรุณาเลือกไฟล์ .xlsx, .xls หรือ .csv จาก Google Meet ครับ', 'warn'); return; }
+  const students = list('students');
+  const enrollments = list('enrollments').map((e) => ({ ...e, _remain: remains(e) }));
+  const teacherEmail = state.user?.email || '';
+  const loaded = [];
+  const errs = [];
+  for (const f of files) {
+    try {
+      const draft = await M.parseMeetFile(f, { students, enrollments, teacherEmail });
+      loaded.push(draft);
+    } catch (err) {
+      errs.push(`${f.name}: ${err.message || 'อ่านไฟล์ไม่สำเร็จ'}`);
+    }
+  }
+  if (loaded.length) {
+    state.meetQueue = [...state.meetQueue, ...loaded];
+    state.meetIndex = state.meetQueue.length - loaded.length;
+    state.attMode = 'meet';
+    toast(`อ่านไฟล์ Google Meet สำเร็จ ${loaded.length} ไฟล์ ✦ ตรวจรายชื่อแล้วกดบันทึกได้เลย`);
+  }
+  if (errs.length) toast(errs[0], true);
+  render();
+}
+
+async function findOrCreateSessionForCourse({ courseId, lessonDate, startClock, endClock, topic, enrollmentIds }) {
+  const existing = list('class_sessions').find((s) => {
+    if (s.status === 'cancelled' || s.course_id !== courseId) return false;
+    const dStr = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Bangkok', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(s.starts_at));
+    return dStr === lessonDate && String(s.topic || '').trim() === String(topic || '').trim();
+  });
+  if (existing) return existing.id;
+
+  const startsAt = `${lessonDate}T${startClock}:00+07:00`;
+  const endsAt = `${lessonDate}T${endClock}:00+07:00`;
+  const { data: sid, error } = await state.db.rpc('create_scheduled_session', {
+    p_course_id: courseId,
+    p_topic: topic || `บันทึกเวลาเรียน (${lessonDate})`,
+    p_starts_at: startsAt,
+    p_ends_at: endsAt,
+    p_meeting_url: null,
+    p_session_type: enrollmentIds.length > 1 ? 'group' : 'individual',
+    p_group_id: null,
+    p_enrollment_ids: enrollmentIds
+  });
+  if (error) throw error;
+  return sid;
+}
+
+async function saveMeetDraft(idx) {
+  const M = window.AWT_MEET;
+  const draft = state.meetQueue[idx];
+  if (!draft || !M || state.meetSaving) return;
+  const checked = draft.people.filter((p) => p.include && !p.isTutor);
+  if (!checked.length) { toast('กรุณาติ๊กเลือกนักเรียนอย่างน้อย 1 คน', 'warn'); return; }
+  if (checked.some((p) => !p.enrollmentId)) { toast('กรุณาจับคู่นักเรียน & คอร์สให้ครบทุกคนที่ติ๊กเลือก', true); return; }
+
+  state.meetSaving = true;
+  render();
+  try {
+    // Group by course_id so each course gets a clean class_session
+    const byCourse = new Map();
+    for (const p of checked) {
+      const en = enrollment(p.enrollmentId);
+      if (!en) continue;
+      if (!byCourse.has(en.course_id)) byCourse.set(en.course_id, []);
+      byCourse.get(en.course_id).push({ p, en, clk: M.effectiveRowClock(draft, p) });
+    }
+
+    let okCount = 0;
+    let lineSent = 0;
+    for (const [courseId, items] of byCourse.entries()) {
+      const firstClk = items[0].clk;
+      const sid = await findOrCreateSessionForCourse({
+        courseId,
+        lessonDate: draft.lessonDate,
+        startClock: draft.classStart || firstClk.checkIn,
+        endClock: draft.classEnd || firstClk.checkOut,
+        topic: draft.topic || `คลาส Google Meet (${draft.lessonDate})`,
+        enrollmentIds: items.map((x) => x.en.id)
+      });
+
+      for (const { p, en, clk } of items) {
+        const { data, error } = await state.db.rpc('record_timed_attendance', {
+          p_enrollment_id: en.id,
+          p_session_id: sid,
+          p_status: 'present',
+          p_lesson_date: draft.lessonDate,
+          p_checkin: clk.checkIn,
+          p_checkout: clk.checkOut
+        });
+        if (error) throw error;
+        okCount += 1;
+
+        if (p.rememberAlias) {
+          M.saveAlias({ meetName: p.meetName, meetEmail: p.meetEmail, studentId: en.student_id, enrollmentId: en.id });
+        }
+        if (draft.notifyLine) {
+          try {
+            const lr = await lineAdminRequest({ action: 'attendance-notify', enrollmentId: en.id, sessionId: sid });
+            if (lr?.notification !== 'not_linked') lineSent += 1;
+          } catch (le) {
+            console.warn('LINE attendance-notify failed:', le?.message);
+          }
+        }
+        if (window.AWT_TOOLS?.logAttendanceToSheet) {
+          const stObj = student(en.student_id);
+          const crObj = course(en.course_id);
+          await window.AWT_TOOLS.logAttendanceToSheet({
+            lessonDate: draft.lessonDate,
+            studentCode: stObj?.student_code || '',
+            studentName: stObj?.full_name || '',
+            courseName: crObj?.name || '',
+            sessionTopic: draft.topic || 'Google Meet',
+            status: 'present',
+            checkIn: clk.checkIn,
+            checkOut: clk.checkOut,
+            hours: Number(data?.hours ?? clk.hours),
+            remainingHours: Number(data?.remaining_hours ?? ''),
+            note: `Google Meet (${draft.filename})`
+          }).catch(() => {});
+        }
+      }
+    }
+
+    draft.saved = true;
+    M.recordImportFingerprint(draft.fingerprint, { filename: draft.filename, lessonDate: draft.lessonDate, savedCount: okCount });
+    state.meetSaving = false;
+    await refresh();
+    toast(`✓ บันทึกเวลาเรียนจาก Google Meet สำเร็จ ${okCount} คน${draft.notifyLine ? ` · ส่งการ์ด LINE ${lineSent} คน` : ''}`);
+  } catch (err) {
+    state.meetSaving = false;
+    toast(`บันทึกไม่สำเร็จ: ${err.message || 'ตรวจสอบข้อมูล'}`, true);
+    render();
+  }
+}
+
+async function saveQuickAttendance(form) {
+  const M = window.AWT_MEET;
+  const qa = state.quickAtt;
+  if (state.meetSaving) return;
+  if (!qa.selectedIds.length) { toast('กรุณาติ๊กเลือกนักเรียนอย่างน้อย 1 คน', 'warn'); return; }
+  const fd = new FormData(form);
+  const lessonDate = String(fd.get('date') || (M ? M.todayBkk() : '')).trim();
+  const checkIn = String(fd.get('checkIn') || '18:00').trim();
+  const checkOut = String(fd.get('checkOut') || '19:30').trim();
+  const status = String(fd.get('status') || 'present').trim();
+  const topic = String(fd.get('topic') || '').trim() || `บันทึกเวลาเรียน (${lessonDate})`;
+  const notifyLine = Boolean(form.querySelector('[name="notifyLine"]')?.checked);
+  if (status === 'present' && checkOut <= checkIn) {
+    toast('เวลาออกเรียนต้องอยู่หลังเวลาเข้าเรียนครับ', true);
+    return;
+  }
+
+  state.meetSaving = true;
+  render();
+  try {
+    const byCourse = new Map();
+    for (const eid of qa.selectedIds) {
+      const en = enrollment(eid);
+      if (!en) continue;
+      if (!byCourse.has(en.course_id)) byCourse.set(en.course_id, []);
+      byCourse.get(en.course_id).push(en);
+    }
+
+    let okCount = 0;
+    let lineSent = 0;
+    for (const [courseId, ens] of byCourse.entries()) {
+      const sid = await findOrCreateSessionForCourse({
+        courseId,
+        lessonDate,
+        startClock: checkIn,
+        endClock: checkOut,
+        topic,
+        enrollmentIds: ens.map((e) => e.id)
+      });
+      for (const en of ens) {
+        const { data, error } = await state.db.rpc('record_timed_attendance', {
+          p_enrollment_id: en.id,
+          p_session_id: sid,
+          p_status: status,
+          p_lesson_date: lessonDate,
+          p_checkin: status === 'present' ? checkIn : null,
+          p_checkout: status === 'present' ? checkOut : null
+        });
+        if (error) throw error;
+        okCount += 1;
+        if (notifyLine) {
+          try {
+            const lr = await lineAdminRequest({ action: 'attendance-notify', enrollmentId: en.id, sessionId: sid });
+            if (lr?.notification !== 'not_linked') lineSent += 1;
+          } catch (le) {
+            console.warn('LINE attendance-notify failed:', le?.message);
+          }
+        }
+        if (window.AWT_TOOLS?.logAttendanceToSheet) {
+          const stObj = student(en.student_id);
+          const crObj = course(en.course_id);
+          await window.AWT_TOOLS.logAttendanceToSheet({
+            lessonDate,
+            studentCode: stObj?.student_code || '',
+            studentName: stObj?.full_name || '',
+            courseName: crObj?.name || '',
+            sessionTopic: topic,
+            status,
+            checkIn: status === 'present' ? checkIn : '',
+            checkOut: status === 'present' ? checkOut : '',
+            hours: Number(data?.hours ?? 0),
+            remainingHours: Number(data?.remaining_hours ?? ''),
+            note: 'ลงเวลาด่วน'
+          }).catch(() => {});
+        }
+      }
+    }
+
+    state.quickAtt.selectedIds = [];
+    state.quickAtt.topic = '';
+    state.meetSaving = false;
+    await refresh();
+    toast(`✓ บันทึกเวลาเรียนด่วนสำเร็จ ${okCount} คน${notifyLine ? ` · ส่งการ์ด LINE ${lineSent} คน` : ''}`);
+  } catch (err) {
+    state.meetSaving = false;
+    toast(`บันทึกไม่สำเร็จ: ${err.message || 'ตรวจสอบข้อมูล'}`, true);
+    render();
+  }
 }
 
 function leavesPage() {
@@ -1036,12 +1899,15 @@ function leavesPage() {
         safe(session(l.session_id)?.topic || '–'),
         safe(l.reason),
         l.status === 'pending' ? pill('รอดำเนินการ', 'warn') : l.status === 'approved' ? pill('รับทราบแล้ว') : pill('ไม่อนุมัติ', 'danger'),
-        l.status === 'pending'
-          ? buttons([
-              btn('approveLeave', 'รับทราบ & แจ้งการ์ด', l.id),
-              btn('rejectLeave', 'ไม่อนุมัติ', l.id, 'danger btnsmall')
-            ])
-          : btn('resendLeaveCard', `${icon('send', 'ico ico-sm')} ส่งการ์ดซ้ำ`, l.id, 'subtle btnsmall')
+        buttons([
+          ...(l.status === 'pending'
+            ? [
+                btn('approveLeave', 'รับทราบ & แจ้งการ์ด', l.id),
+                btn('rejectLeave', 'ไม่อนุมัติ', l.id, 'outline btnsmall')
+              ]
+            : [btn('resendLeaveCard', `${icon('send', 'ico ico-sm')} ส่งการ์ดซ้ำ`, l.id, 'subtle btnsmall')]),
+          btn('deleteLeave', '🗑 ลบ', l.id, 'danger btnsmall')
+        ])
       ])
     );
   return `
@@ -1060,12 +1926,15 @@ function renewalsPage() {
         safe(course(en?.course_id)?.name || '–'),
         r.request_type === 'renew' ? pill('ขอต่อคอร์ส', 'info') : pill('ขอยุติคอร์ส', 'grey'),
         r.status === 'pending' ? pill('รอครูรับเรื่อง', 'warn') : r.status === 'approved' ? pill('รับเรื่องแล้ว') : pill('ปฏิเสธ', 'danger'),
-        r.status === 'pending'
-          ? buttons([
-              btn('acceptRequest', 'รับเรื่อง & แจ้งการ์ด', r.id),
-              btn('rejectRequest', 'ปฏิเสธ', r.id, 'danger btnsmall')
-            ])
-          : '–'
+        buttons([
+          ...(r.status === 'pending'
+            ? [
+                btn('acceptRequest', 'รับเรื่อง & แจ้งการ์ด', r.id),
+                btn('rejectRequest', 'ปฏิเสธ', r.id, 'outline btnsmall')
+              ]
+            : []),
+          btn('deleteRenewal', '🗑 ลบ', r.id, 'danger btnsmall')
+        ])
       ]);
     });
   return `
@@ -1087,16 +1956,59 @@ function invoicesPage() {
       fmtDate(i.due_date + 'T12:00:00+07:00'),
       i.status === 'paid' ? pill('ชำระแล้ว') : i.status === 'void' ? pill('ยกเลิก', 'grey') : pill('รอชำระ', 'warn'),
       buttons([
-        ...(i.status === 'unpaid' ? [btn('paidInvoice', 'ยืนยันรับชำระ', i.id)] : []),
+        ...(i.status === 'unpaid' ? [btn('openInvoiceQr', '📲 QR', i.id, 'outline btnsmall'), btn('paidInvoice', '✓ ยืนยันรับชำระ', i.id, 'line-cta btnsmall')] : []),
+        ...(i.status === 'paid'
+          ? [
+              `<a class="button outline btnsmall" target="_blank" rel="noopener" href="./receipt.html?${new URLSearchParams({
+                no: 'AW-REC-' + String(i.id || '').replace(/[^a-zA-Z0-9]/g, '').slice(0, 6).toUpperCase(),
+                student: student(i.student_id)?.full_name || '',
+                amount: String(i.amount || 0),
+                date: String(i.due_date || '')
+              }).toString()}">🧾 ดูใบเสร็จ</a>`
+            ]
+          : []),
         ...(i.status !== 'void' && enrolled
-          ? [btn('notifyInvoice', `${icon('send', 'ico ico-sm')} ${i.status === 'paid' ? 'การ์ดใบเสร็จ' : 'การ์ดแจ้งยอด'}`, i.id, 'subtle btnsmall')]
-          : [])
+          ? [btn('notifyInvoice', `${icon('send', 'ico ico-sm')} ${i.status === 'paid' ? 'ส่งการ์ดใบเสร็จ' : 'ส่งการ์ดแจ้งยอด + QR'}`, i.id, 'subtle btnsmall')]
+          : []),
+        btn('editInvoice', '✎ แก้ไข', i.id, 'outline btnsmall'),
+        btn('deleteInvoice', '🗑 ลบ', i.id, 'danger btnsmall')
       ])
     ]);
   });
 
+  const hourlyPending = list('enrollments')
+    .filter((e) => isHourlyEnrollment(e) && unpaidHourlyHours(e) > 0)
+    .map((e) => ({ en: e, st: student(e.student_id), cr: course(e.course_id), hrs: unpaidHourlyHours(e), fee: hourlyAccruedFee(e) }));
+
+  const rolloverBanner = hourlyPending.length
+    ? `<div class="hourly-rollover-banner">
+        <div class="flex between wrap" style="gap:8px">
+          <div>
+            <strong style="color:#102a58;font-size:14.5px">⏱ ยอดทบรายชั่วโมงที่รอรับชำระ (${hourlyPending.length} รายการ)</strong>
+            <div class="muted xs">ยอดจะทบสะสมไปเรื่อยๆ จนกว่านักเรียนจะโอนชำระและครูกดยืนยันตัดยอด</div>
+          </div>
+          ${pill(`รวมรอตัดยอด ≈ ฿${money(hourlyPending.reduce((s, x) => s + x.fee, 0))}`, 'warn')}
+        </div>
+        ${hourlyPending
+          .map(
+            (x) => `<div class="hourly-rollover-row">
+              <div>
+                <b>${safe(x.st?.full_name || 'นักเรียน')}</b> · <span class="muted small">${safe(x.cr?.name || 'คอร์ส')}</span>
+                <div class="xs" style="color:var(--warn-ink);font-weight:700">ทบยอดค้าง ${formatHours(x.hrs)} ชม.${x.fee > 0 ? ` · ยอดเงิน ≈ ฿${money(x.fee)}` : ''}</div>
+              </div>
+              <div class="actions">
+                ${btn('billHourlyEnrollment', '📲 ออกบิล + QR', x.en.id, 'outline btnsmall')}
+                ${btn('settleHourlyModal', '✓ ยืนยันรับชำระ & ตัดยอด', x.en.id, 'line-cta btnsmall')}
+              </div>
+            </div>`
+          )
+          .join('')}
+      </div>`
+    : '';
+
   return `
-  ${heading('ค่าเรียน', 'ติดตามรายการเรียกเก็บเงิน พร้อมส่งการ์ดแจ้งยอดหรือการ์ดยืนยันรับชำระทาง LINE', btn('newInvoice', `${icon('plus', 'ico ico-sm')} เพิ่มยอดค่าเรียน`, '', ''))}
+  ${heading('ค่าเรียน', `พร้อมเพย์รับชำระ: ${safe(config.promptPayName || 'กวดวิชาชีววิทยา อาวริน')} (${safe(config.promptPayId || '1901001151577')}) · สแกนจ่าย & อัปสลิปเข้า Google Drive อัตโนมัติ`, buttons([btn('openInvoiceQr', '📲 สร้าง QR พร้อมเพย์', '', 'outline btnsmall'), btn('newInvoice', `${icon('plus', 'ico ico-sm')} เพิ่มยอดค่าเรียน`, '', '')]))}
+  ${rolloverBanner}
   <div class="toolbar">
     <div class="filter-tabs">
       ${[
@@ -1128,7 +2040,9 @@ function announcementPage() {
           <h2 style="margin:0">${safe(a.title)}</h2>
           <div class="actions">
             <span class="muted xs">${fmtDate(a.created_at)}</span>
+            ${btn('editAnnouncement', '✎ แก้ไข', a.id, 'outline btnsmall')}
             ${btn('promoteAnnouncementToCard', `${icon('send', 'ico ico-sm')} ส่งเป็นการ์ด LINE`, a.id, 'line-cta btnsmall')}
+            ${btn('deleteAnnouncement', '🗑 ลบ', a.id, 'danger btnsmall')}
           </div>
         </div>
         <div style="white-space:pre-wrap;line-height:1.7;color:var(--ink-2)">${safe(a.body)}</div>
@@ -1383,7 +2297,6 @@ function settingsPage() {
       <div class="actions" style="margin-top:12px;flex-wrap:wrap">
         <button class="outline btnsmall" data-action="checkLineHealth">ตรวจสุขภาพ API</button>
         <a class="link small" target="_blank" rel="noopener" href="./index.html">เปิด Student Portal ${icon('external', 'ico ico-sm')}</a>
-        <a class="link small" target="_blank" rel="noopener" href="./preview.html">เปิด Preview Mode ${icon('external', 'ico ico-sm')}</a>
       </div>
       <div id="lineHealthState" class="muted xs" style="margin-top:10px">กดปุ่มเพื่อตรวจสถานะ Environment Variables บนเซิร์ฟเวอร์</div>
     </div>
@@ -1495,9 +2408,12 @@ function videoStudioPage() {
                     <td>${safe(l.handout || '–')}</td>
                     <td>${pill(l.locked ? '🔒 ล็อกอยู่' : '🔓 ปลดล็อกแล้ว', l.locked ? 'warn' : 'ok')}</td>
                     <td>
-                      <button class="${l.locked ? 'primary' : 'outline'}" data-toggle-lesson-lock="${safe(l.id)}">
-                        ${l.locked ? 'ปลดล็อกตอน' : 'ล็อกตอน'}
-                      </button>
+                      <div class="actions">
+                        <button class="${l.locked ? 'primary' : 'outline'} btnsmall" data-toggle-lesson-lock="${safe(l.id)}">
+                          ${l.locked ? 'ปลดล็อกตอน' : 'ล็อกตอน'}
+                        </button>
+                        <button class="danger btnsmall" data-delete-lesson="${safe(l.id)}">🗑 ลบ</button>
+                      </div>
                     </td>
                   </tr>`
                   )
@@ -1747,7 +2663,7 @@ function memberAdminPage() {
     </form>
     <div class="table-wrap">
       <table>
-        <thead><tr><th>รหัส</th><th>ชื่อคูปอง</th><th>ส่วนลด</th><th>ขั้นต่ำ</th><th>หมดอายุ</th><th>สถานะ</th></tr></thead>
+        <thead><tr><th>รหัส</th><th>ชื่อคูปอง</th><th>ส่วนลด</th><th>ขั้นต่ำ</th><th>หมดอายุ</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
         <tbody>
           ${coupons
             .map(
@@ -1759,6 +2675,7 @@ function memberAdminPage() {
               <td>฿${money(c.minSpend || 0)}</td>
               <td>${safe(c.expires || c.expiresAt || 'ไม่จำกัด')}</td>
               <td>${pill(c.used ? 'ใช้แล้ว' : 'พร้อมใช้งาน', c.used ? 'warn' : 'ok')}</td>
+              <td><button type="button" class="danger btnsmall" data-delete-coupon="${safe(c.id || c.code)}">🗑 ลบ</button></td>
             </tr>`
             )
             .join('')}
@@ -1791,6 +2708,7 @@ function memberAdminPage() {
 function render() {
   const pages = {
     dashboard,
+    registrations: registrationsPage,
     students: studentsPage,
     courses: coursesPage,
     videoStudio: videoStudioPage,
@@ -1811,8 +2729,11 @@ function render() {
   };
   root.innerHTML = shell((pages[state.section] || dashboard)());
   if (['newGroup', 'editGroup'].includes(state.modal?.kind)) fillGroupPicker();
-  if (state.modal?.kind === 'newSession') fillSessionPicker();
+  if (state.modal?.kind === 'newSession') { fillSessionPicker(); updateRecurPreview(); }
   if (state.modal?.kind === 'attendanceFor') updateClockPreview();
+  if (['newCourse', 'editCourse', 'newEnrollment', 'editEnrollment'].includes(state.modal?.kind)) {
+    syncBillingFormFields(state.modal?.kind === 'newEnrollment');
+  }
 }
 
 // =========================================================================
@@ -1830,7 +2751,14 @@ function modalParts(kind, arg) {
     .map((s) => option(s.id, `${s.full_name} (${s.student_code})`))
     .join('');
   const co = list('courses')
-    .map((c) => option(c.id, c.name))
+    .map((c) =>
+      option(
+        c.id,
+        isHourlyCourse(c)
+          ? `${c.name} (⏱ รายชั่วโมง${Number(c.price || 0) > 0 ? ` · ฿${money(c.price)}/ชม.` : ''})`
+          : `${c.name} (📦 เหมา ${formatHours(c.default_hours)} ชม.)`
+      )
+    )
     .join('');
   const ss = list('class_sessions')
     .filter((x) => x.status !== 'cancelled' && classesFor(list('students')[0]?.id).some((s) => s.id === x.id))
@@ -1841,18 +2769,236 @@ function modalParts(kind, arg) {
     case 'newStudent':
       return [
         'เพิ่มนักเรียนใหม่',
-        `${textfield('student_code', 'รหัสนักเรียน', 'text', 'required maxlength="40" placeholder="เช่น AW001"')}${textfield('full_name', 'ชื่อ-นามสกุล', 'text', 'required maxlength="200" placeholder="เช่น ด.ช. ภูผา ใจดี"')}`
+        `<div class="grid2">${textfield('student_code', 'รหัสนักเรียน', 'text', 'required maxlength="40" placeholder="เช่น AW001"')}${textfield('nickname', 'ชื่อเล่น', 'text', 'maxlength="40" placeholder="เช่น ฟ้าใส"')}</div>
+        <div class="grid2">${textfield('first_name', 'ชื่อจริง', 'text', 'maxlength="80" placeholder="เช่น อารียา"')}${textfield('last_name', 'นามสกุล', 'text', 'maxlength="80" placeholder="เช่น วรินทร์"')}</div>
+        ${textfield('full_name', 'ชื่อ-นามสกุลเต็ม (ถ้าเว้นว่างจะรวมจากชื่อ+นามสกุลให้อัตโนมัติ)', 'text', 'maxlength="200" placeholder="เช่น นางสาวอารียา วรินทร์"')}
+        <div class="grid2"><div class="formfield"><label>ระดับชั้น</label><select name="grade_level"><option value="">-- ไม่ระบุ --</option>${['ม.1', 'ม.2', 'ม.3', 'ม.4', 'ม.5', 'ม.6', 'ป.6', 'เด็กซิ่ว / เตรียมสอบ', 'อื่นๆ'].map((g) => `<option value="${g}">${g}</option>`).join('')}</select></div>${textfield('school', 'โรงเรียน', 'text', 'maxlength="120" placeholder="เช่น เตรียมอุดมศึกษา"')}</div>`
       ];
-    case 'newCourse':
+    case 'editStudentModal': {
+      const s = list('students').find((x) => x.id === arg);
+      if (!s) return ['ไม่พบข้อมูลนักเรียน', ''];
+      const parts = String(s.full_name || '').trim().split(/\s+/);
+      const fn = s.first_name || parts[0] || '';
+      const ln = s.last_name || parts.slice(1).join(' ') || '';
+      const gradeOpts = ['', 'ม.1', 'ม.2', 'ม.3', 'ม.4', 'ม.5', 'ม.6', 'ป.6', 'เด็กซิ่ว / เตรียมสอบ', 'อื่นๆ'];
+      const driveLink = s.photo_drive_id ? `https://drive.google.com/file/d/${s.photo_drive_id}/view` : '';
       return [
-        'เพิ่มคอร์สเรียนใหม่',
-        `${textfield('name', 'ชื่อคอร์ส', 'text', 'required maxlength="160" placeholder="เช่น ชีววิทยา ม.ปลาย เข้มข้น"')}${textfield('default_hours', 'จำนวนชั่วโมงเริ่มต้น', 'number', 'min="0.25" step="0.25" required placeholder="20"')}${textfield('price', 'ราคาแพ็กเกจ (บาท)', 'number', 'min="0" step="0.01" value="0" required')}`
+        `แก้ไขข้อมูลนักเรียน: ${safe(s.full_name)}`,
+        `<input type="hidden" name="student_id" value="${safe(s.id)}"/>
+        <div class="reg-modal-summary" style="margin-bottom:12px">
+          ${s.photo_url ? `<img class="reg-admin-photo" src="${safe(s.photo_url)}" alt="" />` : `<div class="reg-admin-photo">${safe(initials(s.full_name))}</div>`}
+          <div style="flex:1;min-width:0">
+            <label style="font-weight:700;font-size:12.5px;display:block;margin-bottom:4px">เปลี่ยนรูปถ่ายนักเรียน (อัปโหลดลง Google Drive)</label>
+            <input type="file" id="editStudentPhotoInput" accept="image/*" style="font-size:12px" />
+            ${driveLink ? `<div style="margin-top:4px"><a class="xs" href="${safe(driveLink)}" target="_blank" rel="noopener">ดูรูปเดิมใน Google Drive ↗</a></div>` : ''}
+          </div>
+        </div>
+        <div class="grid2">
+          ${textfield('student_code', 'รหัสนักเรียน *', 'text', `required maxlength="40" value="${safe(s.student_code || '')}"`)}
+          ${textfield('nickname', 'ชื่อเล่น', 'text', `maxlength="40" value="${safe(s.nickname || '')}" placeholder="เช่น ฟ้าใส"`)}
+        </div>
+        <div class="grid2">
+          ${textfield('first_name', 'ชื่อจริง', 'text', `maxlength="80" value="${safe(fn)}"`)}
+          ${textfield('last_name', 'นามสกุล', 'text', `maxlength="80" value="${safe(ln)}"`)}
+        </div>
+        ${textfield('full_name', 'ชื่อ-นามสกุลเต็ม *', 'text', `required maxlength="200" value="${safe(s.full_name || '')}"`)}
+        <div class="grid2">
+          <div class="formfield"><label>ระดับชั้น</label><select name="grade_level">${gradeOpts.map((g) => `<option value="${g}" ${(s.grade_level || '') === g ? 'selected' : ''}>${g || '-- ไม่ระบุ --'}</option>`).join('')}</select></div>
+          ${textfield('school', 'โรงเรียน', 'text', `maxlength="120" value="${safe(s.school || '')}" placeholder="เช่น โรงเรียน..."`)}
+        </div>`
       ];
-    case 'newEnrollment':
+    }
+    case 'newCourse': {
+      const allSt = list('students');
       return [
-        'ลงทะเบียนคอร์สเรียน',
-        `${selectfield('student_id', 'นักเรียน', st)}${selectfield('course_id', 'คอร์สเรียน', co)}${textfield('purchased_hours', 'ชั่วโมงที่ซื้อ', 'number', 'min="0.25" step="0.25" required placeholder="เช่น 20"')}`
+        'สร้างคอร์สเรียน & ลงทะเบียน (ครบในขั้นตอนเดียว)',
+        `${textfield('name', 'ชื่อคอร์สเรียน *', 'text', 'required maxlength="160" placeholder="เช่น โอลิมปิกวิชาการ, ชีววิทยา ม.ปลาย"')}
+        <div class="formfield" style="margin-bottom:4px">
+          <label>เลือกรูปแบบการคิดค่าเรียน *</label>
+          <div class="billing-toggle-grid">
+            <label class="billing-toggle-card">
+              <input type="radio" name="billing_mode" value="hourly" checked />
+              <strong>⏱ รายชั่วโมง (ทบยอดจนชำระ)</strong>
+              <span>ไม่ต้องซื้อชั่วโมงล่วงหน้า · เรียนแล้วทบยอดสะสม จนกว่านักเรียนจะโอนชำระและครูยืนยันตัดยอด</span>
+            </label>
+            <label class="billing-toggle-card">
+              <input type="radio" name="billing_mode" value="package" />
+              <strong>📦 รายคอร์ส / เหมาชั่วโมง</strong>
+              <span>ซื้อแพ็กเกจชั่วโมงล่วงหน้า (เช่น 20 ชม.) · ระบบหักชั่วโมงคงเหลือทีละคาบและเตือนเมื่อใกล้หมด</span>
+            </label>
+          </div>
+        </div>
+        <div id="courseHoursWrap" style="display:none">${textfield('default_hours', 'จำนวนชั่วโมงในคอร์ส (ชม.)', 'number', 'min="0.01" max="8999" step="any" value="20" placeholder="เช่น 20"')}</div>
+        <div id="courseHourlyHint" class="note small" style="margin-bottom:12px">
+          <b>⏱ โหมดรายชั่วโมง (ทบยอดอัตโนมัติ):</b> ไม่ต้องกรอกชั่วโมงที่ซื้อ ระบบจะสะสมชั่วโมงค้างชำระทบไปเรื่อยๆ เมื่อนักเรียนโอนจ่ายและครูกด <b>"✓ ยืนยันรับชำระ &amp; ตัดยอด"</b> ยอดจึงจะตัดเป็น 0
+        </div>
+        <div class="formfield"><label id="coursePriceLabel">อัตราค่าสอนต่อชั่วโมง (บาท/ชม.)</label><input name="price" type="number" min="0" step="0.01" value="500" required /></div>
+        ${
+          allSt.length
+            ? `<div class="formfield" style="margin-top:6px">
+                <label>👩‍🎓 ลงทะเบียนให้นักเรียนพร้อมกันทันที (ไม่บังคับ · ติ๊กเลือกได้หลายคน ไม่ต้องไปกดซ้ำ)</label>
+                <div class="checklist" style="max-height:150px;overflow:auto">${allSt
+                  .map(
+                    (s) =>
+                      `<label class="checkrow"><input type="checkbox" name="init_students" value="${safe(s.id)}" /><span>${safe(s.full_name)} <small class="muted">(${safe(s.student_code)})</small></span></label>`
+                  )
+                  .join('')}</div>
+              </div>`
+            : ''
+        }`
       ];
+    }
+    case 'editCourse': {
+      const c = course(arg);
+      if (!c) return ['ไม่พบคอร์สเรียน', ''];
+      const hourly = isHourlyCourse(c);
+      return [
+        `แก้ไขคอร์สเรียน: ${safe(c.name)}`,
+        `<input type="hidden" name="course_id" value="${safe(c.id)}" />
+        ${textfield('name', 'ชื่อคอร์สเรียน *', 'text', `required maxlength="160" value="${safe(c.name)}"`)}
+        <div class="formfield" style="margin-bottom:4px">
+          <label>รูปแบบการคิดค่าเรียน *</label>
+          <div class="billing-toggle-grid">
+            <label class="billing-toggle-card">
+              <input type="radio" name="billing_mode" value="hourly" ${hourly ? 'checked' : ''} />
+              <strong>⏱ รายชั่วโมง (ทบยอดจนชำระ)</strong>
+              <span>ทบยอดตามชั่วโมงเรียนจริง จนกว่านักเรียนจะโอนชำระและครูยืนยันตัดยอด</span>
+            </label>
+            <label class="billing-toggle-card">
+              <input type="radio" name="billing_mode" value="package" ${!hourly ? 'checked' : ''} />
+              <strong>📦 รายคอร์ส / เหมาชั่วโมง</strong>
+              <span>ซื้อชั่วโมงล่วงหน้าและหักชั่วโมงคงเหลือทีละคาบ</span>
+            </label>
+          </div>
+        </div>
+        <div id="courseHoursWrap" style="display:${hourly ? 'none' : 'block'}">${textfield('default_hours', 'จำนวนชั่วโมงในคอร์ส (ชม.)', 'number', `min="0.01" max="8999" step="any" value="${hourly ? '20' : safe(c.default_hours)}" ${hourly ? '' : 'required'} placeholder="เช่น 20"`)}</div>
+        <div id="courseHourlyHint" class="note small" style="display:${hourly ? 'block' : 'none'};margin-bottom:12px">
+          <b>⏱ โหมดรายชั่วโมง (ทบยอดอัตโนมัติ):</b> ระบบสะสมชั่วโมงค้างชำระทบไปเรื่อยๆ จนกว่านักเรียนจะโอนชำระและครูกดยืนยันตัดยอด
+        </div>
+        <div class="formfield"><label id="coursePriceLabel">${hourly ? 'อัตราค่าสอนต่อชั่วโมง (บาท/ชม.)' : 'ราคาคอร์ส / แพ็กเกจ (บาท)'}</label><input name="price" type="number" min="0" step="0.01" value="${safe(c.price ?? 0)}" required /></div>`
+      ];
+    }
+    case 'newEnrollment': {
+      const hasCourses = list('courses').length > 0;
+      const coWithNew = `${co}<option value="__NEW__" ${!hasCourses ? 'selected' : ''}>＋ สร้างคอร์สใหม่พร้อมลงทะเบียนทันที…</option>`;
+      return [
+        'ลงคอร์สให้นักเรียน (เลือกคอร์สเดิม หรือสร้างคอร์สใหม่ที่นี่เลย)',
+        `${selectfield('student_id', 'นักเรียน *', st)}
+        <div class="formfield"><label>คอร์สเรียน *</label><select name="course_id" required>${coWithNew}</select></div>
+        <div id="inlineNewCourseWrap" style="display:${hasCourses ? 'none' : 'block'};padding:10px 12px;border-radius:14px;background:#f5f9ff;border:1px dashed #8bb6f8;margin-bottom:12px">
+          ${textfield('new_course_name', 'ชื่อคอร์สใหม่ที่จะสร้างทันที *', 'text', `${!hasCourses ? 'required' : ''} maxlength="160" placeholder="เช่น โอลิมปิกวิชาการ, ชีวะ A-Level"`)}
+          <div class="formfield" style="margin-bottom:0"><label id="inlineCoursePriceLabel">อัตราค่าสอน (บาท/ชม.) หรือราคาคอร์ส</label><input name="new_course_price" type="number" min="0" step="0.01" value="500" /></div>
+        </div>
+        <div class="formfield" style="margin-bottom:4px">
+          <label>รูปแบบการคิดค่าเรียน *</label>
+          <div class="billing-toggle-grid">
+            <label class="billing-toggle-card">
+              <input type="radio" name="enroll_billing" value="hourly" />
+              <strong>⏱ รายชั่วโมง (ทบยอดจนชำระ)</strong>
+              <span>ไม่ต้องซื้อชั่วโมงล่วงหน้า · ทบยอดจนกว่านักเรียนจะชำระและครูยืนยันตัดยอด</span>
+            </label>
+            <label class="billing-toggle-card">
+              <input type="radio" name="enroll_billing" value="package" checked />
+              <strong>📦 รายคอร์ส / เหมาชั่วโมง</strong>
+              <span>ระบุชั่วโมงที่ซื้อล่วงหน้า ระบบหักคงเหลือทีละคาบ</span>
+            </label>
+          </div>
+        </div>
+        <div id="enrollHoursWrap">${textfield('purchased_hours', 'ชั่วโมงที่ซื้อ (ชม.)', 'number', 'min="0.01" max="8999" step="any" value="20" required placeholder="เช่น 20"')}</div>
+        <div id="enrollHourlyRateWrap" style="display:none">${textfield('custom_hourly_rate', 'อัตราค่าสอนเฉพาะนักเรียนคนนี้ (บาท/ชม.) *', 'number', 'min="0" max="900000" step="any" value="500" placeholder="เช่น 400 หรือ 500"')}</div>
+        <div id="enrollHourlyHint" class="note small" style="display:none;margin-bottom:12px">
+          <b>⏱ โหมดรายชั่วโมง (ตั้งราคารายบุคคล + ทบยอดอัตโนมัติ):</b> กำหนดราคาต่อชั่วโมงของน้องคนนี้ได้เลย เมื่อกดลงเวลาเรียน ระบบจะคำนวณค่าเรียนให้อัตโนมัติ พร้อมแจ้งยอด + PromptPay QR ทาง LINE และทบยอดต่อจนกว่าจะชำระและครูยืนยันตัดยอด
+        </div>`
+      ];
+    }
+    case 'editEnrollment': {
+      const en = enrollment(arg);
+      if (!en) return ['ไม่พบรายการลงทะเบียน', ''];
+      const hourly = isHourlyEnrollment(en);
+      const unpaid = unpaidHourlyHours(en);
+      const studied = lifetimeStudiedHours(en);
+      const stOpts = list('students')
+        .map((s) => `<option value="${safe(s.id)}" ${s.id === en.student_id ? 'selected' : ''}>${safe(`${s.full_name} (${s.student_code})`)}</option>`)
+        .join('');
+      const coOpts = list('courses')
+        .map((c) => {
+          const lbl = isHourlyCourse(c)
+            ? `${c.name} (⏱ รายชั่วโมง${Number(c.price || 0) > 0 ? ` · ฿${money(c.price)}/ชม.` : ''})`
+            : `${c.name} (📦 รายคอร์ส ${formatHours(c.default_hours)} ชม.)`;
+          return `<option value="${safe(c.id)}" ${c.id === en.course_id ? 'selected' : ''}>${safe(lbl)}</option>`;
+        })
+        .join('');
+      return [
+        `แก้ไขการลงคอร์ส: ${safe(student(en.student_id)?.full_name || 'นักเรียน')}`,
+        `<input type="hidden" name="enrollment_id" value="${safe(en.id)}" />
+        ${selectfield('student_id', 'นักเรียน', stOpts)}
+        ${selectfield('course_id', 'คอร์สเรียน', coOpts)}
+        <div class="formfield" style="margin-bottom:4px">
+          <label>รูปแบบการคิดค่าเรียน *</label>
+          <div class="billing-toggle-grid">
+            <label class="billing-toggle-card">
+              <input type="radio" name="enroll_billing" value="hourly" ${hourly ? 'checked' : ''} />
+              <strong>⏱ รายชั่วโมง (ทบยอดจนชำระ)</strong>
+              <span>ไม่ต้องซื้อชั่วโมงล่วงหน้า · ทบยอดจนกว่าจะชำระและครูยืนยันตัดยอด</span>
+            </label>
+            <label class="billing-toggle-card">
+              <input type="radio" name="enroll_billing" value="package" ${!hourly ? 'checked' : ''} />
+              <strong>📦 รายคอร์ส / เหมาชั่วโมง</strong>
+              <span>ระบุชั่วโมงที่ซื้อล่วงหน้า ระบบหักคงเหลือทีละคาบ</span>
+            </label>
+          </div>
+        </div>
+        <div id="enrollHoursWrap" style="display:${hourly ? 'none' : 'block'}">
+          ${textfield('purchased_hours', 'ชั่วโมงที่ซื้อทั้งหมด (ชม.)', 'number', `min="${Math.max(0.01, unpaid)}" max="8999" step="any" value="${hourly ? Math.max(20, unpaid || 20) : safe(en.purchased_hours)}" ${hourly ? '' : 'required'} placeholder="เช่น 20"`)}
+          <div class="preset-row" style="margin:-6px 0 10px">
+            <span class="muted xs">เติมชั่วโมงต่อคอร์สด่วน:</span>
+            <button type="button" class="outline btnsmall" data-add-pkg-hrs="5">+5 ชม.</button>
+            <button type="button" class="outline btnsmall" data-add-pkg-hrs="10">+10 ชม.</button>
+            <button type="button" class="outline btnsmall" data-add-pkg-hrs="20">+20 ชม.</button>
+          </div>
+        </div>
+        <div id="enrollHourlyRateWrap" style="display:${hourly ? 'block' : 'none'}">${textfield('custom_hourly_rate', 'อัตราค่าสอนเฉพาะนักเรียนคนนี้ (บาท/ชม.) *', 'number', `min="0" max="900000" step="any" value="${safe(hourlyRateOf(en))}" ${hourly ? 'required' : ''} placeholder="เช่น 400 หรือ 500"`)}</div>
+        <div id="enrollHourlyHint" class="note small" style="display:${hourly ? 'block' : 'none'};margin-bottom:12px">
+          <b>⏱ โหมดรายชั่วโมง (เรตเฉพาะบุคคล ฿${money(hourlyRateOf(en))}/ชม.):</b> ยอดทบค้างชำระปัจจุบัน <b>${formatHours(unpaid)} ชม. (฿${money(hourlyAccruedFee(en))})</b> · เรียนสะสมทั้งหมด ${formatHours(studied)} ชม.
+        </div>`
+      ];
+    }
+    case 'settleHourlyModal': {
+      const en = enrollment(arg);
+      if (!en) return ['ไม่พบรายการลงทะเบียน', ''];
+      const stObj = student(en.student_id);
+      const crObj = course(en.course_id);
+      const unpaid = unpaidHourlyHours(en);
+      const studied = lifetimeStudiedHours(en);
+      const rate = hourlyRateOf(en);
+      const fee = round(unpaid * rate);
+      return [
+        `✓ ยืนยันรับชำระ & ตัดยอดรายชั่วโมง`,
+        `<input type="hidden" name="enrollment_id" value="${safe(en.id)}" />
+        <input type="hidden" name="hourly_rate" value="${safe(rate)}" />
+        <div class="reg-modal-summary" style="margin-bottom:12px">
+          <div style="flex:1">
+            <strong style="font-size:15px">${safe(stObj?.full_name || 'นักเรียน')}</strong> · ${pill('⏱ รายชั่วโมง', 'info')}
+            <div class="muted small" style="margin-top:3px">คอร์ส: <b>${safe(crObj?.name || '–')}</b> · อัตรา ฿${money(rate)}/ชม.</div>
+            <div style="margin-top:6px;font-size:13px">
+              ยอดทบค้างชำระตอนนี้: <b style="color:var(--warn-ink)">${formatHours(unpaid)} ชม.</b>${fee > 0 ? ` (≈ <b>฿${money(fee)}</b>)` : ''} · เรียนสะสมรวม ${formatHours(studied)} ชม.
+            </div>
+          </div>
+        </div>
+        ${
+          unpaid > 0
+            ? `<div class="grid2">
+                ${textfield('settle_hours', 'จำนวนชั่วโมงที่จะตัดยอด (ชม.) *', 'number', `min="0.01" max="${unpaid}" step="any" value="${unpaid}" required`)}
+                ${textfield('settle_amount', 'ยอดเงินที่รับชำระจริง (บาท) *', 'number', `min="0" step="0.01" value="${fee}" required`)}
+              </div>
+              <div class="muted xs" style="margin:-6px 0 10px">หากนักเรียนจ่ายบางส่วน ให้แก้จำนวนชั่วโมงที่จะตัดยอด ระบบจะ<b>ทบยอดชั่วโมงที่เหลือไว้ต่อโดยอัตโนมัติ</b></div>
+              ${textfield('settle_note', 'หมายเหตุ / เลขอ้างอิงสลิป (ไม่บังคับ)', 'text', 'maxlength="120" placeholder="เช่น โอนพร้อมเพย์แล้ว สลิปใน Drive"')}
+              <label class="checkrow" style="margin-top:4px"><input type="checkbox" name="notify_line" value="1" checked /><span>บันทึกใบเสร็จ (ชำระแล้ว) และส่งการ์ดใบเสร็จเข้า LINE นักเรียนทันที</span></label>`
+            : `<div class="notice"><strong>ชำระครบแล้ว!</strong> รายการนี้ไม่มียอดชั่วโมงทบค้างชำระในขณะนี้</div>`
+        }`,
+        unpaid <= 0
+      ];
+    }
     case 'editGroup': {
       const g = list('class_groups').find((x) => x.id === arg);
       if (!g) return ['ไม่พบกลุ่ม', ''];
@@ -1866,11 +3012,14 @@ function modalParts(kind, arg) {
         'สร้างกลุ่มเรียนใหม่',
         `${selectfield('course_id', 'คอร์สเรียน', co)}${textfield('name', 'ชื่อกลุ่ม', 'text', 'required maxlength="120" placeholder="เช่น Biology กลุ่มวันเสาร์"')}<div id="groupStudentPicker" class="formfield"></div><div class="notice">เลือกสมาชิกอย่างน้อย 1 คน นักเรียนอยู่ได้หลายกลุ่มและเรียนเดี่ยวควบคู่ได้</div>`
       ];
-    case 'newSession':
+    case 'newSession': {
+      const tmr = dtBkk(new Date(Date.now() + 86400000)).slice(0, 10);
+      const dayLabels = [[0, 'อา.'], [1, 'จ.'], [2, 'อ.'], [3, 'พ.'], [4, 'พฤ.'], [5, 'ศ.'], [6, 'ส.']];
       return [
         'สร้างคลาสเรียนใหม่',
-        `${selectfield('course_id', 'คอร์สเรียน', co)}${textfield('topic', 'หัวข้อคลาส', 'text', 'required maxlength="180" placeholder="เช่น บทที่ 3 พันธุศาสตร์"')}<div class="formfield"><label>ประเภทการเรียน</label><select name="session_type" required><option value="individual">เรียนเดี่ยว</option><option value="group">เรียนกลุ่ม</option><option value="mixed">กลุ่ม + นักเรียนเดี่ยวเพิ่ม</option></select></div><div id="sessionAudiencePicker" class="formfield"></div><div class="grid2">${textfield('starts_at', 'เริ่มเรียน (เวลาไทย)', 'datetime-local', `required value="${dtBkk(new Date(Date.now() + 86400000))}"`)}${textfield('ends_at', 'เลิกเรียน (เวลาไทย)', 'datetime-local', `required value="${dtBkk(new Date(Date.now() + 93600000))}"`)}</div>${textfield('meeting_url', 'ลิงก์ห้องเรียนออนไลน์ (HTTPS)', 'url', 'placeholder="https://meet.google.com/..."')}<div class="note small">ระบบจะล็อกรายชื่อนักเรียนของคลาสนี้ ณ ตอนสร้างคลาส เพื่อให้การแจ้งเตือนและการเช็กชื่อแม่นยำ</div>`
+        `${selectfield('course_id', 'คอร์สเรียน *', co)}${textfield('topic', 'บทเรียน / หัวข้อเพิ่มเติม (ไม่บังคับ — เว้นว่างจะใช้ชื่อคอร์ส)', 'text', 'maxlength="180" placeholder="เว้นว่างได้ หรือพิมพ์เช่น บทที่ 3 พันธุศาสตร์"')}<div class="formfield"><label>ประเภทการเรียน</label><select name="session_type" required><option value="individual">เรียนเดี่ยว</option><option value="group">เรียนกลุ่ม</option><option value="mixed">กลุ่ม + นักเรียนเดี่ยวเพิ่ม</option></select></div><div id="sessionAudiencePicker" class="formfield"></div><div class="grid2">${textfield('starts_at', 'เริ่มเรียนครั้งแรก (เวลาไทย)', 'datetime-local', `required value="${tmr}T18:00"`)}${textfield('ends_at', 'เลิกเรียนครั้งแรก (เวลาไทย)', 'datetime-local', `required value="${tmr}T19:30"`)}</div><div class="preset-row" style="margin:-6px 0 10px"><span class="muted xs">ระยะเวลาด่วน:</span><button type="button" class="outline btnsmall" data-sess-dur="60">1 ชม.</button><button type="button" class="outline btnsmall" data-sess-dur="90">1.5 ชม.</button><button type="button" class="outline btnsmall" data-sess-dur="120">2 ชม.</button><button type="button" class="outline btnsmall" data-sess-dur="180">3 ชม.</button></div><div class="recur-box"><div class="grid2"><div class="formfield" style="margin:0"><label>ความถี่การสอนซ้ำ</label><select name="repeat_mode"><option value="once">ครั้งเดียว (ไม่ซ้ำ)</option><option value="daily">✦ ทุกวัน (รายวัน)</option><option value="every2d">วันเว้นวัน (ทุก 2 วัน)</option><option value="weekdays">เฉพาะ จ.–ศ. (วันธรรมดา)</option><option value="custom_days">เลือกวันในสัปดาห์เอง (เช่น จ./พ./ศ.)</option><option value="weekly">ทุกสัปดาห์ (ทุก 7 วัน)</option><option value="biweekly">✦ สัปดาห์เว้นสัปดาห์ (ทุก 14 วัน)</option><option value="every3w">ทุก 3 สัปดาห์ (ทุก 21 วัน)</option><option value="monthly">ทุกเดือน (วันที่เดียวกัน)</option></select></div><div class="formfield" style="margin:0"><label>จำนวนครั้งที่สร้าง</label><input name="repeat_count" type="number" min="1" max="30" value="4" /></div></div><div id="recurCustomDaysWrap" style="display:none"><div class="xs muted" style="font-weight:700;margin-bottom:6px">เลือกวันเรียนในสัปดาห์:</div><div class="recur-days-row">${dayLabels.map(([dow, lbl]) => `<label class="recur-day-pill"><input type="checkbox" name="repeat_dow" value="${dow}" ${[1, 3, 5].includes(dow) ? 'checked' : ''} />${lbl}</label>`).join('')}</div></div><label class="checkrow" style="margin:0"><input type="checkbox" name="repeat_number" value="1" checked /><span>เติมเลขครั้งที่ต่อท้ายหัวข้ออัตโนมัติ (เช่น ครั้งที่ 1/4, 2/4…)</span></label><div id="recurPreviewBox" class="recur-preview"></div></div>${textfield('meeting_url', 'ลิงก์ห้องเรียนออนไลน์ (HTTPS · ไม่บังคับ)', 'url', 'placeholder="https://meet.google.com/..."')}<div class="note small">ระบบจะล็อกรายชื่อนักเรียนของทุกคลาสที่สร้าง เพื่อให้การแจ้งเตือนและการเช็กชื่อแม่นยำ</div>`
       ];
+    }
     case 'newLeave':
       return [
         'บันทึกการลาเรียน',
@@ -1886,6 +3035,73 @@ function modalParts(kind, arg) {
         'เขียนประกาศใหม่',
         `${textfield('title', 'หัวข้อประกาศ', 'text', 'required maxlength="200"')}<div class="formfield"><label>รายละเอียด</label><textarea name="body" required maxlength="3000" placeholder="เขียนรายละเอียดประกาศ…"></textarea></div>`
       ];
+    case 'editSession': {
+      const se = session(arg);
+      if (!se) return ['ไม่พบคลาสเรียน', ''];
+      const coOpts = list('courses')
+        .map((c) => `<option value="${safe(c.id)}" ${c.id === se.course_id ? 'selected' : ''}>${safe(c.name)}</option>`)
+        .join('');
+      return [
+        `แก้ไขคลาสเรียน: ${safe(se.topic)}`,
+        `<input type="hidden" name="session_id" value="${safe(se.id)}" />
+        ${selectfield('course_id', 'คอร์สเรียน *', coOpts)}
+        ${textfield('topic', 'หัวข้อคลาสเรียน *', 'text', `required maxlength="180" value="${safe(se.topic)}"`)}
+        <div class="grid2">
+          ${textfield('starts_at', 'เวลาเริ่มเรียน (เวลาไทย) *', 'datetime-local', `required value="${dtBkk(new Date(se.starts_at))}"`)}
+          ${textfield('ends_at', 'เวลาเลิกเรียน (เวลาไทย) *', 'datetime-local', `required value="${dtBkk(new Date(se.ends_at))}"`)}
+        </div>
+        <div class="preset-row" style="margin:-6px 0 10px">
+          <span class="muted xs">ปรับระยะเวลาด่วน:</span>
+          <button type="button" class="outline btnsmall" data-sess-dur="60">1 ชม.</button>
+          <button type="button" class="outline btnsmall" data-sess-dur="90">1.5 ชม.</button>
+          <button type="button" class="outline btnsmall" data-sess-dur="120">2 ชม.</button>
+          <button type="button" class="outline btnsmall" data-sess-dur="180">3 ชม.</button>
+        </div>
+        <div class="formfield">
+          <label>สถานะคลาส</label>
+          <select name="status">
+            <option value="scheduled" ${se.status === 'scheduled' ? 'selected' : ''}>ตามกำหนด</option>
+            <option value="completed" ${se.status === 'completed' ? 'selected' : ''}>จบแล้ว</option>
+            <option value="cancelled" ${se.status === 'cancelled' ? 'selected' : ''}>ยกเลิก</option>
+          </select>
+        </div>
+        ${textfield('meeting_url', 'ลิงก์ห้องเรียนออนไลน์ (HTTPS · ไม่บังคับ)', 'url', `value="${safe(se.meeting_url || '')}" placeholder="https://meet.google.com/..."`)}`
+      ];
+    }
+    case 'editInvoice': {
+      const inv = list('invoices').find((x) => x.id === arg);
+      if (!inv) return ['ไม่พบรายการค่าเรียน', ''];
+      const stOpts = list('students')
+        .map((s) => `<option value="${safe(s.id)}" ${s.id === inv.student_id ? 'selected' : ''}>${safe(`${s.full_name} (${s.student_code})`)}</option>`)
+        .join('');
+      return [
+        `แก้ไขรายการค่าเรียน: ${safe(student(inv.student_id)?.full_name || 'นักเรียน')}`,
+        `<input type="hidden" name="invoice_id" value="${safe(inv.id)}" />
+        ${selectfield('student_id', 'นักเรียน *', stOpts)}
+        <div class="grid2">
+          ${textfield('amount', 'ยอดเงิน (บาท) *', 'number', `min="0" step="any" required value="${safe(inv.amount ?? 0)}"`)}
+          ${textfield('due_date', 'วันครบกำหนด *', 'date', `required value="${safe(inv.due_date || dtBkk().slice(0, 10))}"`)}
+        </div>
+        <div class="formfield">
+          <label>สถานะการชำระเงิน</label>
+          <select name="status">
+            <option value="unpaid" ${inv.status === 'unpaid' ? 'selected' : ''}>รอชำระ</option>
+            <option value="paid" ${inv.status === 'paid' ? 'selected' : ''}>ชำระแล้ว</option>
+            <option value="void" ${inv.status === 'void' ? 'selected' : ''}>ยกเลิก</option>
+          </select>
+        </div>`
+      ];
+    }
+    case 'editAnnouncement': {
+      const ann = list('announcements').find((x) => x.id === arg);
+      if (!ann) return ['ไม่พบประกาศ', ''];
+      return [
+        'แก้ไขประกาศ',
+        `<input type="hidden" name="announcement_id" value="${safe(ann.id)}" />
+        ${textfield('title', 'หัวข้อประกาศ *', 'text', `required maxlength="200" value="${safe(ann.title || '')}"`)}
+        <div class="formfield"><label>รายละเอียด *</label><textarea name="body" required maxlength="3000" rows="5">${safe(ann.body || '')}</textarea></div>`
+      ];
+    }
     case 'cancelClassModal': {
       const se = session(arg);
       return [
@@ -1920,14 +3136,173 @@ function modalParts(kind, arg) {
         `<p class="muted small">${safe(kindInfo(se))} · บันทึกแล้วระบบจะส่งการ์ดสรุปการเรียนให้ทาง LINE ทันที</p>${
           en.length
             ? `<div class="formfield"><label>นักเรียน</label><select name="enrollment_id" required>${en
-                .map((e) => option(e.id, `${student(e.student_id)?.full_name || '–'} · คงเหลือ ${formatHours(remains(e))} ชม.`))
+                .map((e) => option(e.id, `${student(e.student_id)?.full_name || '–'} · ${enrollmentHoursBadge(e)}`))
                 .join('')}</select></div><div class="formfield"><label>สถานะ</label><select name="status" id="attStatus"><option value="present">มาเรียน (หักชั่วโมง)</option><option value="excused">ลา (ไม่หักชั่วโมง)</option><option value="absent">ขาด (ไม่หักชั่วโมง)</option></select></div>${textfield('lesson_date', 'วันที่เรียนจริง', 'date', `required value="${localDate}"`)}<div id="clockFields" class="clock-fields"><div class="timepair">${textfield('checkin', 'เวลาเข้าเรียน', 'time', `required value="${inClock}"`)}${textfield('checkout', 'เวลาออกเรียน', 'time', `required value="${outClock}"`)}</div><div class="preset-row"><span class="muted xs">ระยะเวลาสำเร็จรูป:</span><button type="button" class="outline btnsmall" data-preset="60">1 ชม.</button><button type="button" class="outline btnsmall" data-preset="90">1.5 ชม.</button><button type="button" class="outline btnsmall" data-preset="120">2 ชม.</button></div><div class="duration-preview" id="hoursPreview" aria-live="polite"></div></div><input type="hidden" name="session_id" value="${safe(se.id)}"/><div class="note small">หากแก้ไขรายการเดิม ระบบปรับยอดชั่วโมงส่วนต่างอัตโนมัติ ไม่หักซ้ำ</div>`
             : '<div class="notice">ยังไม่มีนักเรียนที่ได้รับมอบหมายในคลาสนี้</div>'
         }`
       ];
     }
+    case 'approveRegModal': {
+      const reg = list('student_registrations').find((x) => x.id === arg);
+      if (!reg) return ['ไม่พบคำขอลงทะเบียน', ''];
+      const fullName = `${reg.first_name || ''} ${reg.last_name || ''}`.trim();
+      const driveLink = reg.photo_drive_id ? `https://drive.google.com/file/d/${reg.photo_drive_id}/view` : '';
+      return [
+        `อนุมัตินักเรียน: ${safe(reg.nickname ? `น้อง${reg.nickname}` : fullName)}`,
+        `<input type="hidden" name="registration_id" value="${safe(reg.id)}"/>
+        <div class="reg-modal-summary">
+          ${reg.photo_url ? `<img class="reg-admin-photo" src="${safe(reg.photo_url)}" alt="" />` : `<div class="reg-admin-photo">${safe((reg.nickname || 'A').slice(0, 2))}</div>`}
+          <div>
+            <strong>${safe(fullName)} ${reg.nickname ? `(น้อง${safe(reg.nickname)})` : ''}</strong>
+            <div class="muted small">ชั้น ${safe(reg.grade_level || '–')} · ${safe(reg.school || '–')}</div>
+            ${reg.preferred_note ? `<div class="xs" style="color:#1c4fa0;margin-top:3px">📝 ${safe(reg.preferred_note)}</div>` : ''}
+            ${driveLink ? `<a class="xs" href="${safe(driveLink)}" target="_blank" rel="noopener">เปิดรูปเต็มใน Google Drive ↗</a>` : ''}
+          </div>
+        </div>
+        <div class="grid2" style="margin-top:12px">
+          ${textfield('student_code', 'รหัสนักเรียน (เว้นว่างเพื่อสุ่มอัตโนมัติ)', 'text', 'maxlength="30" placeholder="เช่น AWT-69001"')}
+          ${textfield('purchased_hours', 'ชั่วโมงเรียนที่ลงทะเบียน', 'number', 'min="0" step="any" value="20" placeholder="20"')}
+        </div>
+        <div class="formfield">
+          <label>เลือกคอร์สเรียน (หรือเว้นว่างเพื่อสร้างคอร์สใหม่ด้านล่าง)</label>
+          <select name="course_id">
+            <option value="">-- ยังไม่เลือกคอร์สเดิม / สร้างคอร์สใหม่ด้านล่าง --</option>
+            ${co}
+          </select>
+        </div>
+        ${textfield('new_course_name', 'หรือพิมพ์ชื่อคอร์สใหม่เพื่อสร้างทันที (ถ้ายังไม่มีในรายการ)', 'text', 'maxlength="120" placeholder="เช่น ชีววิทยา A-Level ตัวต่อตัว"')}
+        <div style="margin:12px 0 6px;font-weight:700;font-size:13px;color:var(--ink)">📅 เพิ่มวัน-เวลาเรียนครั้งแรก (ไม่บังคับ)</div>
+        <div class="grid2">
+          ${textfield('first_session_topic', 'หัวข้อคาบแรก', 'text', 'maxlength="140" placeholder="เช่น ปูพื้นฐานเซลล์ & วางแผนสอบ"')}
+          <div class="formfield"><label>ประเภทคลาส</label><select name="session_type"><option value="individual">เรียนเดี่ยว</option><option value="group">เรียนกลุ่ม</option><option value="mixed">กลุ่ม + เดี่ยว</option></select></div>
+        </div>
+        <div class="grid2">
+          ${textfield('first_session_start', 'วัน-เวลาเริ่มเรียน', 'datetime-local', '')}
+          ${textfield('first_session_end', 'วัน-เวลาเลิกเรียน', 'datetime-local', '')}
+        </div>
+        ${textfield('meeting_url', 'ลิงก์ห้องเรียนออนไลน์ (HTTPS ไม่บังคับ)', 'url', 'placeholder="https://meet.google.com/..."')}
+        ${textfield('welcome_note', 'ข้อความต้อนรับบนการ์ด LINE แจ้งอนุมัติ', 'text', 'maxlength="240" placeholder="ยินดีต้อนรับครับ ครูอนุมัติและเพิ่มคอร์สให้เรียบร้อยแล้ว!"')}
+        <label class="checkrow" style="margin-top:6px"><input type="checkbox" name="notify_line" value="1" checked /><span>ส่งการ์ด LINE แจ้งนักเรียนทันทีว่าอนุมัติแล้ว</span></label>`
+      ];
+    }
+    case 'openInvoiceQr': {
+      const inv = arg ? list('invoices').find((x) => String(x.id) === String(arg)) : null;
+      const amt = inv ? Number(inv.amount || 0) : 0;
+      const stuName = inv ? (student(inv.student_id)?.full_name || '') : '';
+      const ppId = config.promptPayId || '1901001151577';
+      const ppName = config.promptPayName || 'กวดวิชาชีววิทยา อาวริน';
+      const ppPretty = ppId.length === 13 ? `${ppId.slice(0, 1)}-${ppId.slice(1, 5)}-${ppId.slice(5, 10)}-${ppId.slice(10, 12)}-${ppId.slice(12)}` : ppId;
+      const svg = window.AWT_TOOLS?.renderQrSvg && window.AWT_TOOLS?.promptPayPayload
+        ? window.AWT_TOOLS.renderQrSvg(window.AWT_TOOLS.promptPayPayload(ppId, amt), { size: 224, quiet: 2, fg: '#122854', bg: '#ffffff', ecLevel: 'H', logoUrl: './assets/icon-192.png' })
+        : '';
+      return [
+        `📲 PromptPay QR · ${safe(ppName)}`,
+        `<div style="display:grid;gap:12px;text-align:center">
+          <div class="muted small">${stuName ? `สำหรับนักเรียน: <b>${safe(stuName)}</b> · ` : ''}พร้อมเพย์ <b>${safe(ppPretty)}</b></div>
+          <div class="formfield" style="text-align:left;margin:0"><label>ยอดเงินบน QR (บาท — ใส่ 0 เพื่อสร้าง QR ไม่ล็อกยอด)</label><input id="mgrQrAmtInput" type="number" min="0" step="1" value="${amt}" /></div>
+          <div id="mgrQrSvgBox" style="padding:14px;border-radius:20px;background:#ffffff;border:1.5px solid #e6cfa0;display:inline-grid;place-items:center;margin:0 auto">${svg}</div>
+          <button type="button" class="line-cta" id="mgrDownloadQrBtn">บันทึกรูป PromptPay QR (PNG) ⬇</button>
+        </div>`,
+        true
+      ];
+    }
+    case 'testAttendanceCardModal': {
+      const linkedStudents = list('students').filter((s) => lineAccount(s.id));
+      return [
+        '🧪 ทดสอบยิงการ์ดสรุปลงเวลาเรียน (ไม่หักชั่วโมงจริง)',
+        linkedStudents.length
+          ? `<div class="formfield"><label>เลือกนักเรียนที่ผูก LINE แล้ว</label><select name="student_id" required>${linkedStudents.map((s) => option(s.id, `${s.full_name} (${s.student_code})`)).join('')}</select></div>${textfield('course_name', 'ชื่อคอร์สตัวอย่างบนการ์ด', 'text', 'value="ชีววิทยา A-Level (ทดสอบไม่หักชั่วโมง)" maxlength="80"')}<div class="notice">ระบบจะส่งการ์ดลงเวลาเรียนตัวอย่างเข้าแชท LINE ทันที โดยไม่หักชั่วโมงและไม่บันทึกลงฐานข้อมูล/Google Sheet</div>`
+          : '<div class="notice">ยังไม่มีนักเรียนที่ผูกบัญชี LINE ในระบบ กรุณาอนุมัตินักเรียนหรือผูก LINE อย่างน้อย 1 คนก่อนครับ</div>'
+      ];
+    }
     default:
       return ['', ''];
+  }
+}
+
+function syncBillingFormFields(syncFromCourse = false) {
+  const f = document.getElementById('modalForm');
+  if (!f) return;
+  const kind = state.modal?.kind;
+  const getRadioVal = (name, fallback) =>
+    f.querySelector(`input[name="${name}"]:checked`)?.value || f.querySelector(`[name="${name}"]`)?.value || fallback;
+  const setRadioVal = (name, val) => {
+    const r = f.querySelector(`input[name="${name}"][value="${val}"]`);
+    if (r) r.checked = true;
+    const sel = f.querySelector(`select[name="${name}"]`);
+    if (sel) sel.value = val;
+  };
+  f.querySelectorAll('.billing-toggle-card').forEach((card) => {
+    const inp = card.querySelector('input[type="radio"]');
+    card.classList.toggle('active', !!inp?.checked);
+  });
+
+  if (kind === 'newCourse' || kind === 'editCourse') {
+    const mode = getRadioVal('billing_mode', 'hourly');
+    const isHr = mode === 'hourly';
+    const wrap = document.getElementById('courseHoursWrap');
+    const hint = document.getElementById('courseHourlyHint');
+    const lbl = document.getElementById('coursePriceLabel');
+    const inp = f.querySelector('[name="default_hours"]');
+    if (wrap) wrap.style.display = isHr ? 'none' : 'block';
+    if (hint) hint.style.display = isHr ? 'block' : 'none';
+    if (lbl) lbl.textContent = isHr ? 'อัตราค่าสอนต่อชั่วโมง (บาท/ชม.)' : 'ราคาคอร์ส / แพ็กเกจ (บาท)';
+    if (inp) {
+      inp.required = !isHr;
+      if (!isHr && (!inp.value || Number(inp.value) >= 9000)) inp.value = '20';
+    }
+  } else if (kind === 'newEnrollment' || kind === 'editEnrollment') {
+    const courseSel = f.querySelector('[name="course_id"]');
+    const inp = f.querySelector('[name="purchased_hours"]');
+    const isNewCourse = courseSel?.value === '__NEW__';
+    const newWrap = document.getElementById('inlineNewCourseWrap');
+    const newNameInp = f.querySelector('[name="new_course_name"]');
+    if (newWrap) newWrap.style.display = isNewCourse ? 'block' : 'none';
+    if (newNameInp) newNameInp.required = isNewCourse;
+
+    const pickedCourse = !isNewCourse ? course(courseSel?.value) : null;
+    if (syncFromCourse && pickedCourse) {
+      const cHr = isHourlyCourse(pickedCourse);
+      setRadioVal('enroll_billing', cHr ? 'hourly' : 'package');
+      if (!cHr && inp && (!inp.value || Number(inp.value) >= 9000 || kind === 'newEnrollment')) {
+        inp.value = String(pickedCourse.default_hours || 20);
+      }
+      f.querySelectorAll('.billing-toggle-card').forEach((card) => {
+        const r = card.querySelector('input[type="radio"]');
+        card.classList.toggle('active', !!r?.checked);
+      });
+    }
+    const isHr = getRadioVal('enroll_billing', 'package') === 'hourly';
+    const inlinePriceLbl = document.getElementById('inlineCoursePriceLabel');
+    if (inlinePriceLbl) {
+      inlinePriceLbl.textContent = isHr ? 'อัตราค่าสอนต่อชั่วโมง (บาท/ชม.)' : 'ราคาคอร์ส / แพ็กเกจ (บาท)';
+    }
+    const wrap = document.getElementById('enrollHoursWrap');
+    const rateWrap = document.getElementById('enrollHourlyRateWrap');
+    const rateInp = f.querySelector('[name="custom_hourly_rate"]');
+    const hint = document.getElementById('enrollHourlyHint');
+    if (wrap) wrap.style.display = isHr ? 'none' : 'block';
+    if (rateWrap) rateWrap.style.display = isHr ? 'block' : 'none';
+    if (rateInp) {
+      rateInp.required = isHr;
+      if (isHr && syncFromCourse) {
+        const defaultRate = pickedCourse ? Number(pickedCourse.price || 0) : Number(f.querySelector('[name="new_course_price"]')?.value || 500);
+        rateInp.value = String(defaultRate);
+      }
+    }
+    if (hint) {
+      hint.style.display = isHr ? 'block' : 'none';
+      if (isHr && kind === 'newEnrollment') {
+        const rate = Number(rateInp?.value ?? (pickedCourse ? pickedCourse.price : 0));
+        hint.innerHTML = `<b>⏱ โหมดรายชั่วโมง (ตั้งราคารายบุคคล + ทบยอดอัตโนมัติ):</b> ${rate > 0 ? `อัตรา <b>฿${money(rate)}/ชม.</b> · ` : ''}เมื่อกดลงเวลา ระบบคำนวณยอด + ส่งแจ้งยอดพร้อม PromptPay QR ทาง LINE อัตโนมัติ และทบยอดต่อจนกว่าครูยืนยันตัดยอด`;
+      }
+    }
+    if (inp) {
+      inp.required = !isHr;
+      if (!isHr && (!inp.value || Number(inp.value) >= 9000)) {
+        inp.value = String(pickedCourse && !isHourlyCourse(pickedCourse) ? pickedCourse.default_hours : 20);
+      }
+    }
   }
 }
 
@@ -1986,6 +3361,98 @@ function fillSessionPicker() {
   }
 }
 
+function formatUtcYmd(dt) {
+  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, '0')}-${String(dt.getUTCDate()).padStart(2, '0')}`;
+}
+
+function buildRecurringSlots(startsAt, endsAt, repeatMode, repeatCount, customDays = []) {
+  const mode = repeatMode || 'once';
+  const count = mode === 'once' ? 1 : Math.max(1, Math.min(30, Math.round(Number(repeatCount) || 1)));
+  const ms = String(startsAt || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/);
+  const me = String(endsAt || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}:\d{2})$/);
+  if (!ms || !me) return [{ index: 1, total: 1, startsAt, endsAt }];
+
+  const startClock = ms[4];
+  const endClock = me[4];
+  const baseStart = new Date(Date.UTC(Number(ms[1]), Number(ms[2]) - 1, Number(ms[3]), 12, 0, 0));
+  const baseEnd = new Date(Date.UTC(Number(me[1]), Number(me[2]) - 1, Number(me[3]), 12, 0, 0));
+  const daySpan = Math.max(0, Math.round((baseEnd - baseStart) / 86400000));
+
+  const slots = [];
+  if (mode === 'weekdays' || mode === 'custom_days') {
+    const allowed = mode === 'weekdays' ? [1, 2, 3, 4, 5] : (customDays.length ? customDays : [baseStart.getUTCDay()]);
+    const cur = new Date(baseStart.getTime());
+    let guard = 0;
+    while (slots.length < count && guard < 400) {
+      if (allowed.includes(cur.getUTCDay())) {
+        const endDt = new Date(cur.getTime() + daySpan * 86400000);
+        slots.push({
+          index: slots.length + 1,
+          total: count,
+          startsAt: `${formatUtcYmd(cur)}T${startClock}`,
+          endsAt: `${formatUtcYmd(endDt)}T${endClock}`
+        });
+      }
+      cur.setUTCDate(cur.getUTCDate() + 1);
+      guard++;
+    }
+    return slots;
+  }
+
+  for (let i = 0; i < count; i++) {
+    const sDt = new Date(baseStart.getTime());
+    if (mode === 'daily') sDt.setUTCDate(sDt.getUTCDate() + i);
+    else if (mode === 'every2d') sDt.setUTCDate(sDt.getUTCDate() + i * 2);
+    else if (mode === 'weekly') sDt.setUTCDate(sDt.getUTCDate() + i * 7);
+    else if (mode === 'biweekly') sDt.setUTCDate(sDt.getUTCDate() + i * 14);
+    else if (mode === 'every3w') sDt.setUTCDate(sDt.getUTCDate() + i * 21);
+    else if (mode === 'monthly') sDt.setUTCMonth(sDt.getUTCMonth() + i);
+    const eDt = new Date(sDt.getTime() + daySpan * 86400000);
+    slots.push({
+      index: i + 1,
+      total: count,
+      startsAt: `${formatUtcYmd(sDt)}T${startClock}`,
+      endsAt: `${formatUtcYmd(eDt)}T${endClock}`
+    });
+  }
+  return slots;
+}
+
+function updateRecurPreview() {
+  const f = document.getElementById('modalForm');
+  const box = document.getElementById('recurPreviewBox');
+  if (!f || !box) return;
+  const mode = f.querySelector('[name="repeat_mode"]')?.value || 'once';
+  const countInp = f.querySelector('[name="repeat_count"]');
+  if (countInp) countInp.disabled = mode === 'once';
+  const cdWrap = document.getElementById('recurCustomDaysWrap');
+  if (cdWrap) cdWrap.style.display = mode === 'custom_days' ? 'block' : 'none';
+  const pickedDays = [...f.querySelectorAll('[name="repeat_dow"]:checked')].map((x) => Number(x.value));
+  const sVal = f.querySelector('[name="starts_at"]')?.value || '';
+  const eVal = f.querySelector('[name="ends_at"]')?.value || '';
+  const slots = buildRecurringSlots(sVal, eVal, mode, countInp?.value || 4, pickedDays);
+  const labels = {
+    once: 'สร้างครั้งเดียว',
+    daily: 'ทุกวัน (รายวัน)',
+    every2d: 'วันเว้นวัน (ทุก 2 วัน)',
+    weekdays: 'เฉพาะวัน จ.–ศ.',
+    custom_days: 'เลือกวันในสัปดาห์เอง',
+    weekly: 'ทุกสัปดาห์ (ห่างทุก 7 วัน)',
+    biweekly: 'สัปดาห์เว้นสัปดาห์ (ห่างทุก 14 วัน)',
+    every3w: 'ทุก 3 สัปดาห์ (ห่างทุก 21 วัน)',
+    monthly: 'ทุกเดือน (วันที่เดียวกัน)'
+  };
+  const fmtChip = (sl) => {
+    const dt = new Date(withThaiOffset(sl.startsAt));
+    if (Number.isNaN(dt.getTime())) return sl.startsAt;
+    const dStr = new Intl.DateTimeFormat('th-TH', { timeZone: 'Asia/Bangkok', weekday: 'short', day: 'numeric', month: 'short' }).format(dt);
+    return `${sl.index}. ${dStr} (${sl.startsAt.slice(11)}–${sl.endsAt.slice(11)})`;
+  };
+  box.innerHTML = `
+    <div style="font-size:12px;font-weight:700;color:#143c82">📅 พรีวิววันเรียน: ${labels[mode] || mode} · ทั้งหมด ${slots.length} คลาส</div>
+    <div class="recur-preview-chips">${slots.map((sl) => `<span class="recur-date-chip">${safe(fmtChip(sl))}</span>`).join('')}</div>`;
+}
+
 function updateClockPreview() {
   const f = document.getElementById('modalForm');
   if (!f) return;
@@ -2005,10 +3472,22 @@ function updateClockPreview() {
   const raw = minutes(b.value) - minutes(a.value);
   const nextDay = raw < 0;
   const diff = raw < 0 ? raw + 1440 : raw;
-  preview.textContent =
-    Number.isFinite(diff) && diff > 0 && diff <= 960
-      ? `ระยะเวลาที่จะหัก: ${(Math.round((diff / 60) * 100) / 100).toLocaleString('th-TH')} ชั่วโมง${nextDay ? ' (เวลาออกวันถัดไป)' : ''}`
-      : 'กรุณาเลือกเวลาที่ถูกต้อง (สูงสุด 16 ชม.)';
+  const hrsVal = Math.round((diff / 60) * 100) / 100;
+  const pickedEn = enrollment(f.querySelector('[name="enrollment_id"]')?.value);
+  if (Number.isFinite(diff) && diff > 0 && diff <= 960) {
+    if (pickedEn && isHourlyEnrollment(pickedEn)) {
+      const r = hourlyRateOf(pickedEn);
+      const sessFee = round(hrsVal * r);
+      const newTotFee = round((unpaidHourlyHours(pickedEn) + hrsVal) * r);
+      preview.textContent = r > 0
+        ? `⏱ รายชั่วโมง ${hrsVal.toLocaleString('th-TH')} ชม. × ฿${money(r)} = ฿${money(sessFee)} · ยอดทบรอชำระใหม่ ฿${money(newTotFee)}${nextDay ? ' (เวลาออกวันถัดไป)' : ''}`
+        : `⏱ รายชั่วโมง: ${hrsVal.toLocaleString('th-TH')} ชั่วโมง${nextDay ? ' (เวลาออกวันถัดไป)' : ''}`;
+    } else {
+      preview.textContent = `ระยะเวลาที่จะหัก: ${hrsVal.toLocaleString('th-TH')} ชั่วโมง${nextDay ? ' (เวลาออกวันถัดไป)' : ''}`;
+    }
+  } else {
+    preview.textContent = 'กรุณาเลือกเวลาที่ถูกต้อง (สูงสุด 16 ชม.)';
+  }
 }
 
 function applyPreset(minutes) {
@@ -2032,6 +3511,8 @@ function dialog() {
       ? 'ยืนยันบันทึก & ส่งการ์ด LINE'
       : kind === 'cancelClassModal'
       ? 'ยืนยันยกเลิกคลาส & แจ้ง LINE'
+      : kind === 'settleHourlyModal'
+      ? '✓ ยืนยันรับชำระ & ตัดยอดทันที'
       : 'บันทึกข้อมูล';
 
   return `
@@ -2088,16 +3569,227 @@ async function submitDialog(form) {
 
   try {
     if (kind === 'newStudent') {
-      await insertRow('students', { student_code: v.student_code.trim(), full_name: v.full_name.trim() });
+      const fn = String(v.first_name || '').trim();
+      const ln = String(v.last_name || '').trim();
+      const full = String(v.full_name || '').trim() || `${fn} ${ln}`.trim();
+      if (!full) throw new Error('กรุณากรอกชื่อ-นามสกุลนักเรียน');
+      await insertRow('students', {
+        student_code: v.student_code.trim(),
+        full_name: full,
+        first_name: fn || null,
+        last_name: ln || null,
+        nickname: String(v.nickname || '').trim() || null,
+        grade_level: String(v.grade_level || '').trim() || null,
+        school: String(v.school || '').trim() || null
+      });
+    } else if (kind === 'editStudentModal') {
+      const fn = String(v.first_name || '').trim();
+      const ln = String(v.last_name || '').trim();
+      const full = String(v.full_name || '').trim() || `${fn} ${ln}`.trim();
+      if (!v.student_code?.trim() || !full) throw new Error('กรุณากรอกรหัสและชื่อ-นามสกุลนักเรียน');
+      const patch = {
+        student_code: v.student_code.trim(),
+        full_name: full,
+        first_name: fn || null,
+        last_name: ln || null,
+        nickname: String(v.nickname || '').trim() || null,
+        grade_level: String(v.grade_level || '').trim() || null,
+        school: String(v.school || '').trim() || null
+      };
+      const photoFile = form.querySelector('#editStudentPhotoInput')?.files?.[0];
+      if (photoFile) {
+        const compressed = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onerror = () => reject(new Error('อ่านไฟล์รูปไม่สำเร็จ'));
+          reader.onload = () => {
+            const img = new Image();
+            img.onerror = () => reject(new Error('ไฟล์รูปภาพไม่ถูกต้อง'));
+            img.onload = () => {
+              const sc = Math.min(1, 800 / Math.max(img.width || 1, img.height || 1));
+              const cv = document.createElement('canvas');
+              cv.width = Math.max(1, Math.round(img.width * sc));
+              cv.height = Math.max(1, Math.round(img.height * sc));
+              cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+              const dataUrl = cv.toDataURL('image/jpeg', 0.82);
+              resolve({ dataUrl, base64: dataUrl.split(',')[1] || '' });
+            };
+            img.src = reader.result;
+          };
+          reader.readAsDataURL(photoFile);
+        });
+        let uploaded = false;
+        try {
+          const up = await fetch('/api/exam-sheets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'upload-student-photo',
+              base64: compressed.base64,
+              mimeType: 'image/jpeg',
+              fileName: `${patch.nickname || patch.student_code}_${patch.full_name}`,
+              fullName: patch.full_name,
+              nickname: patch.nickname || '',
+              gradeLevel: patch.grade_level || '',
+              school: patch.school || ''
+            })
+          }).then((r) => r.json());
+          if (up?.ok && up.fileId) {
+            patch.photo_url = up.photoUrl;
+            patch.photo_drive_id = up.fileId;
+            uploaded = true;
+          }
+        } catch (_) {}
+        if (!uploaded && compressed.dataUrl.length <= 220000) {
+          patch.photo_url = compressed.dataUrl;
+        }
+      }
+      await updateRow('students', v.student_id, patch);
+      state.modal = null;
+      await refresh();
+      toast('บันทึกการแก้ไขข้อมูลนักเรียนเรียบร้อยแล้ว ✦');
+      return;
     } else if (kind === 'newCourse') {
-      await insertRow('courses', { name: v.name.trim(), default_hours: Number(v.default_hours), price: Number(v.price) });
+      const isHr = v.billing_mode === 'hourly';
+      const hrs = isHr ? HOURLY_SENTINEL : Number(v.default_hours);
+      if (!v.name?.trim()) throw new Error('กรุณากรอกชื่อคอร์สเรียน');
+      if (!isHr && !(hrs > 0 && hrs < 9000)) throw new Error('กรุณากรอกจำนวนชั่วโมงในคอร์สให้ถูกต้อง');
+      const { data: createdCourse, error: cErr } = await state.db
+        .from('courses')
+        .insert({ organization_id: orgId(), name: v.name.trim(), default_hours: hrs, price: Number(v.price || 0) })
+        .select('id')
+        .single();
+      if (cErr) throw cErr;
+      const initStudentIds = [...form.querySelectorAll('[name="init_students"]:checked')].map((el) => el.value).filter(Boolean);
+      if (createdCourse?.id && initStudentIds.length) {
+        const initEnHrs = isHr ? encodeHourlyHours(v.price) : hrs;
+        const rowsToInsert = initStudentIds.map((sid) => ({
+          organization_id: orgId(),
+          student_id: sid,
+          course_id: createdCourse.id,
+          purchased_hours: initEnHrs
+        }));
+        const { error: enErr } = await state.db.from('enrollments').insert(rowsToInsert);
+        if (enErr) throw enErr;
+      }
+      state.modal = null;
+      await refresh();
+      toast(
+        initStudentIds.length
+          ? `สร้างคอร์ส "${v.name.trim()}" (${isHr ? 'รายชั่วโมง · ทบยอด' : `รายคอร์ส ${formatHours(hrs)} ชม.`}) และลงทะเบียนนักเรียน ${initStudentIds.length} คนเรียบร้อยแล้ว ✦`
+          : `สร้างคอร์ส "${v.name.trim()}" (${isHr ? 'รายชั่วโมง · ทบยอด' : `รายคอร์ส ${formatHours(hrs)} ชม.`}) เรียบร้อยแล้ว ✦`
+      );
+      return;
+    } else if (kind === 'editCourse') {
+      const isHr = v.billing_mode === 'hourly';
+      const hrs = isHr ? HOURLY_SENTINEL : Number(v.default_hours);
+      if (!v.name?.trim()) throw new Error('กรุณากรอกชื่อคอร์สเรียน');
+      if (!isHr && !(hrs > 0 && hrs < 9000)) throw new Error('กรุณากรอกจำนวนชั่วโมงในคอร์สให้ถูกต้อง');
+      await updateRow('courses', v.course_id, {
+        name: v.name.trim(),
+        default_hours: hrs,
+        price: Number(v.price || 0)
+      });
+      state.modal = null;
+      await refresh();
+      toast('บันทึกการแก้ไขคอร์สเรียนเรียบร้อยแล้ว ✦');
+      return;
     } else if (kind === 'newEnrollment') {
-      if (!v.student_id || !v.course_id) throw new Error('เพิ่มนักเรียนและคอร์สก่อน');
+      if (!v.student_id) throw new Error('กรุณาเลือกนักเรียนก่อน');
+      const isHr = v.enroll_billing === 'hourly';
+      const customRate = isHr ? Number(v.custom_hourly_rate ?? 0) : 0;
+      const hrs = isHr ? encodeHourlyHours(customRate) : Number(v.purchased_hours);
+      if (!isHr && !(hrs > 0 && hrs < 9000)) throw new Error('กรุณากรอกชั่วโมงที่ซื้อให้ถูกต้อง');
+      if (isHr && !(customRate >= 0 && customRate <= 900000)) throw new Error('กรุณากรอกอัตราค่าสอนต่อชั่วโมงให้ถูกต้อง');
+      let courseId = v.course_id;
+      if (courseId === '__NEW__') {
+        const cname = String(v.new_course_name || '').trim();
+        if (!cname) throw new Error('กรุณากรอกชื่อคอร์สใหม่');
+        const { data: newC, error: ncErr } = await state.db
+          .from('courses')
+          .insert({
+            organization_id: orgId(),
+            name: cname,
+            default_hours: isHr ? HOURLY_SENTINEL : hrs,
+            price: isHr ? customRate : Number(v.new_course_price || 0)
+          })
+          .select('id')
+          .single();
+        if (ncErr) throw ncErr;
+        courseId = newC.id;
+      }
+      if (!courseId) throw new Error('กรุณาเลือกคอร์สเรียนหรือสร้างคอร์สใหม่');
       await insertRow('enrollments', {
         student_id: v.student_id,
-        course_id: v.course_id,
-        purchased_hours: Number(v.purchased_hours)
+        course_id: courseId,
+        purchased_hours: hrs
       });
+    } else if (kind === 'editEnrollment') {
+      if (!v.enrollment_id || !v.student_id || !v.course_id) throw new Error('ข้อมูลการลงทะเบียนไม่ครบถ้วน');
+      const isHr = v.enroll_billing === 'hourly';
+      const customRate = isHr ? Number(v.custom_hourly_rate ?? 0) : 0;
+      const hrs = isHr ? encodeHourlyHours(customRate) : Number(v.purchased_hours);
+      if (!isHr && !(hrs > 0 && hrs < 9000)) throw new Error('กรุณากรอกชั่วโมงที่ซื้อให้ถูกต้อง');
+      if (isHr && !(customRate >= 0 && customRate <= 900000)) throw new Error('กรุณากรอกอัตราค่าสอนต่อชั่วโมงให้ถูกต้อง');
+      await updateRow('enrollments', v.enrollment_id, {
+        student_id: v.student_id,
+        course_id: v.course_id,
+        purchased_hours: hrs
+      });
+      state.modal = null;
+      await refresh(['enrollments', 'hour_transactions']);
+      toast(
+        isHr
+          ? `บันทึกเรตรายชั่วโมงเฉพาะบุคคล ฿${money(customRate)}/ชม. เรียบร้อยแล้ว ✦`
+          : 'บันทึกการแก้ไขการลงทะเบียนเรียบร้อยแล้ว ✦'
+      );
+      return;
+    } else if (kind === 'settleHourlyModal') {
+      const settleHours = Number(v.settle_hours || 0);
+      const settleAmount = Number(v.settle_amount || 0);
+      if (!(settleHours > 0)) throw new Error('กรุณาระบุจำนวนชั่วโมงที่จะตัดยอด');
+      const enId = v.enrollment_id;
+      const enObj = enrollment(enId);
+      const notifyLine = Boolean(form.querySelector('[name="notify_line"]')?.checked);
+      const noteText = String(v.settle_note || '').trim();
+
+      // Instant optimistic UI update so teacher sees status change immediately (0 ms)
+      const optTxId = 'opt_tx_' + Date.now();
+      const optInvId = 'opt_inv_' + Date.now();
+      state.items.hour_transactions = [
+        ...(state.items.hour_transactions || []),
+        { id: optTxId, enrollment_id: enId, delta_hours: settleHours, reason: 'hourly_settlement (optimistic)' }
+      ];
+      if (enObj && settleAmount > 0) {
+        state.items.invoices = [
+          { id: optInvId, student_id: enObj.student_id, amount: settleAmount, due_date: dtBkk().slice(0, 10), status: 'paid' },
+          ...(state.items.invoices || [])
+        ];
+      }
+      state.modal = null;
+      render();
+      toast('กำลังบันทึกการตัดยอดและส่งการ์ดยืนยันเข้า LINE…');
+
+      try {
+        const r = await lineAdminRequest({
+          action: 'settle-hourly',
+          enrollmentId: enId,
+          settleHours,
+          amount: settleAmount,
+          note: noteText,
+          notifyLine
+        });
+        await refresh(['hour_transactions', 'invoices']);
+        toast(
+          `✓ ตัดยอดรายชั่วโมง ${formatHours(r.settledHours)} ชม. (฿${money(r.amount)}) เรียบร้อย${r.remainingUnpaid > 0 ? ` · คงเหลือยอดทบ ${formatHours(r.remainingUnpaid)} ชม.` : ' · ยอดทบเป็น 0 แล้ว'}${r.lineNotified ? ' · ส่งการ์ดยืนยัน + ปุ่มใบเสร็จเข้า LINE แล้ว' : ''}`
+        );
+      } catch (err) {
+        // Rollback optimistic entries on error
+        state.items.hour_transactions = (state.items.hour_transactions || []).filter((t) => t.id !== optTxId);
+        state.items.invoices = (state.items.invoices || []).filter((inv) => inv.id !== optInvId);
+        render();
+        toast(`ตัดยอดไม่สำเร็จ: ${err.message || 'ตรวจสอบข้อมูล'}`, true);
+      }
+      return;
     } else if (kind === 'editGroup') {
       const ids = [...form.querySelectorAll('[name=chosen_enrollment]:checked')].map((x) => x.value);
       if (!ids.length) throw new Error('เลือกสมาชิกอย่างน้อย 1 คน');
@@ -2125,17 +3817,30 @@ async function submitDialog(form) {
         v.session_type === 'individual'
           ? [v.individual_enrollment]
           : [...form.querySelectorAll('[name=chosen_enrollment]:checked')].map((x) => x.value);
-      const { error } = await state.db.rpc('create_scheduled_session', {
-        p_course_id: v.course_id,
-        p_topic: v.topic.trim(),
-        p_starts_at: withThaiOffset(v.starts_at),
-        p_ends_at: withThaiOffset(v.ends_at),
-        p_meeting_url: v.meeting_url || null,
-        p_session_type: v.session_type,
-        p_group_id: v.session_type === 'individual' ? null : v.group_id,
-        p_enrollment_ids: ids
-      });
-      if (error) throw error;
+      const repeatMode = v.repeat_mode || 'once';
+      const pickedDays = [...form.querySelectorAll('[name="repeat_dow"]:checked')].map((x) => Number(x.value));
+      const slots = buildRecurringSlots(v.starts_at, v.ends_at, repeatMode, v.repeat_count || 1, pickedDays);
+      const addNum = Boolean(form.querySelector('[name="repeat_number"]')?.checked) && slots.length > 1;
+      const baseTopic = String(v.topic || '').trim() || course(v.course_id)?.name || 'คลาสเรียน';
+      for (const sl of slots) {
+        const { error } = await state.db.rpc('create_scheduled_session', {
+          p_course_id: v.course_id,
+          p_topic: addNum ? `${baseTopic} (ครั้งที่ ${sl.index}/${sl.total})` : baseTopic,
+          p_starts_at: withThaiOffset(sl.startsAt),
+          p_ends_at: withThaiOffset(sl.endsAt),
+          p_meeting_url: v.meeting_url || null,
+          p_session_type: v.session_type,
+          p_group_id: v.session_type === 'individual' ? null : v.group_id,
+          p_enrollment_ids: ids
+        });
+        if (error) throw error;
+      }
+      state.modal = null;
+      await refresh();
+      const modeNames = { daily: 'แบบรายวัน', every2d: 'แบบวันเว้นวัน', weekdays: 'แบบ จ.–ศ.', custom_days: 'แบบเลือกวันเอง', weekly: 'แบบทุกสัปดาห์', biweekly: 'แบบสัปดาห์เว้นสัปดาห์', every3w: 'แบบทุก 3 สัปดาห์', monthly: 'แบบรายเดือน' };
+      const modeLabel = modeNames[repeatMode] || '';
+      toast(slots.length > 1 ? `✓ สร้างตารางเรียน${modeLabel}สำเร็จ ${slots.length} คลาสแล้ว!` : 'สร้างคลาสเรียนใหม่ลง Supabase สำเร็จ');
+      return;
     } else if (kind === 'newLeave') {
       if (!classesFor(v.student_id).some((s) => s.id === v.session_id && s.status === 'scheduled')) {
         throw new Error('นักเรียนไม่ได้ลงทะเบียนคลาสนี้');
@@ -2197,16 +3902,107 @@ async function submitDialog(form) {
           status: v.status,
           checkIn: v.status === 'present' ? (v.checkin || '') : '',
           checkOut: v.status === 'present' ? (v.checkout || '') : '',
-          hours: Number(data.recorded_hours || 0),
+          hours: Number(data.recorded_hours ?? data.hours ?? 0),
           remainingHours: Number(data.remaining_hours ?? ''),
           note: seObj ? kindName(seObj) : ''
         });
         if (shRes?.storage === 'google-sheets') sheetNote = ' · บันทึกลง Google Sheet แล้ว';
       }
+      const refreshedEn = enrollment(v.enrollment_id);
+      const isHrAtt = refreshedEn && isHourlyEnrollment(refreshedEn);
+      const recHrs = Number(data.recorded_hours ?? data.hours ?? 0);
+      const hrRate = isHrAtt ? hourlyRateOf(refreshedEn) : 0;
+      const sessBaht = isHrAtt ? round(recHrs * hrRate) : 0;
+      const totBaht = isHrAtt ? hourlyAccruedFee(refreshedEn) : 0;
       toast(
-        `บันทึกเวลา ${formatHours(data.recorded_hours)} ชม. • คงเหลือ ${formatHours(data.remaining_hours)} ชม.${sheetNote}\n${notificationMessage}`,
+        isHrAtt
+          ? `บันทึกเวลา ${formatHours(recHrs)} ชม.${sessBaht > 0 ? ` (= ฿${money(sessBaht)})` : ''} • ยอดทบรอชำระ ${formatHours(unpaidHourlyHours(refreshedEn))} ชม.${totBaht > 0 ? ` (฿${money(totBaht)})` : ''}${sheetNote}\n${notificationMessage}`
+          : `บันทึกเวลา ${formatHours(recHrs)} ชม. • คงเหลือ ${formatHours(data.remaining_hours)} ชม.${sheetNote}\n${notificationMessage}`,
         warn ? 'warn' : false
       );
+      return;
+    } else if (kind === 'approveRegModal') {
+      const r = await lineAdminRequest({
+        action: 'approve-registration',
+        registrationId: v.registration_id,
+        studentCode: v.student_code || '',
+        courseId: v.course_id || '',
+        newCourseName: v.new_course_name || '',
+        purchasedHours: Number(v.purchased_hours || 0),
+        firstSessionTopic: v.first_session_topic || '',
+        sessionType: v.session_type || 'individual',
+        firstSessionStart: v.first_session_start ? withThaiOffset(v.first_session_start) : '',
+        firstSessionEnd: v.first_session_end ? withThaiOffset(v.first_session_end) : '',
+        meetingUrl: v.meeting_url || '',
+        welcomeNote: v.welcome_note || '',
+        notifyLine: Boolean(form.querySelector('[name="notify_line"]')?.checked)
+      });
+      state.modal = null;
+      await refresh();
+      const lineMsg = r.lineNotified
+        ? ' · ส่งการ์ด LINE แจ้งนักเรียนแล้ว ✦'
+        : r.lineError
+        ? ` · (${r.lineError})`
+        : '';
+      toast(`อนุมัตินักเรียน ${r.student?.full_name || ''} สำเร็จ${lineMsg}`, r.lineError ? 'warn' : false);
+      return;
+    } else if (kind === 'editSession') {
+      const startsAt = withThaiOffset(v.starts_at);
+      const endsAt = withThaiOffset(v.ends_at);
+      if (new Date(endsAt) <= new Date(startsAt)) throw new Error('เวลาเลิกเรียนต้องอยู่หลังเวลาเริ่มเรียน');
+      const meetUrl = String(v.meeting_url || '').trim();
+      if (meetUrl && !validLink(meetUrl)) throw new Error('ลิงก์ห้องเรียนต้องขึ้นต้นด้วย https://');
+      const patch = {
+        course_id: v.course_id,
+        topic: String(v.topic || '').trim(),
+        starts_at: startsAt,
+        ends_at: endsAt,
+        status: v.status || 'scheduled',
+        meeting_url: meetUrl || null
+      };
+      const cur = session(v.session_id);
+      if (cur) Object.assign(cur, patch);
+      state.modal = null;
+      render();
+      await updateRow('class_sessions', v.session_id, patch);
+      refresh(['class_sessions']).catch(() => {});
+      toast('✓ บันทึกการแก้ไขคลาสเรียนเรียบร้อยแล้ว');
+      return;
+    } else if (kind === 'editInvoice') {
+      const patch = {
+        student_id: v.student_id,
+        amount: Number(v.amount || 0),
+        due_date: v.due_date,
+        status: v.status || 'unpaid'
+      };
+      const cur = list('invoices').find((x) => x.id === v.invoice_id);
+      if (cur) Object.assign(cur, patch);
+      state.modal = null;
+      render();
+      await updateRow('invoices', v.invoice_id, patch);
+      refresh(['invoices']).catch(() => {});
+      toast('✓ บันทึกการแก้ไขรายการค่าเรียนเรียบร้อยแล้ว');
+      return;
+    } else if (kind === 'editAnnouncement') {
+      const patch = { title: String(v.title || '').trim(), body: String(v.body || '').trim() };
+      const cur = list('announcements').find((x) => x.id === v.announcement_id);
+      if (cur) Object.assign(cur, patch);
+      state.modal = null;
+      render();
+      await updateRow('announcements', v.announcement_id, patch);
+      refresh(['announcements']).catch(() => {});
+      toast('✓ บันทึกการแก้ไขประกาศเรียบร้อยแล้ว');
+      return;
+    } else if (kind === 'testAttendanceCardModal') {
+      if (!v.student_id) throw new Error('ยังไม่มีนักเรียนที่ผูก LINE');
+      await lineAdminRequest({
+        action: 'test-attendance-card',
+        studentId: v.student_id,
+        courseName: v.course_name || ''
+      });
+      state.modal = null;
+      toast('🧪 ส่งการ์ดทดสอบลงเวลาเรียนเข้า LINE แล้ว (ไม่หักชั่วโมงจริง)');
+      render();
       return;
     }
 
@@ -2287,12 +4083,13 @@ async function action(name, id) {
       const attendance = list('attendance').find((a) => a.id === id);
       if (!attendance) throw new Error('ไม่พบรายการลงเวลา');
       if (!confirm('ส่งการ์ดสรุปการเรียนไป LINE นักเรียนที่ผูกบัญชีแล้วหรือไม่?')) return;
+      toast('กำลังส่งการ์ดสรุปการเรียนเข้า LINE…');
       const r = await lineAdminRequest({
         action: 'attendance-notify',
         enrollmentId: attendance.enrollment_id,
         sessionId: attendance.session_id
       });
-      await fetchLineMeta();
+      fetchLineMeta().catch(() => {});
       toast(r.message || 'ส่งการ์ดเรียบร้อยแล้ว', r.notification === 'not_linked' ? 'warn' : false);
       return;
     }
@@ -2317,8 +4114,9 @@ async function action(name, id) {
     }
     if (name === 'notifyInvoice') {
       if (!confirm('ส่งการ์ดแจ้งรายละเอียดค่าเรียนไปยัง LINE นักเรียนใช่หรือไม่?')) return;
+      toast('กำลังส่งการ์ดเข้า LINE…');
       const r = await lineAdminRequest({ action: 'invoice-notify', invoiceId: id });
-      await fetchLineMeta();
+      fetchLineMeta().catch(() => {});
       toast(r.message || 'ส่งการ์ดค่าเรียนแล้ว', r.notification === 'not_linked' ? 'warn' : false);
       return;
     }
@@ -2403,13 +4201,19 @@ async function action(name, id) {
       [
         'newStudent',
         'newCourse',
+        'editCourse',
         'newEnrollment',
+        'editEnrollment',
+        'settleHourlyModal',
         'newGroup',
         'editGroup',
         'newSession',
+        'editSession',
         'newLeave',
         'newInvoice',
+        'editInvoice',
         'newAnnouncement',
+        'editAnnouncement',
         'attendanceFor'
       ].includes(name)
     ) {
@@ -2457,17 +4261,95 @@ async function action(name, id) {
       render();
       const sel = document.querySelector('#modalForm [name="course_id"]');
       if (sel) sel.value = id;
+      syncBillingFormFields(true);
+      return;
+    }
+    if (name === 'billHourlyEnrollment') {
+      const en = enrollment(id);
+      if (!en) throw new Error('ไม่พบรายการลงทะเบียน');
+      const fee = hourlyAccruedFee(en);
+      state.modal = { kind: 'newInvoice', id };
+      render();
+      const stSel = document.querySelector('#modalForm [name="student_id"]');
+      const amtInp = document.querySelector('#modalForm [name="amount"]');
+      if (stSel) stSel.value = en.student_id;
+      if (amtInp) amtInp.value = fee > 0 ? String(fee) : '';
+      toast(
+        fee > 0
+          ? `คำนวณยอดสะสม ${formatHours(usedHours(en))} ชม. = ฿${money(fee)} แล้ว — กดบันทึกเพื่อสร้างบิลและเปิด PromptPay QR`
+          : `เรียนสะสม ${formatHours(usedHours(en))} ชม. — กรอกยอดเงินที่ต้องการเรียกเก็บแล้วกดบันทึกได้เลย`,
+        fee > 0 ? false : 'warn'
+      );
       return;
     }
     if (name === 'paidInvoice') {
-      if (!confirm('ยืนยันว่าได้รับค่าเรียนจริงแล้ว และส่งการ์ดใบเสร็จให้ทาง LINE?')) return;
-      await updateRow('invoices', id, { status: 'paid' });
-      await refresh();
+      const invObj = list('invoices').find((x) => x.id === id);
+      if (!invObj) return;
+      const stuHourlyUnpaid = registrations(invObj.student_id).filter((e) => isHourlyEnrollment(e) && unpaidHourlyHours(e) > 0);
+      if (stuHourlyUnpaid.length) {
+        const totalHrs = round(stuHourlyUnpaid.reduce((s, e) => s + unpaidHourlyHours(e), 0));
+        if (!confirm(`ยืนยันว่าได้รับค่าเรียนจริงแล้ว และตัดยอดทบรายชั่วโมง (${formatHours(totalHrs)} ชม.) พร้อมส่งการ์ดยืนยันที่มีปุ่มเปิดใบเสร็จทาง LINE?`)) return;
+
+        // Instant optimistic UI update
+        const prevStatus = invObj.status;
+        invObj.status = 'paid';
+        const optTxIds = [];
+        const settlePlan = stuHourlyUnpaid.map((en) => {
+          const hrs = unpaidHourlyHours(en);
+          const tid = 'opt_tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          optTxIds.push(tid);
+          state.items.hour_transactions = [
+            ...(state.items.hour_transactions || []),
+            { id: tid, enrollment_id: en.id, delta_hours: hrs, reason: 'hourly_settlement (optimistic)' }
+          ];
+          return { en, hrs };
+        });
+        render();
+        toast('✓ อัปเดตสถานะชำระแล้ว · กำลังตัดยอดและส่งการ์ด LINE…');
+
+        try {
+          await Promise.all(
+            settlePlan.map(({ en, hrs }, idx) =>
+              lineAdminRequest({
+                action: 'settle-hourly',
+                enrollmentId: en.id,
+                settleHours: hrs,
+                amount: Number(invObj.amount || 0),
+                invoiceId: invObj.id,
+                notifyLine: idx === 0
+              })
+            )
+          );
+          await refresh(['invoices', 'hour_transactions']);
+          toast(`✓ ยืนยันรับชำระและตัดยอดทบรายชั่วโมง ${formatHours(totalHrs)} ชม. พร้อมส่งปุ่มเปิดใบเสร็จเข้า LINE แล้ว`);
+        } catch (err) {
+          invObj.status = prevStatus;
+          state.items.hour_transactions = (state.items.hour_transactions || []).filter((t) => !optTxIds.includes(t.id));
+          render();
+          toast(`บันทึกไม่สำเร็จ: ${err.message || 'ตรวจสอบข้อมูล'}`, true);
+        }
+        return;
+      }
+
+      if (!confirm('ยืนยันว่าได้รับค่าเรียนจริงแล้ว และส่งการ์ดยืนยันพร้อมปุ่มเปิดใบเสร็จทาง LINE?')) return;
+      // Instant optimistic UI update (0 ms)
+      const prevStatus = invObj.status;
+      invObj.status = 'paid';
+      render();
+      toast('✓ ยืนยันรับชำระแล้ว · กำลังส่งการ์ดพร้อมปุ่มใบเสร็จทาง LINE…');
       try {
-        const r = await lineAdminRequest({ action: 'invoice-notify', invoiceId: id });
-        toast(`บันทึกว่าชำระแล้ว · ${r.message || ''}`, r.notification === 'not_linked' ? 'warn' : false);
-      } catch {
-        toast('บันทึกว่าชำระเงินแล้ว');
+        await updateRow('invoices', id, { status: 'paid' });
+        refresh(['invoices']).catch(() => {});
+        try {
+          const r = await lineAdminRequest({ action: 'invoice-notify', invoiceId: id, mode: 'confirm' });
+          toast(`✓ บันทึกชำระแล้ว · ${r.message || ''}`, r.notification === 'not_linked' ? 'warn' : false);
+        } catch {
+          toast('✓ บันทึกว่าชำระเงินแล้ว');
+        }
+      } catch (err) {
+        invObj.status = prevStatus;
+        render();
+        toast(`บันทึกไม่สำเร็จ: ${err.message || 'ตรวจสอบข้อมูล'}`, true);
       }
       return;
     }
@@ -2486,6 +4368,73 @@ async function action(name, id) {
     if (name === 'resendLeaveCard') {
       const r = await lineAdminRequest({ action: 'leave-status-notify', leaveId: id });
       toast(r.message || 'ส่งการ์ดแจ้งผลการลาแล้ว', r.notification === 'not_linked' ? 'warn' : false);
+      return;
+    }
+    if (name === 'approveRegModal' || name === 'testAttendanceCardModal' || name === 'editStudentModal' || name === 'openInvoiceQr') {
+      state.modal = { kind: name, id };
+      render();
+      return;
+    }
+    if (name === 'rejectRegAction') {
+      const reason = prompt('ระบุเหตุผลที่ปฏิเสธ (จะส่งให้นักเรียนทราบ):', 'กรุณาตรวจสอบข้อมูลหรือรูปถ่ายแล้วส่งใหม่อีกครั้ง');
+      if (reason === null) return;
+      await lineAdminRequest({ action: 'reject-registration', registrationId: id, reason: reason.trim() });
+      await refresh();
+      toast('ปฏิเสธคำขอลงทะเบียนและแจ้งนักเรียนแล้ว');
+      return;
+    }
+    const deleteMap = {
+      deleteStudent: ['student', 'students', 'ยืนยันลบนักเรียนคนนี้ถาวร? (จะลบการลงทะเบียน ประวัติเรียน ใบแจ้งหนี้ และการผูก LINE ของนักเรียนคนนี้ทั้งหมดด้วย)', 'ลบนักเรียนเรียบร้อยแล้ว'],
+      unlinkStudentLine: ['unlink-line', null, 'ยกเลิกการผูก LINE ของนักเรียนคนนี้ใช่หรือไม่? (ตัวนักเรียนและคอร์สยังคงอยู่)', 'ยกเลิกการผูก LINE แล้ว'],
+      deleteRegistration: ['registration', 'student_registrations', 'ลบคำขอลงทะเบียนรายการนี้ใช่หรือไม่?', 'ลบคำขอลงทะเบียนแล้ว'],
+      deleteCourse: ['course', 'courses', 'ยืนยันลบคอร์สเรียนนี้ถาวร? (จะลบตารางเรียน กลุ่ม และการลงทะเบียนในคอร์สนี้ด้วย)', 'ลบคอร์สเรียนแล้ว'],
+      deleteEnrollment: ['enrollment', 'enrollments', 'ลบคอร์สนี้ออกจากนักเรียน (พร้อมประวัติชั่วโมงที่ผูกอยู่) ใช่หรือไม่?', 'ลบคอร์สออกจากนักเรียนแล้ว'],
+      deleteGroup: ['group', 'class_groups', 'ลบกลุ่มเรียนนี้ใช่หรือไม่? (ไม่ลบนักเรียน)', 'ลบกลุ่มเรียนแล้ว'],
+      deleteSession: ['session', 'class_sessions', 'ลบคลาสเรียนนี้และรายการเช็กชื่อในคลาสนี้ใช่หรือไม่?', 'ลบคลาสเรียนแล้ว'],
+      deleteAttendance: ['attendance', 'attendance', 'ลบรายการลงเวลานี้และคืนชั่วโมงเรียนให้นักเรียนอัตโนมัติใช่หรือไม่?', 'ลบรายการลงเวลาและคืนชั่วโมงเรียนแล้ว ✦'],
+      deleteLeave: ['leave', 'leave_requests', 'ลบคำร้องลาเรียนรายการนี้ใช่หรือไม่?', 'ลบคำร้องลาเรียนแล้ว'],
+      deleteRenewal: ['renewal', 'course_requests', 'ลบคำขอต่อ/ยุติคอร์สรายการนี้ใช่หรือไม่?', 'ลบคำขอแล้ว'],
+      deleteInvoice: ['invoice', 'invoices', 'ลบรายการค่าเรียน/ใบแจ้งหนี้นี้ใช่หรือไม่?', 'ลบรายการค่าเรียนแล้ว'],
+      deleteAnnouncement: ['announcement', 'announcements', 'ลบประกาศนี้ใช่หรือไม่?', 'ลบประกาศแล้ว']
+    };
+    if (deleteMap[name]) {
+      const [entity, tableKey, confirmMsg, doneMsg] = deleteMap[name];
+      if (!confirm(confirmMsg)) return;
+      // Instant optimistic removal from UI (0 ms) with rollback on server error
+      const backupItems = tableKey ? [...(state.items[tableKey] || [])] : null;
+      const backupLine = entity === 'unlink-line' ? [...state.lineAccounts] : null;
+      if (tableKey) {
+        state.items[tableKey] = (state.items[tableKey] || []).filter((row) => row.id !== id);
+        if (entity === 'student') {
+          state.items.enrollments = (state.items.enrollments || []).filter((e) => e.student_id !== id);
+        } else if (entity === 'course') {
+          state.items.enrollments = (state.items.enrollments || []).filter((e) => e.course_id !== id);
+        }
+      }
+      if (entity === 'unlink-line') {
+        state.lineAccounts = state.lineAccounts.filter((a) => a.student_id !== id);
+      }
+      render();
+      toast('กำลังดำเนินการลบ…');
+      try {
+        await lineAdminRequest({ action: 'delete-record', entity, id });
+        toast('✓ ' + doneMsg);
+        const syncTables =
+          entity === 'attendance'
+            ? ['attendance', 'hour_transactions']
+            : entity === 'enrollment'
+            ? ['enrollments', 'hour_transactions', 'attendance']
+            : tableKey
+            ? [tableKey]
+            : null;
+        if (syncTables) refresh(syncTables).catch(() => {});
+        else fetchLineMeta().then(render).catch(() => {});
+      } catch (delErr) {
+        if (tableKey && backupItems) state.items[tableKey] = backupItems;
+        if (backupLine) state.lineAccounts = backupLine;
+        render();
+        throw delErr;
+      }
       return;
     }
   } catch (err) {
@@ -2512,6 +4461,12 @@ document.addEventListener('click', async (e) => {
   const invoiceFilterBtn = e.target.closest('[data-invoice-filter]');
   if (invoiceFilterBtn) {
     state.invoiceFilter = invoiceFilterBtn.dataset.invoiceFilter;
+    render();
+    return;
+  }
+  const enrollFilterBtn = e.target.closest('[data-enroll-filter]');
+  if (enrollFilterBtn) {
+    state.enrollFilter = enrollFilterBtn.dataset.enrollFilter;
     render();
     return;
   }
@@ -2550,10 +4505,45 @@ document.addEventListener('click', async (e) => {
     }
     return;
   }
+  const delLessonBtn = e.target.closest('[data-delete-lesson]');
+  if (delLessonBtn && window.AWT_TOOLS) {
+    if (!confirm('ลบตอนวิดีโอนี้ใช่หรือไม่?')) return;
+    const lessonId = delLessonBtn.dataset.deleteLesson;
+    const courses = window.AWT_TOOLS.getCoursesV2();
+    const vc = courses.find((c) => c.type === 'video');
+    if (vc) {
+      vc.lessons = (vc.lessons || []).filter((l) => l.id !== lessonId);
+      window.AWT_TOOLS.saveCoursesV2(courses);
+      toast('✓ ลบตอนคอร์สคลิปเรียบร้อยแล้ว');
+      render();
+    }
+    return;
+  }
+  const delCouponBtn = e.target.closest('[data-delete-coupon]');
+  if (delCouponBtn && window.AWT_TOOLS) {
+    if (!confirm('ลบคูปองส่วนลดนี้ใช่หรือไม่?')) return;
+    const cid = delCouponBtn.dataset.deleteCoupon;
+    const coupons = window.AWT_TOOLS.getCoupons().filter((c) => String(c.id || c.code) !== String(cid));
+    window.AWT_TOOLS.saveCoupons(coupons);
+    toast('✓ ลบคูปองส่วนลดเรียบร้อยแล้ว');
+    render();
+    return;
+  }
+  const addPkgHrsBtn = e.target.closest('[data-add-pkg-hrs]');
+  if (addPkgHrsBtn) {
+    const inp = document.querySelector('#modalForm [name="purchased_hours"]');
+    if (inp) {
+      const add = Number(addPkgHrsBtn.dataset.addPkgHrs || 0);
+      inp.value = String(round(Number(inp.value || 0) + add));
+      toast(`เพิ่ม +${add} ชม. (รวมเป็น ${inp.value} ชม.) — กดบันทึกข้อมูลเพื่อยืนยัน`);
+    }
+    return;
+  }
   const target = e.target.closest('[data-nav],[data-action]');
   if (!target) return;
   if (target.dataset.nav) {
     state.section = target.dataset.nav;
+    state.openNavGroup = '';
     state.modal = null;
     state.search = '';
     render();
@@ -2671,10 +4661,13 @@ document.addEventListener('click', async (e) => {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ task: 'chat', mode: 'tutor', message: 'ping' })
         }).then((r) => r.json());
+        const isLiveAi = ai?.source === 'ai' || ai?.mode === 'live-gemini' || ai?.mode === 'live-openai';
         checks.push({
           label: 'Serine AI Engine',
-          ok: !!ai?.ok,
-          detail: ai?.source === 'ai' ? `เชื่อมต่อ LLM จริง (${ai.provider}/${ai.model})` : 'พร้อมทำงาน (โหมดอัจฉริยะในระบบ · ใส่ GEMINI_API_KEY บน Vercel เพื่อเปิด AI เต็มพลัง)'
+          ok: !!ai?.ok && isLiveAi,
+          detail: isLiveAi
+            ? `เชื่อมต่อ Gemini จริงแล้ว (${ai.provider || 'gemini'}/${ai.model || 'gemini-3.5-flash-lite'})`
+            : `โหมดสำรองในระบบ${ai?.warning ? ` (${ai.warning})` : ' · ตรวจสอบ GEMINI_API_KEY บน Vercel'}`
         });
       } catch (err) {
         checks.push({ label: 'Serine AI Engine', ok: false, detail: err.message || 'เรียก /api/serine-ai ไม่สำเร็จ' });
@@ -2693,7 +4686,14 @@ document.addEventListener('click', async (e) => {
           history: [],
           studentName: 'ผู้ดูแลระบบ'
         });
-        toast(`Serine AI ตอบกลับแล้ว (${res.source === 'ai' ? `${res.provider}/${res.model}` : 'Local Fallback'})`);
+        const isLiveAi = res?.source === 'ai' || res?.mode === 'live-gemini' || res?.mode === 'live-openai';
+        const snippet = String(res?.reply || '').replace(/\s+/g, ' ').slice(0, 72);
+        toast(
+          isLiveAi
+            ? `✓ Serine AI เชื่อมต่อจริง (${res.provider || 'gemini'}/${res.model || 'gemini-3.5-flash-lite'}): "${snippet}…"`
+            : `Serine AI ตอบกลับในโหมดสำรอง${res?.warning ? ` (${res.warning})` : ''}`,
+          !isLiveAi ? 'warn' : false
+        );
       } catch (err) {
         toast(err.message || 'เชื่อมต่อ Serine AI ไม่สำเร็จ', true);
       }
@@ -2707,6 +4707,9 @@ document.addEventListener('submit', async (e) => {
   if (e.target?.id === 'modalForm') {
     e.preventDefault();
     submitDialog(e.target);
+  } else if (e.target?.id === 'quickAttForm') {
+    e.preventDefault();
+    saveQuickAttendance(e.target);
   } else if (e.target?.id === 'cardStudioForm') {
     e.preventDefault();
     submitCardStudio(e.target);
@@ -2775,7 +4778,7 @@ document.addEventListener('submit', async (e) => {
     const fd = new FormData(e.target);
     window.AWT_TOOLS.saveSerineAiConfig({
       provider: String(fd.get('provider') || 'gemini'),
-      model: String(fd.get('model') || 'gemini-2.5-flash').trim(),
+      model: String(fd.get('model') || 'gemini-3.5-flash-lite').trim(),
       token: String(fd.get('apiKey') || '').trim()
     });
     toast('บันทึกตั้งค่า Serine AI Token เรียบร้อยแล้ว');
@@ -2816,6 +4819,22 @@ document.addEventListener('submit', async (e) => {
 });
 
 document.addEventListener('input', (e) => {
+  if (e.target?.id === 'mgrQrAmtInput' && window.AWT_TOOLS?.renderQrSvg && window.AWT_TOOLS?.promptPayPayload) {
+    const amt = Math.max(0, Number(e.target.value || 0));
+    const box = document.getElementById('mgrQrSvgBox');
+    if (box) box.innerHTML = window.AWT_TOOLS.renderQrSvg(window.AWT_TOOLS.promptPayPayload(config.promptPayId || '1901001151577', amt), { size: 224, quiet: 2, fg: '#122854', bg: '#ffffff', ecLevel: 'H', logoUrl: './assets/icon-192.png' });
+    return;
+  }
+  if (state.modal?.kind === 'settleHourlyModal' && e.target?.name === 'settle_hours') {
+    const f = document.getElementById('modalForm');
+    const rate = Number(f?.querySelector('[name="hourly_rate"]')?.value || 0);
+    const amtInp = f?.querySelector('[name="settle_amount"]');
+    if (amtInp && rate > 0) {
+      amtInp.value = String(round(Math.max(0, Number(e.target.value || 0)) * rate));
+    }
+    return;
+  }
+  if (state.modal?.kind === 'newSession' && ['repeat_count', 'starts_at', 'ends_at'].includes(e.target?.name)) updateRecurPreview();
   if (e.target?.id === 'liveSearch') {
     state.search = e.target.value;
     const pos = e.target.selectionStart;
@@ -2850,9 +4869,13 @@ document.addEventListener('change', (e) => {
     }
     return;
   }
+  if (['newCourse', 'editCourse'].includes(state.modal?.kind) && e.target?.name === 'billing_mode') syncBillingFormFields(false);
+  if (['newEnrollment', 'editEnrollment'].includes(state.modal?.kind) && e.target?.name === 'enroll_billing') syncBillingFormFields(false);
+  if (state.modal?.kind === 'newEnrollment' && e.target?.name === 'course_id') syncBillingFormFields(true);
   if (state.modal?.kind === 'newGroup' && e.target?.name === 'course_id') fillGroupPicker();
   if (state.modal?.kind === 'newSession' && ['course_id', 'session_type'].includes(e.target?.name)) fillSessionPicker();
-  if (state.modal?.kind === 'attendanceFor' && e.target?.name === 'status') updateClockPreview();
+  if (state.modal?.kind === 'newSession' && ['starts_at', 'ends_at', 'repeat_mode', 'repeat_count', 'repeat_number', 'repeat_dow'].includes(e.target?.name)) updateRecurPreview();
+  if (state.modal?.kind === 'attendanceFor' && ['status', 'enrollment_id'].includes(e.target?.name)) updateClockPreview();
   if (e.target?.name === 'student_id' && state.modal?.kind === 'newLeave') {
     const holder = document.getElementById('leaveSessionHolder');
     const arr = classesFor(e.target.value).filter((s) => s.status === 'scheduled');
@@ -2869,7 +4892,7 @@ document.addEventListener('change', (e) => {
 async function init() {
   if (!config?.supabaseUrl || !config?.supabasePublishableKey || !window.supabase?.createClient) {
     root.innerHTML =
-      '<div class="auth"><div class="authbox"><h1>ยังเปิดระบบไม่ได้</h1><p>โหลด Supabase JS ไม่สำเร็จ โปรดลองรีเฟรชหน้าและตรวจการเชื่อมต่ออินเทอร์เน็ต</p><div class="actions" style="margin-top:14px"><a class="outline" href="./manager-demo.html" style="text-decoration:none;padding:8px 14px">เปิด Manager Demo</a></div></div></div>';
+      '<div class="auth"><div class="authbox"><h1>ยังเปิดระบบไม่ได้</h1><p>โหลด Supabase JS ไม่สำเร็จ โปรดลองรีเฟรชหน้าและตรวจการเชื่อมต่ออินเทอร์เน็ต</p></div></div>';
     return;
   }
   try {
@@ -3092,13 +5115,13 @@ function openParentReportModal() {
   const getMetrics = (sid) => {
     const st = student(sid);
     const ens = registrations(sid);
-    const remainHours = round(ens.reduce((a, e) => a + remains(e), 0));
-    const purchased = round(ens.reduce((a, e) => a + Number(e.purchased_hours || 0), 0));
-    const usedHours = round(Math.max(0, purchased - remainHours));
+    const pkgEns = ens.filter((e) => !isHourlyEnrollment(e));
+    const remainHours = round(pkgEns.reduce((a, e) => a + remains(e), 0));
+    const usedHrs = round(ens.reduce((a, e) => a + usedHours(e), 0));
     const atts = list('attendance').filter((a) => a.student_id === sid);
     const present = atts.filter((a) => a.status === 'present').length;
     const attendRate = atts.length ? Math.round((present / atts.length) * 100) : 100;
-    return { st, ens, remainHours, usedHours, attendRate };
+    return { st, ens, remainHours, usedHours: usedHrs, attendRate };
   };
 
   document.getElementById('closePrBtn').onclick = () => wrap.remove();
@@ -3144,9 +5167,190 @@ function openParentReportModal() {
   };
 }
 
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
+  if (e.target?.closest('#mgrDownloadQrBtn') && window.AWT_TOOLS?.downloadQrPng) {
+    const amt = Number(document.getElementById('mgrQrAmtInput')?.value || 0);
+    const svg = document.getElementById('mgrQrSvgBox')?.innerHTML || '';
+    const ppId = config.promptPayId || '1901001151577';
+    const ppName = config.promptPayName || 'กวดวิชาชีววิทยา อาวริน';
+    window.AWT_TOOLS.downloadQrPng(svg, amt > 0 ? `ชำระค่าเรียน ฿${money(amt)}` : 'สแกนจ่ายค่าเรียน', `${ppName} (${ppId})`, `promptpay-${amt || 'open'}.png`);
+    toast('บันทึกรูป PromptPay QR (PNG) แล้ว ✦');
+    return;
+  }
+  const sessDur = e.target?.closest('[data-sess-dur]');
+  if (sessDur && (state.modal?.kind === 'newSession' || state.modal?.kind === 'editSession')) {
+    const f = document.getElementById('modalForm');
+    const sInp = f?.querySelector('[name="starts_at"]');
+    const eInp = f?.querySelector('[name="ends_at"]');
+    if (sInp && eInp && sInp.value) {
+      const mins = Number(sessDur.dataset.sessDur || 90);
+      const dt = new Date(withThaiOffset(sInp.value));
+      if (!Number.isNaN(dt.getTime())) {
+        eInp.value = dtBkk(new Date(dt.getTime() + mins * 60000));
+        if (state.modal?.kind === 'newSession') updateRecurPreview();
+      }
+    }
+    return;
+  }
+  const navGrp = e.target?.closest('[data-nav-group]');
+  if (navGrp) {
+    const gid = navGrp.dataset.navGroup;
+    state.openNavGroup = state.openNavGroup === gid ? '__none__' : gid;
+    render();
+    return;
+  }
+  const gotoAtt = e.target?.closest('[data-goto-att]');
+  if (gotoAtt) {
+    state.section = 'attendance';
+    state.attMode = gotoAtt.dataset.gotoAtt || 'meet';
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    return;
+  }
+  const attModeBtn = e.target?.closest('[data-att-mode]');
+  if (attModeBtn) {
+    state.attMode = attModeBtn.dataset.attMode || 'meet';
+    render();
+    return;
+  }
+  const meetTabBtn = e.target?.closest('[data-meet-tab]');
+  if (meetTabBtn) {
+    state.meetIndex = Number(meetTabBtn.dataset.meetTab || 0);
+    render();
+    return;
+  }
+  const basisBtn = e.target?.closest('[data-meet-basis]');
+  if (basisBtn && state.meetQueue[state.meetIndex]) {
+    state.meetQueue[state.meetIndex].basis = basisBtn.dataset.meetBasis;
+    state.meetQueue[state.meetIndex].people.forEach((p) => { p.manualMinutes = null; });
+    render();
+    return;
+  }
+  const roundBtn = e.target?.closest('[data-meet-round]');
+  if (roundBtn && state.meetQueue[state.meetIndex]) {
+    state.meetQueue[state.meetIndex].rounding = roundBtn.dataset.meetRound;
+    state.meetQueue[state.meetIndex].people.forEach((p) => { p.manualMinutes = null; });
+    render();
+    return;
+  }
+  if (e.target?.closest('#clearMeetQueueBtn')) {
+    state.meetQueue = [];
+    state.meetIndex = 0;
+    render();
+    return;
+  }
+  if (e.target?.closest('#saveMeetDraftBtn')) {
+    saveMeetDraft(state.meetIndex);
+    return;
+  }
+  if (e.target?.closest('#loadSampleMeetBtn') && window.AWT_MEET) {
+    const sample = await window.AWT_MEET.createSampleMeetDraft({
+      students: list('students'),
+      enrollments: list('enrollments').map((x) => ({ ...x, _remain: remains(x) })),
+      teacherEmail: state.user?.email || ''
+    });
+    state.meetQueue = [sample];
+    state.meetIndex = 0;
+    toast('โหลดไฟล์ Google Meet ตัวอย่างแล้ว ✦ ลองตรวจรายชื่อและปรับเวลาดูได้เลย');
+    render();
+    return;
+  }
+  const qPreset = e.target?.closest('[data-quick-preset]');
+  if (qPreset && window.AWT_MEET) {
+    const mins = Number(qPreset.dataset.quickPreset || 90);
+    const clk = window.AWT_MEET.computeClockPair(state.quickAtt.checkIn || '18:00', mins);
+    state.quickAtt.checkIn = clk.checkIn;
+    state.quickAtt.checkOut = clk.checkOut;
+    render();
+    return;
+  }
   if (e.target?.closest('#openCmdBtn')) openCommandPalette();
   if (e.target?.closest('#openQrScanBtn') || e.target?.closest('#dashQrScanBtn')) openQrScannerModal();
+});
+
+document.addEventListener('change', (e) => {
+  const t = e.target;
+  if (!t) return;
+  if (t.id === 'meetFileInput') {
+    handleMeetFiles(t.files);
+    t.value = '';
+    return;
+  }
+  const draft = state.meetQueue[state.meetIndex];
+  if (draft) {
+    if (t.dataset.meetField) {
+      const f = t.dataset.meetField;
+      draft[f] = t.type === 'checkbox' ? t.checked : t.value;
+      if ((f === 'classStart' || f === 'classEnd') && window.AWT_MEET) {
+        const a = window.AWT_MEET.parseTimeCell(draft.classStart);
+        const b = window.AWT_MEET.parseTimeCell(draft.classEnd);
+        if (a && b) {
+          const [ah, am] = a.split(':').map(Number);
+          const [bh, bm] = b.split(':').map(Number);
+          const diff = (bh * 60 + bm) - (ah * 60 + am);
+          if (diff > 0) draft.classMinutes = diff;
+        }
+      }
+      render();
+      return;
+    }
+    if (t.dataset.meetRowInc !== undefined) {
+      const p = draft.people[Number(t.dataset.meetRowInc)];
+      if (p) { p.include = t.checked; render(); }
+      return;
+    }
+    if (t.dataset.meetRowEn !== undefined) {
+      const p = draft.people[Number(t.dataset.meetRowEn)];
+      if (p) {
+        p.enrollmentId = t.value;
+        const en = enrollment(t.value);
+        p.studentId = en?.student_id || '';
+        if (t.value && !p.isTutor) p.include = true;
+        render();
+      }
+      return;
+    }
+    if (t.dataset.meetRowMin !== undefined) {
+      const p = draft.people[Number(t.dataset.meetRowMin)];
+      if (p) { p.manualMinutes = Math.max(5, Math.min(480, Number(t.value) || 60)); render(); }
+      return;
+    }
+    if (t.dataset.meetRowRem !== undefined) {
+      const p = draft.people[Number(t.dataset.meetRowRem)];
+      if (p) { p.rememberAlias = t.checked; }
+      return;
+    }
+  }
+  if (t.dataset.quickEn !== undefined) {
+    const eid = t.dataset.quickEn;
+    const set = new Set(state.quickAtt.selectedIds);
+    if (t.checked) set.add(eid);
+    else set.delete(eid);
+    state.quickAtt.selectedIds = [...set];
+    render();
+    return;
+  }
+  if (t.closest('#quickAttForm') && t.name) {
+    state.quickAtt[t.name] = t.type === 'checkbox' ? t.checked : t.value;
+    if (t.name === 'checkIn' || t.name === 'checkOut' || t.name === 'status') render();
+  }
+});
+
+document.addEventListener('dragover', (e) => {
+  const dz = e.target?.closest('#meetDropzone');
+  if (dz) { e.preventDefault(); dz.classList.add('dragover'); }
+});
+document.addEventListener('dragleave', (e) => {
+  const dz = e.target?.closest('#meetDropzone');
+  if (dz) dz.classList.remove('dragover');
+});
+document.addEventListener('drop', (e) => {
+  const dz = e.target?.closest('#meetDropzone');
+  if (dz) {
+    e.preventDefault();
+    dz.classList.remove('dragover');
+    if (e.dataTransfer?.files?.length) handleMeetFiles(e.dataTransfer.files);
+  }
 });
 document.addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {

@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AreWarin · เลือกดีไซน์หน้าแรก (Home Redesign Studio — Prism Silk)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      /* Approved Celestial Prism Silk 4-Tone Harmony (70 / 12 / 8 / 6 / 4) */
+      --ink: #253858;
+      --ink-soft: #566B8E;
+      --muted: #7688A6;
+      --sky: #5A94E8;
+      --sky-bg: #EEF6FF;
+      --sky-bd: #D4E4F8;
+      --lilac: #7D7AE3;
+      --lilac-bg: #F4F1FF;
+      --lilac-bd: #DFDAFA;
+      --mint: #287A6F;
+      --mint-bg: #ECF8F4;
+      --mint-bd: #C8EAE0;
+      --gold: #9A7A3A;
+      --gold-bg: #FCF8EB;
+      --gold-bd: #E8DBBA;
+      --border: #E5ECF5;
+      --shadow: rgba(42, 68, 112, 0.06);
+      --bar: linear-gradient(90deg, #65A7F4 0%, #9E94F0 45%, #58BBA8 80%, #DFB968 100%);
+      --cta: linear-gradient(135deg, #5A94E8 0%, #7484E3 100%);
+      --orb: conic-gradient(from 0deg, #9AC8FA, #CAB8F8, #8ED8C8, #EED498, #9AC8FA);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'IBM Plex Sans Thai', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      background:
+        radial-gradient(circle at 10% 8%, rgba(164, 212, 255, 0.28), transparent 36%),
+        radial-gradient(circle at 90% 10%, rgba(206, 192, 252, 0.26), transparent 36%),
+        radial-gradient(circle at 18% 90%, rgba(154, 224, 206, 0.24), transparent 38%),
+        radial-gradient(circle at 86% 90%, rgba(244, 220, 166, 0.26), transparent 38%),
+        linear-gradient(180deg, #F8FAFE 0%, #FCFBF8 54%, #F4F7FC 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 22px 16px 68px;
+    }
+
+    .wrap { max-width: 1240px; margin: 0 auto; }
+
+    /* Top Header */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px;
+      background: rgba(255, 255, 255, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 15px 22px;
+      box-shadow: 0 10px 28px var(--shadow);
+      margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand img { width: 42px; height: 42px; border-radius: 50%; border: 1.5px solid var(--gold-bd); object-fit: cover; }
+    .brand h1 { font-family: 'Prompt', sans-serif; font-size: 18px; font-weight: 700; color: var(--ink); }
+    .brand p { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+
+    .mode-switch {
+      display: inline-flex; gap: 4px; padding: 4px;
+      background: #F4F7FC; border: 1px solid var(--border); border-radius: 13px;
+    }
+    .mode-btn {
+      border: 0; background: transparent; color: var(--ink-soft);
+      font-family: inherit; font-size: 12px; font-weight: 700;
+      padding: 7.5px 14px; border-radius: 9px; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .mode-btn.active {
+      background: var(--cta); color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(94, 136, 224, 0.24);
+    }
+
+    .sec-head {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 10px; margin: 18px 0 14px;
+    }
+    .kicker { font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--gold); }
+    .sec-title { font-family: 'Prompt', sans-serif; font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+
+    /* Showcase Stage */
+    .stage {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(164, 212, 255, 0.24), transparent 44%),
+        radial-gradient(circle at 88% 12%, rgba(206, 192, 252, 0.24), transparent 44%),
+        radial-gradient(circle at 20% 92%, rgba(154, 224, 206, 0.22), transparent 44%),
+        linear-gradient(180deg, #F0F5FC 0%, #F7F5EF 100%);
+      border: 1px solid #DFEAFA;
+      border-radius: 28px;
+      padding: 24px 18px 28px;
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 24px;
+      justify-items: center;
+    }
+    @media (max-width: 1080px) { .grid-3 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 720px)  { .grid-3 { grid-template-columns: 1fr; } }
+
+    .col { width: 344px; max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+    .col-hd { display: flex; align-items: center; justify-content: space-between; padding: 0 4px; }
+    .col-hd strong { font-family: 'Prompt', sans-serif; font-size: 14px; color: var(--ink); }
+    .col-hd span {
+      font-size: 10.5px; font-weight: 700; color: var(--mint);
+      background: var(--mint-bg); border: 1px solid var(--mint-bd);
+      padding: 2.5px 9px; border-radius: 999px;
+    }
+    .col-desc {
+      background: rgba(255,255,255,0.88); border: 1px solid var(--border);
+      border-radius: 14px; padding: 10px 12px;
+      font-size: 11.5px; color: var(--ink-soft); line-height: 1.5;
+    }
+    .col-desc b { color: var(--ink); }
+
+    /* ============================================================
+       SPOTLIGHT A x B FUSION STAGE (HOURLY + PACKAGE SIDE BY SIDE)
+       ============================================================ */
+    .fusion-stage {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(164, 212, 255, 0.30), transparent 44%),
+        radial-gradient(circle at 88% 12%, rgba(206, 192, 252, 0.28), transparent 44%),
+        radial-gradient(circle at 22% 92%, rgba(154, 224, 206, 0.24), transparent 44%),
+        radial-gradient(circle at 84% 90%, rgba(244, 220, 166, 0.26), transparent 44%),
+        linear-gradient(180deg, #FFFFFF 0%, #FBF9F4 100%);
+      border: 1.5px solid #D6E4F8;
+      border-radius: 30px;
+      padding: 24px 22px 28px;
+      box-shadow: 0 18px 44px rgba(42, 68, 112, 0.08);
+      margin-bottom: 26px;
+    }
+    .fusion-top {
+      display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between;
+      gap: 14px; margin-bottom: 20px;
+    }
+    .fusion-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 700; color: #366CC4;
+      background: linear-gradient(135deg, #EEF6FF, #F4F1FF);
+      border: 1px solid #D4E4F8; padding: 4px 12px; border-radius: 999px;
+      margin-bottom: 6px;
+    }
+    .fusion-top h2 { font-family: 'Prompt', sans-serif; font-size: 20px; font-weight: 700; color: var(--ink); }
+    .fusion-top p { font-size: 12.5px; color: var(--ink-soft); margin-top: 3px; max-width: 660px; line-height: 1.5; }
+    .recipe-pills { display: flex; flex-wrap: wrap; gap: 7px; max-width: 460px; justify-content: flex-end; }
+    .r-pill {
+      font-size: 11px; font-weight: 600; padding: 5px 11px; border-radius: 999px;
+      background: rgba(255,255,255,0.92); border: 1px solid var(--border); color: var(--ink-soft);
+    }
+    .r-pill b { color: var(--ink); }
+    .r-pill.from-a { border-color: var(--sky-bd); background: #F5FAFF; }
+    .r-pill.from-b { border-color: var(--lilac-bd); background: #F9F7FF; }
+
+    .fusion-grid {
+      display: flex; flex-wrap: wrap; justify-content: center; gap: 32px;
+    }
+    .hero-ab .hero-img { height: 196px; }
+    .hero-ab::after { top: 54px; height: 144px; }
+    .h-top-ab { margin-bottom: 48px; }
+    .ring-mini-pill {
+      display: inline-block; margin-top: 4px;
+      font-size: 9px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      background: var(--mint-bg); color: var(--mint); border: 1px solid var(--mint-bd);
+    }
+    .ring-mini-pill.gold {
+      background: var(--gold-bg); color: var(--gold); border-color: var(--gold-bd);
+    }
+    .q-tile.highlight {
+      background: linear-gradient(145deg, #F6FAFF, #F7F4FF);
+      border-color: #CFE0F7;
+    }
+
+    /* ============================================================
+       PRISM SILK PHONE FRAME (344 x 696 — REAL MOBILE PROPORTION)
+       ============================================================ */
+    .phone {
+      width: 100%;
+      height: 696px;
+      border-radius: 36px;
+      background:
+        radial-gradient(circle at 8% 12%, rgba(164, 212, 255, 0.22), transparent 44%),
+        radial-gradient(circle at 92% 16%, rgba(206, 192, 252, 0.20), transparent 44%),
+        radial-gradient(circle at 12% 84%, rgba(154, 224, 206, 0.20), transparent 46%),
+        radial-gradient(circle at 88% 88%, rgba(244, 220, 166, 0.22), transparent 46%),
+        linear-gradient(180deg, #FFFFFF 0%, #FCFBF9 54%, #F8FAFC 100%);
+      border: 5px solid #D7E1EE;
+      box-shadow: 0 24px 48px rgba(34, 56, 94, 0.13), inset 0 1px 0 #FFFFFF;
+      overflow: hidden;
+      position: relative;
+      display: flex; flex-direction: column;
+    }
+
+    .scr { flex: 1; overflow-y: auto; padding-bottom: 84px; scrollbar-width: none; }
+    .scr::-webkit-scrollbar { display: none; }
+
+    /* Shared Soft Hero */
+    .hero { position: relative; padding: 14px 16px 10px; overflow: hidden; }
+    .hero-img {
+      position: absolute; top: 0; left: 0; width: 100%; height: 215px;
+      object-fit: cover; object-position: center top; opacity: 0.90; z-index: 0; pointer-events: none;
+    }
+    .hero-short .hero-img { height: 175px; }
+    .hero::after {
+      content: ""; position: absolute; left: 0; right: 0; top: 68px; height: 150px;
+      background: linear-gradient(180deg, rgba(255,255,255,0) 0%, rgba(252,251,249,0.78) 52%, #FCFBF9 100%);
+      z-index: 0; pointer-events: none;
+    }
+    .hero-short::after { top: 44px; height: 134px; }
+    .hero-fg { position: relative; z-index: 1; }
+
+    .h-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 68px; }
+    .h-top-short { margin-bottom: 34px; }
+
+    .crest {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.90); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px 10px 3px 3px;
+      box-shadow: 0 3px 10px rgba(42, 68, 112, 0.08);
+    }
+    .crest img { width: 18px; height: 18px; border-radius: 50%; object-fit: cover; }
+    .crest span { font-size: 9px; font-weight: 800; letter-spacing: 0.08em; color: var(--ink); }
+
+    .h-right { display: flex; align-items: center; gap: 6px; }
+    .pill-mint {
+      font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: var(--mint-bg); color: var(--mint); border: 1px solid var(--mint-bd);
+    }
+    .pill-sky {
+      font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: var(--sky-bg); color: #2D62B5; border: 1px solid var(--sky-bd);
+    }
+    .pill-lilac {
+      font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: var(--lilac-bg); color: #564FA6; border: 1px solid var(--lilac-bd);
+    }
+    .pill-gold {
+      font-size: 10px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+      background: var(--gold-bg); color: var(--gold); border: 1px solid var(--gold-bd);
+    }
+
+    .mini-av {
+      width: 28px; height: 28px; border-radius: 50%; object-fit: cover;
+      border: 1.5px solid #E5D4A8; box-shadow: 0 3px 8px var(--shadow);
+    }
+
+    .eyebrow {
+      font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic;
+      font-size: 13px; font-weight: 700; color: var(--gold);
+    }
+    .h-title { font-family: 'Prompt', sans-serif; font-size: 19px; font-weight: 700; color: var(--ink); line-height: 1.24; }
+    .h-sub { font-size: 11px; color: var(--ink-soft); margin-top: 2px; }
+
+    .body { padding: 4px 15px 14px; display: flex; flex-direction: column; gap: 11px; position: relative; z-index: 2; }
+
+    /* Prism Silk Cards */
+    .p-vault {
+      background: linear-gradient(135deg, #EEF6FF 0%, #F7F3FF 40%, #EFFAF6 74%, #FFFBF0 100%);
+      border: 1px solid #DCE5F4;
+      border-radius: 20px;
+      padding: 14px;
+      box-shadow: 0 8px 24px var(--shadow);
+    }
+    .p-card {
+      background: rgba(255, 255, 255, 0.94);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 12px 13px;
+      box-shadow: 0 6px 18px var(--shadow);
+    }
+
+    .row-hd { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 8px; }
+    .row-hd b { font-family: 'Prompt', sans-serif; font-size: 12.5px; color: var(--ink); }
+
+    .v-split { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .v-lbl { font-size: 10px; color: var(--muted); font-weight: 600; }
+    .v-big { font-family: 'Prompt', sans-serif; font-size: 24px; font-weight: 700; color: #2E5CA8; line-height: 1.12; margin-top: 1px; }
+    .v-med { font-size: 13.5px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+    .v-sub { font-size: 10px; color: var(--mint); font-weight: 600; margin-top: 1px; }
+    .v-sep { width: 1px; height: 34px; background: #DCE5F2; }
+
+    .prog { height: 6px; border-radius: 999px; background: #EAEFF6; overflow: hidden; margin-top: 9px; }
+    .prog i { display: block; height: 100%; width: 72%; border-radius: 999px; background: var(--bar); }
+
+    /* Soft Pill Action Row (3 compact buttons) */
+    .act-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px; }
+    .act-btn {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      height: 34px; border-radius: 11px; font-size: 10.5px; font-weight: 700;
+      background: rgba(255,255,255,0.92); color: var(--ink); border: 1px solid #DCE5F4;
+      text-decoration: none;
+    }
+    .act-btn.primary {
+      background: var(--cta); color: #FFFFFF; border-color: transparent;
+      box-shadow: 0 5px 14px rgba(94, 136, 224, 0.22);
+    }
+
+    .cta-full {
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      width: 100%; height: 37px; border-radius: 12px; margin-top: 10px;
+      font-size: 11.5px; font-weight: 700; text-decoration: none;
+      background: var(--cta); color: #FFFFFF;
+      box-shadow: 0 6px 16px rgba(94, 136, 224, 0.22);
+    }
+
+    /* Next Class Row */
+    .sc-row { display: flex; align-items: center; gap: 10px; }
+    .sc-date {
+      width: 44px; height: 46px; border-radius: 13px; flex-shrink: 0;
+      background: linear-gradient(140deg, #EEF5FF, #F4F0FF);
+      border: 1px solid #D9E2F8; color: #3D559E;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+    }
+    .sc-date b { font-size: 15px; line-height: 1; }
+    .sc-date small { font-size: 9px; margin-top: 1px; opacity: 0.85; }
+    .sc-txt { flex: 1; min-width: 0; }
+    .sc-txt .t { font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sc-txt .s { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .join-pill {
+      font-size: 10px; font-weight: 700; padding: 6px 10px; border-radius: 10px;
+      background: var(--sky-bg); color: #2D62B5; border: 1px solid var(--sky-bd); flex-shrink: 0;
+    }
+
+    /* Serine AI Whisper Bar */
+    .ai-whisper {
+      display: flex; align-items: center; gap: 10px;
+      background: linear-gradient(135deg, #FFFFFF 0%, #F7F4FF 100%);
+      border: 1px solid var(--lilac-bd);
+      border-radius: 18px; padding: 10px 12px;
+      box-shadow: 0 6px 18px var(--shadow);
+    }
+    .orb-sm {
+      width: 36px; height: 36px; border-radius: 50%; padding: 2px; flex-shrink: 0;
+      background: var(--orb);
+    }
+    .orb-sm img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 1.5px solid #FFF; display: block; }
+    .ai-chips { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+    .ai-chip {
+      font-size: 10px; font-weight: 600; padding: 4px 9px; border-radius: 999px;
+      background: #FFFFFF; border: 1px solid #DFEAFA; color: #39558A;
+    }
+
+    /* 2x2 Illustrated Glass Bento (Layout A) */
+    .bento-2x2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .art-tile {
+      position: relative; height: 92px; border-radius: 16px; overflow: hidden;
+      border: 1px solid #DFE7F4; box-shadow: 0 6px 16px var(--shadow);
+    }
+    .art-tile img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .art-tile::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(32,52,92,0.06) 0%, rgba(28,46,84,0.74) 100%);
+    }
+    .art-tile-fg { position: absolute; left: 10px; right: 10px; bottom: 8px; z-index: 2; color: #FFFFFF; }
+    .art-tile-fg b { display: block; font-size: 11.5px; line-height: 1.2; }
+    .art-tile-fg span { display: block; font-size: 9.5px; color: #E8F2FF; margin-top: 1px; }
+
+    /* Layout B: Bento Ring + Mini Tiles */
+    .bento-top { display: grid; grid-template-columns: 1.12fr 1fr; gap: 9px; }
+    .ring-card {
+      background: linear-gradient(145deg, #EEF6FF 0%, #F7F3FF 52%, #EFFAF6 100%);
+      border: 1px solid #DCE5F4; border-radius: 20px; padding: 12px;
+      display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: center;
+      box-shadow: 0 8px 20px var(--shadow);
+    }
+    .ring-svg { width: 82px; height: 82px; }
+    .ring-val { font-family: 'Prompt', sans-serif; font-size: 17px; font-weight: 700; color: #2D5CA8; margin-top: 5px; }
+    .ring-sub { font-size: 9.5px; color: var(--muted); }
+    .mini-stack { display: flex; flex-direction: column; gap: 9px; }
+    .mini-box {
+      flex: 1; border-radius: 16px; padding: 10px 11px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.94);
+      display: flex; flex-direction: column; justify-content: space-between;
+      box-shadow: 0 5px 14px var(--shadow);
+    }
+    .mini-box.lilac { background: linear-gradient(140deg, #FFFFFF, #F5F2FF); border-color: var(--lilac-bd); }
+    .mini-box.mint  { background: linear-gradient(140deg, #FFFFFF, #EFFAF6); border-color: var(--mint-bd); }
+    .mini-box .k { font-size: 9.5px; font-weight: 700; color: var(--muted); }
+    .mini-box .v { font-family: 'Prompt', sans-serif; font-size: 15px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+    .mini-box .s { font-size: 9.5px; color: var(--ink-soft); }
+
+    /* Layout B: 4-Icon Quick Control Dock */
+    .quick-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .q-tile {
+      background: rgba(255,255,255,0.94); border: 1px solid var(--border);
+      border-radius: 15px; padding: 9px 4px; text-align: center;
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      box-shadow: 0 4px 12px var(--shadow);
+    }
+    .q-ico {
+      width: 30px; height: 30px; border-radius: 10px;
+      display: grid; place-items: center;
+    }
+    .q-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+    .q-ico.sky   { background: var(--sky-bg); color: #366CC4; }
+    .q-ico.lilac { background: var(--lilac-bg); color: #6158B8; }
+    .q-ico.mint  { background: var(--mint-bg); color: #26796E; }
+    .q-ico.gold  { background: var(--gold-bg); color: #9A7835; }
+    .q-tile span { font-size: 9.5px; font-weight: 700; color: var(--ink); }
+
+    /* Layout C: Calm Companion Flow */
+    .whisper-quote {
+      background: rgba(255,255,255,0.90); border: 1px solid #E3EBF6;
+      border-left: 3px solid #7C92EA; border-radius: 14px;
+      padding: 9px 11px; font-size: 11px; color: var(--ink-soft); line-height: 1.5;
+      margin-top: 8px;
+    }
+    .balance-strip {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: linear-gradient(90deg, #EEF6FF 0%, #F5F2FF 52%, #EFFAF6 100%);
+      border: 1px solid #DCE5F4; border-radius: 15px; padding: 10px 12px;
+    }
+    .flow-hero {
+      background: rgba(255,255,255,0.96); border: 1.5px solid #D6E3F7;
+      border-radius: 20px; padding: 14px;
+      box-shadow: 0 10px 26px var(--shadow);
+    }
+    .pair-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+    .disc-card {
+      border-radius: 17px; padding: 12px; border: 1px solid var(--border);
+      display: flex; flex-direction: column; gap: 5px;
+      box-shadow: 0 6px 16px var(--shadow);
+    }
+    .disc-card.c-lilac { background: linear-gradient(145deg, #FFFFFF, #F5F2FF); border-color: var(--lilac-bd); }
+    .disc-card.c-mint  { background: linear-gradient(145deg, #FFFFFF, #EFFAF6); border-color: var(--mint-bd); }
+    .disc-card b { font-family: 'Prompt', sans-serif; font-size: 12px; color: var(--ink); }
+    .disc-card p { font-size: 10px; color: var(--ink-soft); line-height: 1.42; }
+
+    .util-rail { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding: 2px 0; }
+    .util-rail::-webkit-scrollbar { display: none; }
+    .util-pill {
+      white-space: nowrap; font-size: 10.5px; font-weight: 700; color: var(--ink);
+      background: rgba(255,255,255,0.94); border: 1px solid var(--border);
+      padding: 7px 11px; border-radius: 999px;
+    }
+
+    /* Bottom Dock */
+    .dock {
+      position: absolute; left: 10px; right: 10px; bottom: 10px; height: 56px;
+      background: rgba(255,255,255,0.96); border: 1px solid var(--border);
+      border-radius: 22px; box-shadow: 0 10px 26px var(--shadow);
+      display: grid; grid-template-columns: repeat(5, 1fr); align-items: center;
+      padding: 0 4px; z-index: 10;
+    }
+    .d-it {
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 9px; font-weight: 700; color: #8A9BB5;
+    }
+    .d-it svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .d-it.active { color: #366CC4; }
+    .d-orb-w { display: flex; flex-direction: column; align-items: center; margin-top: -19px; }
+    .d-orb {
+      width: 44px; height: 44px; border-radius: 50%; padding: 2.5px;
+      background: var(--orb); box-shadow: 0 7px 16px rgba(90, 128, 210, 0.22);
+    }
+    .d-orb img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 1.5px solid #FFF; display: block; }
+    .d-orb-l { font-size: 8.5px; font-weight: 700; color: var(--gold); margin-top: 2px; }
+
+    .footer-tip {
+      margin-top: 22px; background: rgba(255,255,255,0.92);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 14px 18px; font-size: 12.5px; color: var(--ink-soft);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+    }
+    .footer-tip strong { color: var(--ink); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">
+        <img src="/assets/icon-192.png" alt="AreWarin" />
+        <div>
+          <h1>ดีไซน์หน้าแรกใหม่ (Home Redesign Studio · ✦ Celestial Prism Silk)</h1>
+          <p>เลือกโครงสร้างหน้าแรกที่ลงตัวที่สุด 3 สไตล์ ในโทนผสาน 4 สีที่เลือกไว้ — สลับโหมดรายชั่วโมง/รายคอร์สได้ด้านขวา</p>
+        </div>
+      </div>
+      <div class="mode-switch">
+        <button class="mode-btn active" data-stu="hourly">⏱ โหมดรายชั่วโมง</button>
+        <button class="mode-btn" data-stu="package">📦 โหมดรายคอร์ส</button>
+      </div>
+    </div>
+
+    <!-- ===========================================================
+         FEATURED: A x B FUSION (SANCTUARY BENTO) — BOTH MODES LIVE
+         =========================================================== -->
+    <div class="fusion-stage">
+      <div class="fusion-top">
+        <div>
+          <span class="fusion-badge">✦ ผสาน A + B · Sanctuary Bento (แนะนำใหม่ล่าสุด)</span>
+          <h2>หน้าแรกแบบผสาน A × B — โปร่งคลีนแต่ครบจบในจอเดียว</h2>
+          <p>ดึงความละมุนโล่งสบายตา + แถบ Serine AI + กริดภาพ 2×2 จาก <b>แบบ A</b> มาผสานกับ <b>วงแหวน Prism Ring + การ์ด Bento 2 ช่อง + ปุ่มลัด 4 ไอคอนสไตล์ iOS</b> จาก <b>แบบ B</b> — เทียบให้ดูทั้ง <b>รายชั่วโมง</b> และ <b>รายคอร์ส</b> คู่กันเลยครับ</p>
+        </div>
+        <div class="recipe-pills">
+          <span class="r-pill from-a"><b>จาก A:</b> Hero เมฆฟ้าละมุน</span>
+          <span class="r-pill from-b"><b>จาก B:</b> วงแหวน Prism + Bento 2 ช่อง</span>
+          <span class="r-pill from-b"><b>จาก B:</b> ปุ่มลัด 4 ไอคอน iOS</span>
+          <span class="r-pill from-a"><b>จาก A:</b> Serine AI ✦ Live + 2×2 ภาพ</span>
+        </div>
+      </div>
+
+      <div class="fusion-grid">
+        <!-- FUSION PHONE 1: HOURLY STUDENT -->
+        <div class="col">
+          <div class="col-hd"><strong>✦ A × B · โหมดรายชั่วโมง</strong><span>⏱ ทบยอดจนชำระ</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="hero hero-ab">
+                <img class="hero-img" src="/assets/card-art-vellum.jpg" alt="" />
+                <div class="hero-fg">
+                  <div class="h-top h-top-ab">
+                    <div class="crest"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                    <div class="h-right">
+                      <span class="pill-mint">⏱ รายชั่วโมง</span>
+                      <img class="mini-av" src="/assets/serine-avatar.jpg" alt="" />
+                    </div>
+                  </div>
+                  <div class="eyebrow">✦ Good Evening, Scholar</div>
+                  <div class="h-title">สวัสดีครับ น้องมะนาว</div>
+                  <div class="h-sub">โอลิมปิกวิชาการ · เรียนสบายๆ ไปทีละก้าว</div>
+                </div>
+              </div>
+
+              <div class="body">
+                <!-- Smart Prism Bento Hero (From B, Airy like A) -->
+                <div class="bento-top">
+                  <div class="ring-card">
+                    <svg class="ring-svg" viewBox="0 0 100 100">
+                      <defs>
+                        <linearGradient id="abRingH" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#65A7F4"/>
+                          <stop offset="48%" stop-color="#9E94F0"/>
+                          <stop offset="100%" stop-color="#58BBA8"/>
+                        </linearGradient>
+                      </defs>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="#E5ECF5" stroke-width="7.5"/>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="url(#abRingH)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="72" transform="rotate(-90 50 50)"/>
+                      <text x="50" y="48" text-anchor="middle" font-size="15.5" font-weight="700" fill="#253858">3.5 ชม.</text>
+                      <text x="50" y="62" text-anchor="middle" font-size="8.8" font-weight="600" fill="#7688A6">ทบรอชำระ</text>
+                    </svg>
+                    <div class="ring-val">฿1,575</div>
+                    <div class="ring-sub">฿450/ชม. · รวม 12.5 ชม.</div>
+                    <span class="ring-mini-pill">ชำระแล้ว 9 ชม. ✓</span>
+                  </div>
+
+                  <div class="mini-stack">
+                    <div class="mini-box lilac">
+                      <div class="k">🧭 ค้นหาตัวตน AI</div>
+                      <div class="v">เช็กคณะที่ใช่</div>
+                      <div class="s">เข็มทิศ 2.0 · 30 วิ ›</div>
+                    </div>
+                    <div class="mini-box mint">
+                      <div class="k">⏱ โฟกัสวันนี้</div>
+                      <div class="v">25 นาที</div>
+                      <div class="s">▶ เริ่มจับเวลาอ่าน ›</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4-Icon Quick Control Dock (From B) -->
+                <div class="quick-4">
+                  <div class="q-tile highlight"><div class="q-ico gold"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg></div><span>จ่ายยอดทบ</span></div>
+                  <div class="q-tile"><div class="q-ico sky"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h7v7h-7z"/></svg></div><span>QR บัตร</span></div>
+                  <div class="q-tile"><div class="q-ico lilac"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div><span>ชีท &amp; โจทย์</span></div>
+                  <div class="q-tile"><div class="q-ico mint"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div><span>แจ้งลา</span></div>
+                </div>
+
+                <!-- Next Class (From A & B) -->
+                <div class="p-card">
+                  <div class="row-hd"><b>คลาสเรียนถัดไป</b><span class="pill-sky">พรุ่งนี้</span></div>
+                  <div class="sc-row">
+                    <div class="sc-date"><b>8</b><small>ธ.ค.</small></div>
+                    <div class="sc-txt"><div class="t">พันธุศาสตร์และเทคโนโลยีดีเอ็นเอ</div><div class="s">18:00–19:30 น. · Google Meet</div></div>
+                    <span class="join-pill">เข้าเรียน ↗</span>
+                  </div>
+                </div>
+
+                <!-- Serine AI Whisper Bar (From A) -->
+                <div class="ai-whisper">
+                  <div class="orb-sm"><img src="/assets/serine-avatar.jpg" alt="" /></div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:6px;"><b style="font-size:12px;">Serine AI</b><span class="pill-mint" style="padding:1px 7px;font-size:9px;">✦ Live</span></div>
+                    <div style="font-size:10px;color:var(--muted);">ถามโจทย์ แนบรูป หรือจัดแผนอ่าน 7 วัน</div>
+                  </div>
+                  <span style="color:var(--sky);font-size:18px;">›</span>
+                </div>
+
+                <!-- 2x2 Illustrated Glass Bento (From A — Zero Duplicates!) -->
+                <div class="bento-2x2">
+                  <div class="art-tile"><img src="/assets/bio-daily-cover.jpg" alt="" /><div class="art-tile-fg"><b>ชีวะรายวัน</b><span>อ่าน 1 น. · +15 ★</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-exam.jpg" alt="" /><div class="art-tile-fg"><b>สนามสอบ A-Level</b><span>แยกบท · จับเวลา</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-video.jpg" alt="" /><div class="art-tile-fg"><b>คอร์สคลิป HD</b><span>ทบทวน + ชีท PDF</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-mistake.jpg" alt="" /><div class="art-tile-fg"><b>สมุดข้อผิดพลาด</b><span>ทวนจุดอ่อนอัตโนมัติ</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it active"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>รายชั่วโมง (Hourly):</b> วงแหวนโชว์ยอดทบ <b>3.5 ชม. / ฿1,575</b> + เรทส่วนตัว <b>฿450/ชม.</b> ปุ่มลัดช่องแรกเป็น <b>จ่ายยอดทบ</b> กดจ่ายจบได้ทันที</div>
+        </div>
+
+        <!-- FUSION PHONE 2: PACKAGE STUDENT -->
+        <div class="col">
+          <div class="col-hd"><strong>✦ A × B · โหมดรายคอร์ส</strong><span>📦 แพ็กเกจชั่วโมง</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="hero hero-ab">
+                <img class="hero-img" src="/assets/card-art-vellum.jpg" alt="" />
+                <div class="hero-fg">
+                  <div class="h-top h-top-ab">
+                    <div class="crest"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                    <div class="h-right">
+                      <span class="pill-sky">📦 รายคอร์ส</span>
+                      <img class="mini-av" src="/assets/serine-avatar.jpg" alt="" />
+                    </div>
+                  </div>
+                  <div class="eyebrow">✦ Good Evening, Scholar</div>
+                  <div class="h-title">สวัสดีครับ น้องมิ้นต์</div>
+                  <div class="h-sub">ชีววิทยา A-Level · แพ็กเกจ 20 ชั่วโมง</div>
+                </div>
+              </div>
+
+              <div class="body">
+                <!-- Smart Prism Bento Hero (Package Adaptive) -->
+                <div class="bento-top">
+                  <div class="ring-card">
+                    <svg class="ring-svg" viewBox="0 0 100 100">
+                      <defs>
+                        <linearGradient id="abRingP" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#65A7F4"/>
+                          <stop offset="48%" stop-color="#9E94F0"/>
+                          <stop offset="100%" stop-color="#58BBA8"/>
+                        </linearGradient>
+                      </defs>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="#E5ECF5" stroke-width="7.5"/>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="url(#abRingP)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="69" transform="rotate(-90 50 50)"/>
+                      <text x="50" y="48" text-anchor="middle" font-size="16" font-weight="700" fill="#253858">72.5%</text>
+                      <text x="50" y="62" text-anchor="middle" font-size="8.8" font-weight="600" fill="#7688A6">คงเหลือ</text>
+                    </svg>
+                    <div class="ring-val">14.5 ชม.</div>
+                    <div class="ring-sub">แพ็กเกจ 20 ชม. · ใช้ไป 5.5</div>
+                    <span class="ring-mini-pill">กำลังเรียน ✓</span>
+                  </div>
+
+                  <div class="mini-stack">
+                    <div class="mini-box lilac">
+                      <div class="k">🧭 ค้นหาตัวตน AI</div>
+                      <div class="v">เช็กคณะที่ใช่</div>
+                      <div class="s">เข็มทิศ 2.0 · 30 วิ ›</div>
+                    </div>
+                    <div class="mini-box mint">
+                      <div class="k">⏱ โฟกัสวันนี้</div>
+                      <div class="v">25 นาที</div>
+                      <div class="s">▶ เริ่มจับเวลาอ่าน ›</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4-Icon Quick Control Dock (Package Adaptive) -->
+                <div class="quick-4">
+                  <div class="q-tile highlight"><div class="q-ico sky"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h7v7h-7z"/></svg></div><span>QR บัตร</span></div>
+                  <div class="q-tile"><div class="q-ico lilac"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div><span>ชีท &amp; โจทย์</span></div>
+                  <div class="q-tile"><div class="q-ico gold"><svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg></div><span>ใบเสร็จ</span></div>
+                  <div class="q-tile"><div class="q-ico mint"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div><span>แจ้งลา</span></div>
+                </div>
+
+                <!-- Next Class -->
+                <div class="p-card">
+                  <div class="row-hd"><b>คลาสเรียนถัดไป</b><span class="pill-sky">พรุ่งนี้</span></div>
+                  <div class="sc-row">
+                    <div class="sc-date"><b>8</b><small>ธ.ค.</small></div>
+                    <div class="sc-txt"><div class="t">ชีววิทยา A-Level · ระบบภูมิคุ้มกัน</div><div class="s">19:30–21:00 น. · Google Meet</div></div>
+                    <span class="join-pill">เข้าเรียน ↗</span>
+                  </div>
+                </div>
+
+                <!-- Serine AI Whisper Bar -->
+                <div class="ai-whisper">
+                  <div class="orb-sm"><img src="/assets/serine-avatar.jpg" alt="" /></div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:6px;"><b style="font-size:12px;">Serine AI</b><span class="pill-mint" style="padding:1px 7px;font-size:9px;">✦ Live</span></div>
+                    <div style="font-size:10px;color:var(--muted);">ถามโจทย์ แนบรูป หรือจัดแผนอ่าน 7 วัน</div>
+                  </div>
+                  <span style="color:var(--sky);font-size:18px;">›</span>
+                </div>
+
+                <!-- 2x2 Illustrated Glass Bento -->
+                <div class="bento-2x2">
+                  <div class="art-tile"><img src="/assets/bio-daily-cover.jpg" alt="" /><div class="art-tile-fg"><b>ชีวะรายวัน</b><span>อ่าน 1 น. · +15 ★</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-exam.jpg" alt="" /><div class="art-tile-fg"><b>สนามสอบ A-Level</b><span>แยกบท · จับเวลา</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-video.jpg" alt="" /><div class="art-tile-fg"><b>คอร์สคลิป HD</b><span>ทบทวน + ชีท PDF</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-mistake.jpg" alt="" /><div class="art-tile-fg"><b>สมุดข้อผิดพลาด</b><span>ทวนจุดอ่อนอัตโนมัติ</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it active"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>รายคอร์ส (Package):</b> วงแหวนปรับเป็น <b>72.5% คงเหลือ (14.5/20 ชม.)</b> อัตโนมัติ ปุ่มลัดปรับเป็น <b>QR บัตร · ชีท &amp; โจทย์ · ใบเสร็จ · แจ้งลา</b></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="sec-head">
+      <div>
+        <div class="kicker">เปรียบเทียบต้นฉบับ 3 สไตล์เดิม (ด้านล่าง)</div>
+        <div class="sec-title">A · Sanctuary · B · Bento Dashboard · C · Companion</div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="grid-3">
+        <!-- =======================================================
+             LAYOUT A: SANCTUARY EDITORIAL (Clean, Airy, Calm)
+             ======================================================= -->
+        <div class="col">
+          <div class="col-hd"><strong>A · Sanctuary โปร่งคลีน ☁️</strong><span>แนะนำ ✨</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="hero">
+                <img class="hero-img" src="/assets/card-art-vellum.jpg" alt="" />
+                <div class="hero-fg">
+                  <div class="h-top">
+                    <div class="crest"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                    <div class="h-right">
+                      <span class="pill-mint js-mode-txt">⏱ รายชั่วโมง</span>
+                      <img class="mini-av" src="/assets/serine-avatar.jpg" alt="" />
+                    </div>
+                  </div>
+                  <div class="eyebrow">✦ Good Evening, Scholar</div>
+                  <div class="h-title">สวัสดีครับ <span class="js-name">น้องมะนาว</span></div>
+                  <div class="h-sub js-sub">โอลิมปิกวิชาการ · เรียนสบายๆ ไปทีละก้าว</div>
+                </div>
+              </div>
+
+              <div class="body">
+                <!-- Clean Prism Vault -->
+                <div class="p-vault">
+                  <div class="row-hd">
+                    <b class="js-v-title">สรุปชั่วโมง &amp; ยอดทบ</b>
+                    <span class="pill-gold js-v-tag">฿450 / ชม.</span>
+                  </div>
+                  <div class="v-split js-h">
+                    <div><div class="v-lbl">ยอดทบรอชำระ (3.5 ชม.)</div><div class="v-big">฿1,575</div></div>
+                    <div class="v-sep"></div>
+                    <div style="text-align:right;"><div class="v-lbl">เรียนรวมทั้งหมด</div><div class="v-med">12.5 ชม.</div><div class="v-sub">ชำระแล้ว 9 ชม. ✓</div></div>
+                  </div>
+                  <div class="v-split js-p hidden">
+                    <div><div class="v-lbl">ชั่วโมงคงเหลือ</div><div class="v-big">14.5 ชม.</div></div>
+                    <div class="v-sep"></div>
+                    <div style="text-align:right;"><div class="v-lbl">แพ็กเกจทั้งหมด</div><div class="v-med">20 ชม.</div><div class="v-sub">คงเหลือ 72.5% ✓</div></div>
+                  </div>
+                  <div class="prog"><i></i></div>
+                  <div class="act-3">
+                    <a class="act-btn primary js-primary-act" href="javascript:void(0)">จ่ายยอดทบ</a>
+                    <a class="act-btn" href="javascript:void(0)">QR บัตร</a>
+                    <a class="act-btn" href="javascript:void(0)">แจ้งลา</a>
+                  </div>
+                </div>
+
+                <!-- Next Class -->
+                <div class="p-card">
+                  <div class="row-hd"><b>คลาสเรียนถัดไป</b><span class="pill-sky">พรุ่งนี้</span></div>
+                  <div class="sc-row">
+                    <div class="sc-date"><b>8</b><small>ธ.ค.</small></div>
+                    <div class="sc-txt"><div class="t">พันธุศาสตร์และเทคโนโลยีดีเอ็นเอ</div><div class="s">18:00–19:30 น. · Google Meet</div></div>
+                    <span class="join-pill">เข้าเรียน ↗</span>
+                  </div>
+                </div>
+
+                <!-- Serine AI Whisper -->
+                <div class="ai-whisper">
+                  <div class="orb-sm"><img src="/assets/serine-avatar.jpg" alt="" /></div>
+                  <div style="flex:1;min-width:0;">
+                    <div style="display:flex;align-items:center;gap:6px;"><b style="font-size:12px;">Serine AI</b><span class="pill-mint" style="padding:1px 7px;font-size:9px;">✦ Live</span></div>
+                    <div style="font-size:10px;color:var(--muted);">ถามโจทย์ แนบรูป หรือจัดแผนอ่าน 7 วัน</div>
+                  </div>
+                  <span style="color:var(--sky);font-size:18px;">›</span>
+                </div>
+
+                <!-- 2x2 Clean Illustrated Bento -->
+                <div class="bento-2x2">
+                  <div class="art-tile"><img src="/assets/bio-daily-cover.jpg" alt="" /><div class="art-tile-fg"><b>ชีวะรายวัน</b><span>อ่าน 1 น. · +15 ★</span></div></div>
+                  <div class="art-tile"><img src="/assets/bento-faculty.jpg" alt="" /><div class="art-tile-fg"><b>ค้นหาตัวเอง AI</b><span>เข็มทิศคณะ 2.0</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-exam.jpg" alt="" /><div class="art-tile-fg"><b>สนามสอบ A-Level</b><span>แยกบท · จับเวลา</span></div></div>
+                  <div class="art-tile"><img src="/assets/spot-video.jpg" alt="" /><div class="art-tile-fg"><b>คอร์สคลิป HD</b><span>ทบทวน + ชีท PDF</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it active"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>จุดเด่น A:</b> โล่ง สบายตา ลำดับสายตาชัดมาก (ยอดเรียน → คลาสถัดไป → AI → 4 ฟีเจอร์หลัก) ไม่ต้องเลื่อนสับสน ใช้งานง่ายทั้งมือถือเล็กและใหญ่</div>
+        </div>
+
+        <!-- =======================================================
+             LAYOUT B: CELESTIAL BENTO DASHBOARD (Smart At-a-Glance)
+             ======================================================= -->
+        <div class="col">
+          <div class="col-hd"><strong>B · Bento Dashboard 🌌</strong><span>ครบจบในจอเดียว</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="hero hero-short">
+                <img class="hero-img" src="/assets/card-art-vellum.jpg" alt="" />
+                <div class="hero-fg">
+                  <div class="h-top h-top-short">
+                    <div class="crest"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                    <div class="h-right">
+                      <span class="pill-mint js-mode-txt">⏱ รายชั่วโมง</span>
+                      <img class="mini-av" src="/assets/serine-avatar.jpg" alt="" />
+                    </div>
+                  </div>
+                  <div class="h-title" style="font-size:18px;">สวัสดีครับ <span class="js-name">น้องมะนาว</span> ✦</div>
+                  <div class="h-sub">พรุ่งนี้ 18:00 น. · พันธุศาสตร์และดีเอ็นเอ</div>
+                </div>
+              </div>
+
+              <div class="body">
+                <!-- 2-Column Smart Bento Hero -->
+                <div class="bento-top">
+                  <div class="ring-card">
+                    <svg class="ring-svg" viewBox="0 0 100 100">
+                      <defs>
+                        <linearGradient id="pRing" x1="0%" y1="0%" x2="100%" y2="100%">
+                          <stop offset="0%" stop-color="#65A7F4"/>
+                          <stop offset="48%" stop-color="#9E94F0"/>
+                          <stop offset="100%" stop-color="#58BBA8"/>
+                        </linearGradient>
+                      </defs>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="#E5ECF5" stroke-width="8"/>
+                      <circle cx="50" cy="50" r="40" fill="none" stroke="url(#pRing)" stroke-width="8" stroke-linecap="round" stroke-dasharray="251" stroke-dashoffset="68" transform="rotate(-90 50 50)"/>
+                      <text x="50" y="48" text-anchor="middle" font-size="16" font-weight="700" fill="#253858" class="js-ring-pct">3.5 ชม.</text>
+                      <text x="50" y="63" text-anchor="middle" font-size="9" font-weight="600" fill="#7688A6" class="js-ring-lbl">ทบรอชำระ</text>
+                    </svg>
+                    <div class="ring-val js-ring-main">฿1,575</div>
+                    <div class="ring-sub js-ring-sub">เรียนรวม 12.5 ชม.</div>
+                  </div>
+
+                  <div class="mini-stack">
+                    <div class="mini-box lilac">
+                      <div class="k">🧭 ค้นหาตัวตน AI</div>
+                      <div class="v">เช็กคณะที่ใช่</div>
+                      <div class="s">เข็มทิศ 2.0 · 30 วิ ›</div>
+                    </div>
+                    <div class="mini-box mint">
+                      <div class="k">⏱ โฟกัสวันนี้</div>
+                      <div class="v">25 นาที</div>
+                      <div class="s">▶ เริ่มจับเวลาอ่าน ›</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- 4-Icon Quick Control Dock -->
+                <div class="quick-4">
+                  <div class="q-tile"><div class="q-ico sky"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h7v7h-7z"/></svg></div><span>QR บัตร</span></div>
+                  <div class="q-tile"><div class="q-ico gold"><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="3"/><path d="M2 10h20"/></svg></div><span class="js-q-pay">จ่ายยอดทบ</span></div>
+                  <div class="q-tile"><div class="q-ico lilac"><svg viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></div><span>ชีท &amp; โจทย์</span></div>
+                  <div class="q-tile"><div class="q-ico mint"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div><span>แจ้งลา</span></div>
+                </div>
+
+                <!-- Next Class + Live AI Card -->
+                <div class="p-card">
+                  <div class="row-hd"><b>คลาสถัดไปของคุณ</b><span class="pill-sky">อีก 1 วัน</span></div>
+                  <div class="sc-row">
+                    <div class="sc-date"><b>8</b><small>ธ.ค.</small></div>
+                    <div class="sc-txt"><div class="t">พันธุศาสตร์และเทคโนโลยีดีเอ็นเอ</div><div class="s">18:00–19:30 น. · เรียนเดี่ยว</div></div>
+                    <span class="join-pill">เข้าเรียน</span>
+                  </div>
+                </div>
+
+                <!-- Serine AI + Bio Daily Bento -->
+                <div class="bento-2x2">
+                  <div class="art-tile" style="height:86px;"><img src="/assets/bio-daily-cover.jpg" alt="" /><div class="art-tile-fg"><b>ชีวะรายวัน</b><span>Telomere · +15 ★</span></div></div>
+                  <div class="art-tile" style="height:86px;"><img src="/assets/spot-exam.jpg" alt="" /><div class="art-tile-fg"><b>สนามสอบจับเวลา</b><span>A-Level 6 บท</span></div></div>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it active"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>จุดเด่น B:</b> เห็นข้อมูลครบทุกมิติในจอแรกโดยแทบไม่ต้องเลื่อน — วงแหวนความคืบหน้าสีพริซึม + ปุ่มลัด 4 ช่องสไตล์ iOS + ค้นหาตัวตน &amp; โฟกัสข้างกัน</div>
+        </div>
+
+        <!-- =======================================================
+             LAYOUT C: STORY-FLOW COMPANION (Zero-Overwhelm Guide)
+             ======================================================= -->
+        <div class="col">
+          <div class="col-hd"><strong>C · Companion เพื่อนคู่ใจ 🌸</strong><span>อบอุ่น นำทางทีละก้าว</span></div>
+          <div class="phone">
+            <div class="scr">
+              <div class="hero">
+                <img class="hero-img" src="/assets/card-art-vellum.jpg" alt="" />
+                <div class="hero-fg">
+                  <div class="h-top">
+                    <div class="crest"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                    <div class="h-right">
+                      <span class="pill-mint js-mode-txt">⏱ รายชั่วโมง</span>
+                      <img class="mini-av" src="/assets/serine-avatar.jpg" alt="" />
+                    </div>
+                  </div>
+                  <div class="eyebrow">✦ Good Evening, Scholar</div>
+                  <div class="h-title">วันนี้ค่อยๆ ไปด้วยกันนะ <span class="js-name">น้องมะนาว</span></div>
+                  <div class="whisper-quote">💬 <b>Serine:</b> "วันนี้ลองทบทวนบทพันธุศาสตร์แค่ 15 นาที เตรียมไว้ก่อนคลาสพรุ่งนี้ก็เก่งขึ้นแล้วครับ ✦"</div>
+                </div>
+              </div>
+
+              <div class="body">
+                <!-- Calm 1-Line Balance Strip -->
+                <div class="balance-strip">
+                  <div>
+                    <div class="v-lbl js-c-lbl">ยอดทบรายชั่วโมง (3.5 ชม.)</div>
+                    <div style="font-family:'Prompt',sans-serif;font-size:17px;font-weight:700;color:#2E5CA8;" class="js-c-val">฿1,575 <span style="font-size:10.5px;color:var(--mint);font-weight:600;">· เรียนรวม 12.5 ชม.</span></div>
+                  </div>
+                  <span class="pill-gold js-c-btn">ดูบิล / QR ›</span>
+                </div>
+
+                <!-- Single Hero Next-Step Card -->
+                <div class="flow-hero">
+                  <div class="row-hd"><b>✦ ก้าวถัดไปของคุณ</b><span class="pill-sky">พรุ่งนี้ 18:00 น.</span></div>
+                  <div class="sc-row">
+                    <div class="sc-date"><b>8</b><small>ธ.ค.</small></div>
+                    <div class="sc-txt"><div class="t">พันธุศาสตร์และเทคโนโลยีดีเอ็นเอ</div><div class="s">โอลิมปิกวิชาการ · เรียนเดี่ยว 1.5 ชม.</div></div>
+                  </div>
+                  <a class="cta-full" href="javascript:void(0)">เข้าห้องเรียน / เตรียมตัวก่อนเรียน ↗</a>
+                </div>
+
+                <!-- 2-Card Discovery Pair -->
+                <div class="pair-2">
+                  <div class="disc-card c-lilac">
+                    <span class="pill-lilac" style="align-self:flex-start;">🧭 AI 2.0</span>
+                    <b>เข็มทิศค้นหาตัวเอง</b>
+                    <p>ปรับจูน 4 มิติ + คุยสถานการณ์จริง หาคณะที่ใช่</p>
+                  </div>
+                  <div class="disc-card c-mint">
+                    <span class="pill-mint" style="align-self:flex-start;">✦ Live AI</span>
+                    <b>ติวกับ Serine AI</b>
+                    <p>ถามโจทย์ ส่งรูปเฉลย หรือสุ่มข้อสอบ A-Level</p>
+                  </div>
+                </div>
+
+                <!-- Gentle Horizontal Utility Pills -->
+                <div class="util-rail">
+                  <span class="util-pill">🧬 ชีวะรายวัน +15★</span>
+                  <span class="util-pill">📝 สนามสอบ</span>
+                  <span class="util-pill">🎬 คลิป HD</span>
+                  <span class="util-pill">📄 ชีทเรียน</span>
+                  <span class="util-pill">🗓 แจ้งลา</span>
+                </div>
+              </div>
+            </div>
+            <div class="dock">
+              <div class="d-it active"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="d-orb-w"><div class="d-orb"><img src="/assets/serine-avatar.jpg" alt="" /></div><span class="d-orb-l">Serine</span></div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/></svg>การเรียน</div>
+              <div class="d-it"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/></svg>บัตร</div>
+            </div>
+          </div>
+          <div class="col-desc"><b>จุดเด่น C:</b> ลดความล้นของข้อมูลให้เหลือน้อยที่สุด โฟกัสแค่ "ก้าวถัดไปวันนี้" + ข้อความให้กำลังใจจาก Serine + คู่การ์ดค้นหาตัวเอง &amp; ติว AI อบอุ่นเหมือนมีพี่เลี้ยงส่วนตัว</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer-tip">
+      <div><strong>เลือกโครงสร้างหน้าแรกแบบ A / B / C</strong> (หรือผสม เช่น หัวแบบ C + การ์ดหลักแบบ A + ปุ่มลัด 4 ช่องแบบ B)</div>
+      <div>เมื่อคุณคอนเฟิร์มหน้าแรกแล้ว ผมจะเปลี่ยนลง [student-portal.js] + [student.css] จริง แล้วค่อยขยับไปหน้าถัดไปทีละหน้าครับ!</div>
+    </div>
+  </div>
+
+  <script>
+    function setStuMode(mode) {
+      const isH = mode === 'hourly';
+      document.querySelectorAll('.js-h').forEach(el => el.classList.toggle('hidden', !isH));
+      document.querySelectorAll('.js-p').forEach(el => el.classList.toggle('hidden', isH));
+      document.querySelectorAll('.js-mode-txt').forEach(el => el.textContent = isH ? '⏱ รายชั่วโมง' : '📦 รายคอร์ส');
+      document.querySelectorAll('.js-name').forEach(el => el.textContent = isH ? 'น้องมะนาว' : 'น้องมิ้นต์');
+      document.querySelectorAll('.js-sub').forEach(el => el.textContent = isH ? 'โอลิมปิกวิชาการ · เรียนสบายๆ ไปทีละก้าว' : 'ชีววิทยา A-Level · แพ็กเกจ 20 ชั่วโมง');
+      document.querySelectorAll('.js-v-title').forEach(el => el.textContent = isH ? 'สรุปชั่วโมง & ยอดทบ' : 'ชั่วโมงเรียนคงเหลือ');
+      document.querySelectorAll('.js-v-tag').forEach(el => el.textContent = isH ? '฿450 / ชม.' : 'กำลังเรียน');
+      document.querySelectorAll('.js-primary-act').forEach(el => el.textContent = isH ? 'จ่ายยอดทบ' : 'ชีทเรียน');
+      document.querySelectorAll('.js-q-pay').forEach(el => el.textContent = isH ? 'จ่ายยอดทบ' : 'ใบเสร็จ');
+      document.querySelectorAll('.js-ring-pct').forEach(el => el.textContent = isH ? '3.5 ชม.' : '72.5%');
+      document.querySelectorAll('.js-ring-lbl').forEach(el => el.textContent = isH ? 'ทบรอชำระ' : 'คงเหลือ');
+      document.querySelectorAll('.js-ring-main').forEach(el => el.textContent = isH ? '฿1,575' : '14.5 / 20 ชม.');
+      document.querySelectorAll('.js-ring-sub').forEach(el => el.textContent = isH ? 'เรียนรวม 12.5 ชม.' : 'ใช้ไป 5.5 ชม.');
+      document.querySelectorAll('.js-c-lbl').forEach(el => el.textContent = isH ? 'ยอดทบรายชั่วโมง (3.5 ชม.)' : 'ชั่วโมงคงเหลือ (แพ็กเกจ 20 ชม.)');
+      document.querySelectorAll('.js-c-val').forEach(el => el.innerHTML = isH
+        ? '฿1,575 <span style="font-size:10.5px;color:var(--mint);font-weight:600;">· เรียนรวม 12.5 ชม.</span>'
+        : '14.5 ชม. <span style="font-size:10.5px;color:var(--mint);font-weight:600;">· คงเหลือ 72.5%</span>');
+      document.querySelectorAll('.js-c-btn').forEach(el => el.textContent = isH ? 'ดูบิล / QR ›' : 'ประวัติเรียน ›');
+    }
+
+    document.querySelectorAll('[data-stu]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('[data-stu]').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        setStuMode(btn.getAttribute('data-stu'));
+      });
+    });
+  </script>
+</body>
+</html>

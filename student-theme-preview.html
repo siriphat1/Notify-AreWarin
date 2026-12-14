@@ -1,0 +1,1457 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AreWarin · Student Portal — Celestial Pearl &amp; Champagne Silk</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600;1,700&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --font: 'IBM Plex Sans Thai', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      --font-head: 'Prompt', 'IBM Plex Sans Thai', sans-serif;
+      --font-serif: 'Cormorant Garamond', Georgia, serif;
+
+      /* Celestial Pearl × Sky Azure × Sunlit Champagne Gold */
+      --ink: #0F234B;
+      --ink-soft: #4D6287;
+      --muted: #7C8CA8;
+      --gold: #C89328;
+      --gold-deep: #94620D;
+      --gold-soft: #FDF6E4;
+      --gold-line: #E8D29D;
+      --gold-hair: #F1E3BE;
+      --sky-soft: #EFF6FF;
+      --sky-line: #D6E7FC;
+      --sapphire: #173F9C;
+      --sapphire-deep: #0D2256;
+      --emerald: #0C7C71;
+      --emerald-bg: #EBF9F4;
+      --emerald-line: #B8E7D7;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font);
+      background:
+        radial-gradient(circle at 12% 6%, rgba(140, 198, 255, 0.36), transparent 36%),
+        radial-gradient(circle at 88% 8%, rgba(246, 214, 146, 0.42), transparent 36%),
+        linear-gradient(180deg, #F3F7FE 0%, #FCF9F2 48%, #EEF4FC 100%);
+      color: var(--ink);
+      min-height: 100vh;
+      padding: 22px 16px 68px;
+    }
+
+    .wrap { max-width: 1280px; margin: 0 auto; }
+
+    /* Showcase Topbar */
+    .topbar {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 14px;
+      background: rgba(255, 255, 255, 0.90);
+      border: 1px solid #E6DEC9;
+      border-radius: 22px;
+      padding: 15px 22px;
+      box-shadow: 0 12px 32px rgba(15, 35, 75, 0.06);
+      margin-bottom: 22px;
+    }
+    .brand { display: flex; align-items: center; gap: 13px; }
+    .brand img {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 2px solid var(--gold-line); object-fit: cover;
+      box-shadow: 0 4px 14px rgba(200, 147, 40, 0.24);
+    }
+    .brand h1 { font-family: var(--font-head); font-size: 18px; font-weight: 700; color: var(--ink); letter-spacing: -0.01em; }
+    .brand p { font-size: 12.5px; color: var(--ink-soft); margin-top: 2px; }
+
+    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+    .pill-group {
+      display: inline-flex; gap: 4px; padding: 4px;
+      background: #F4F7FC; border: 1px solid #E1E9F6; border-radius: 13px;
+    }
+    .ctrl-btn {
+      border: 0; background: transparent; color: var(--ink-soft);
+      font-family: var(--font); font-size: 12px; font-weight: 700;
+      padding: 7px 12px; border-radius: 9px; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .ctrl-btn:hover { color: var(--ink); }
+    .ctrl-btn.active {
+      background: linear-gradient(135deg, #1842A4, #0E245C);
+      color: #FDF3D7;
+      box-shadow: 0 4px 12px rgba(18, 42, 102, 0.24);
+    }
+    .ctrl-btn.active-gold {
+      background: linear-gradient(135deg, #CE962C, #9B6811);
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px rgba(176, 120, 22, 0.26);
+    }
+
+    .sec-head {
+      display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+      gap: 10px; margin: 26px 0 14px;
+    }
+    .sec-kicker {
+      font-size: 11px; font-weight: 800; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--gold-deep);
+    }
+    .sec-title { font-family: var(--font-head); font-size: 17px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+    .sec-sub { font-size: 12px; color: var(--ink-soft); }
+
+    /* Showcase Stage */
+    .stage {
+      background:
+        radial-gradient(circle at 20% 0%, rgba(164, 212, 255, 0.36), transparent 45%),
+        radial-gradient(circle at 82% 100%, rgba(244, 212, 146, 0.38), transparent 48%),
+        linear-gradient(180deg, #E5EEF9 0%, #EFE8D8 100%);
+      border: 1px solid #DFD2B4;
+      border-radius: 28px;
+      padding: 24px 18px 28px;
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.65), 0 18px 44px rgba(15, 35, 75, 0.10);
+    }
+
+    .gallery-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 18px;
+      justify-items: center;
+    }
+    @media (max-width: 1200px) { .gallery-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    @media (max-width: 640px)  { .gallery-4 { grid-template-columns: 1fr; } }
+
+    .phone-col { width: 286px; display: flex; flex-direction: column; gap: 9px; }
+    .phone-cap { display: flex; align-items: center; justify-content: space-between; padding: 0 5px; }
+    .phone-cap strong { font-size: 12.5px; color: var(--ink); font-weight: 700; }
+    .phone-cap span {
+      font-size: 10px; font-weight: 700; color: var(--gold-deep);
+      background: rgba(255, 255, 255, 0.88); border: 1px solid var(--gold-line);
+      padding: 2px 8.5px; border-radius: 999px;
+    }
+
+    /* ============================================================
+       MOBILE DEVICE — LUMINOUS CELESTIAL PEARL × CHAMPAGNE GOLD
+       ============================================================ */
+    .phone {
+      width: 286px;
+      height: 626px;
+      border-radius: 34px;
+      background:
+        radial-gradient(circle at 92% 42%, rgba(246, 219, 160, 0.28), transparent 45%),
+        radial-gradient(circle at 8% 78%, rgba(164, 212, 255, 0.24), transparent 48%),
+        linear-gradient(180deg, #FFFFFF 0%, #FDFBF5 46%, #F7F1E2 100%);
+      border: 5px solid #152342;
+      box-shadow: 0 24px 48px rgba(14, 32, 72, 0.22), 0 0 0 1px rgba(235, 206, 140, 0.65);
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .phone-live {
+      width: 348px;
+      height: 706px;
+      border-width: 6px;
+      border-radius: 38px;
+    }
+
+    .screen-scroll {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      padding-bottom: 88px;
+      position: relative;
+      scrollbar-width: none;
+    }
+    .screen-scroll::-webkit-scrollbar { display: none; }
+
+    /* ============================================================
+       HOME FULL-ART CELESTIAL SANCTUARY HEADER
+       ============================================================ */
+    .home-hero {
+      position: relative;
+      padding: 12px 14px 10px;
+      overflow: hidden;
+    }
+    .home-hero-art {
+      position: absolute;
+      top: 0; left: 0; width: 100%; height: 220px;
+      object-fit: cover; object-position: center top;
+      z-index: 0; pointer-events: none;
+    }
+    .home-hero::after {
+      content: "";
+      position: absolute;
+      left: 0; right: 0; top: 84px; height: 138px;
+      background: linear-gradient(180deg,
+        rgba(255, 255, 255, 0) 0%,
+        rgba(255, 254, 250, 0.68) 42%,
+        rgba(253, 251, 245, 0.96) 76%,
+        #FDFBF5 100%);
+      z-index: 0; pointer-events: none;
+    }
+    .hero-fg { position: relative; z-index: 1; }
+
+    .hero-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 82px;
+    }
+
+    .crest-pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid #E7D09A;
+      border-radius: 999px;
+      padding: 2.5px 9px 2.5px 3px;
+      box-shadow: 0 3px 10px rgba(15, 35, 75, 0.12);
+    }
+    .crest-pill img { width: 17px; height: 17px; border-radius: 50%; object-fit: cover; }
+    .crest-pill span { font-size: 8.5px; font-weight: 800; letter-spacing: 0.09em; color: var(--ink); }
+
+    .jewel-tag {
+      font-size: 9px; font-weight: 700;
+      padding: 3.5px 9.5px; border-radius: 999px;
+      border: 1px solid #F0D99C;
+      background: linear-gradient(135deg, #18409D, #0E245C);
+      color: #FDF3D7;
+      box-shadow: 0 4px 10px rgba(15, 35, 75, 0.20);
+    }
+    .jewel-tag-gold {
+      background: linear-gradient(135deg, #CE962C, #9A6710);
+      color: #FFFFFF;
+    }
+    .jewel-tag-em {
+      background: linear-gradient(135deg, #0E8479, #095C54);
+      color: #FFFFFF; border-color: #B9EAD8;
+    }
+
+    .eyebrow {
+      font-family: var(--font-serif);
+      font-style: italic;
+      font-size: 12.5px; font-weight: 700;
+      color: var(--gold-deep);
+      letter-spacing: 0.03em;
+    }
+    .hero-title {
+      font-family: var(--font-head);
+      font-size: 17.5px; font-weight: 700; color: var(--ink);
+      line-height: 1.24; letter-spacing: -0.01em;
+    }
+    .hero-sub { font-size: 10.5px; color: var(--ink-soft); margin-top: 2px; }
+
+    /* ============================================================
+       SUB-PAGE SLEEK SKY-GOLD HEADER (Clean, Airy, Distinct!)
+       ============================================================ */
+    .sub-header {
+      position: relative;
+      padding: 12px 14px 11px;
+      background:
+        radial-gradient(circle at 86% 12%, rgba(244, 212, 140, 0.38), transparent 55%),
+        radial-gradient(circle at 12% 18%, rgba(162, 210, 255, 0.34), transparent 55%),
+        linear-gradient(180deg, #F5F9FF 0%, #FDFBF5 100%);
+      border-bottom: 1px solid var(--gold-hair);
+    }
+    .sub-header-top {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    /* ============================================================
+       SERINE AI CELESTIAL HALO SANCTUARY HEADER (Bespoke!)
+       ============================================================ */
+    .serine-sanctuary {
+      position: relative;
+      padding: 12px 14px 12px;
+      text-align: center;
+      overflow: hidden;
+    }
+    .serine-sanctuary-bg {
+      position: absolute; top: 0; left: 0; width: 100%; height: 158px;
+      object-fit: cover; object-position: center 15%;
+      opacity: 0.32; z-index: 0; pointer-events: none;
+    }
+    .serine-sanctuary::after {
+      content: "";
+      position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(244,249,255,0.45) 0%, rgba(253,251,245,0.92) 72%, #FDFBF5 100%);
+      z-index: 0; pointer-events: none;
+    }
+    .serine-fg { position: relative; z-index: 1; }
+    .halo-medallion {
+      width: 64px; height: 64px;
+      margin: 4px auto 6px;
+      border-radius: 50%;
+      padding: 3px;
+      background: conic-gradient(from 0deg, #E8C778, #FFF4D2, #7BB8FA, #D8A236, #E8C778);
+      box-shadow: 0 0 0 4px rgba(232, 199, 120, 0.22), 0 8px 20px rgba(24, 64, 157, 0.18);
+    }
+    .halo-medallion img {
+      width: 100%; height: 100%; border-radius: 50%; object-fit: cover;
+      border: 2px solid #FFFFFF; display: block;
+    }
+
+    /* Ornamental Star Divider */
+    .star-div {
+      display: flex; align-items: center; gap: 7px;
+      margin: 7px 0 2px;
+    }
+    .star-div::before, .star-div::after {
+      content: ""; flex: 1; height: 1px;
+      background: linear-gradient(90deg, rgba(218,180,98,0.10), #DFC17B, rgba(218,180,98,0.10));
+    }
+    .star-div span { font-size: 8.5px; color: var(--gold); line-height: 1; }
+
+    /* Body Stack */
+    .stack {
+      padding: 10px 13px 12px;
+      display: flex; flex-direction: column; gap: 10px;
+      position: relative; z-index: 2;
+    }
+
+    /* ============================================================
+       LUMINOUS PEARL-SILK CARDS + ROYAL SAPPHIRE VAULT OPTION
+       ============================================================ */
+    .p-card {
+      background: linear-gradient(180deg, #FFFFFF 0%, #FFFDF8 100%);
+      border: 1px solid var(--gold-line);
+      border-radius: 18px;
+      padding: 12px 13px;
+      box-shadow: inset 0 1px 0 #FFFFFF, 0 8px 22px rgba(18, 42, 98, 0.065);
+      position: relative;
+    }
+
+    /* Royal Sapphire Hero Vault Accent (toggled by accent switcher!) */
+    .accent-royal .vault-hero {
+      background:
+        radial-gradient(circle at 88% 12%, rgba(238, 198, 110, 0.24), transparent 46%),
+        radial-gradient(circle at 12% 90%, rgba(92, 162, 255, 0.22), transparent 50%),
+        linear-gradient(145deg, #16398C 0%, #0E2358 60%, #142E6D 100%);
+      border: 1px solid #DFBE74;
+      color: #FFFFFF;
+      box-shadow: 0 14px 28px rgba(14, 34, 84, 0.24);
+    }
+    .accent-royal .vault-hero .card-hd-t { color: #FFFFFF; }
+    .accent-royal .vault-hero .chip-gold {
+      background: rgba(246, 218, 148, 0.18);
+      border-color: rgba(246, 218, 148, 0.48);
+      color: #FCE3A1;
+    }
+    .accent-royal .vault-hero .v-lbl { color: #B4CBEE; }
+    .accent-royal .vault-hero .v-big { color: #FCE198; }
+    .accent-royal .vault-hero .v-big-blue { color: #9ED2FF; }
+    .accent-royal .vault-hero .v-med { color: #FFFFFF; }
+    .accent-royal .vault-hero .v-sub { color: #C5D9F8; }
+    .accent-royal .vault-hero .v-line { background: rgba(236, 200, 118, 0.35); }
+    .accent-royal .vault-hero .p-meta { color: #C8DCFA; }
+    .accent-royal .vault-hero .p-track { background: rgba(255, 255, 255, 0.18); }
+    .accent-royal .vault-hero .p-fill { background: linear-gradient(90deg, #7AC3FF, #F5CE72); }
+    .accent-royal .vault-hero .qr-strip { border-top-color: rgba(236, 200, 118, 0.35); }
+    .accent-royal .vault-hero .qr-meta .a { color: #FFFFFF; }
+    .accent-royal .vault-hero .qr-meta .b { color: #C5D9F8; }
+    .accent-royal .vault-hero .qr-meta .c { color: #FCE198; }
+    .accent-royal .vault-hero .j-btn-main {
+      background: linear-gradient(135deg, #E8BD5D, #BE8722);
+      color: #0E214D; border-color: #FFF0C4;
+    }
+
+    .card-hd {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 6px; margin-bottom: 8px;
+    }
+    .card-hd-t { font-family: var(--font-head); font-size: 12.5px; font-weight: 700; color: var(--ink); }
+
+    .chip-gold {
+      font-size: 9.5px; font-weight: 700;
+      color: var(--gold-deep);
+      background: var(--gold-soft);
+      border: 1px solid var(--gold-line);
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .chip-sky {
+      font-size: 9.5px; font-weight: 700;
+      color: var(--sapphire);
+      background: var(--sky-soft);
+      border: 1px solid var(--sky-line);
+      padding: 2px 8px; border-radius: 999px;
+    }
+    .chip-em {
+      font-size: 9.5px; font-weight: 700;
+      color: var(--emerald);
+      background: var(--emerald-bg);
+      border: 1px solid var(--emerald-line);
+      padding: 2px 8px; border-radius: 999px;
+    }
+
+    /* Vault Balance Metrics */
+    .v-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .v-lbl { font-size: 9.5px; font-weight: 600; color: var(--muted); }
+    .v-big { font-family: var(--font-head); font-size: 22px; font-weight: 700; color: var(--gold-deep); line-height: 1.12; margin-top: 1px; }
+    .v-big-blue { color: var(--sapphire); }
+    .v-med { font-size: 13px; font-weight: 700; color: var(--ink); margin-top: 2px; }
+    .v-sub { font-size: 9.5px; color: var(--ink-soft); margin-top: 1px; }
+    .v-line { width: 1px; height: 32px; background: var(--gold-line); flex-shrink: 0; }
+
+    /* Progress Bar */
+    .p-meta { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; color: var(--ink-soft); margin-top: 8px; margin-bottom: 4px; }
+    .p-track { height: 6px; border-radius: 999px; background: #ECE5D3; overflow: hidden; }
+    .p-fill { height: 100%; width: 72.5%; border-radius: 999px; background: linear-gradient(90deg, #1E50D6, #D49D30); }
+
+    /* Jewel Pill CTA Buttons */
+    .j-btn {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      width: 100%; height: 35px; border-radius: 11px;
+      font-family: var(--font); font-size: 11px; font-weight: 700;
+      text-decoration: none; cursor: pointer;
+      border: 1px solid #E5C67E;
+      background: linear-gradient(135deg, #1842A4 0%, #0E245C 100%);
+      color: #FDF3D7;
+      box-shadow: 0 5px 14px rgba(18, 42, 102, 0.22);
+      margin-top: 9px;
+    }
+    .j-btn-gold {
+      background: linear-gradient(135deg, #CE962C 0%, #996510 100%);
+      color: #FFFFFF; border-color: #F3DC9E;
+      box-shadow: 0 5px 14px rgba(176, 120, 22, 0.24);
+    }
+    .j-btn-soft {
+      background: #FFFFFF;
+      color: var(--ink); border: 1px solid var(--gold-line);
+      box-shadow: 0 3px 10px rgba(15, 35, 75, 0.05);
+    }
+
+    /* Illustrated Bento Cards (uses REAL artwork assets!) */
+    .bento-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .art-bento {
+      position: relative;
+      height: 82px;
+      border-radius: 15px;
+      overflow: hidden;
+      border: 1px solid var(--gold-line);
+      box-shadow: 0 6px 16px rgba(15, 35, 75, 0.09);
+      cursor: pointer;
+    }
+    .art-bento img {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover;
+    }
+    .art-bento::after {
+      content: ""; position: absolute; inset: 0;
+      background: linear-gradient(180deg, rgba(14,32,74,0.08) 0%, rgba(14,32,74,0.82) 100%);
+    }
+    .art-bento-fg {
+      position: absolute; left: 9px; right: 9px; bottom: 7px; z-index: 2;
+      color: #FFFFFF;
+    }
+    .art-bento-fg b { display: block; font-size: 11px; font-weight: 700; line-height: 1.2; }
+    .art-bento-fg span { display: block; font-size: 9px; color: #FBE4A4; font-weight: 600; margin-top: 1px; }
+
+    /* Next Class Schedule Row */
+    .sched-item { display: flex; align-items: center; gap: 9px; }
+    .sched-cal {
+      width: 42px; height: 44px; border-radius: 12px;
+      background: linear-gradient(145deg, #18409D, #0E2359);
+      border: 1px solid #E5C67E;
+      color: #FDF3D7;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .sched-cal b { font-size: 14px; line-height: 1; }
+    .sched-cal small { font-size: 8.5px; color: #F5DA95; margin-top: 1px; }
+    .sched-cal-gold { background: linear-gradient(145deg, #CE962C, #9A6610); color: #FFFFFF; }
+    .sched-cal-gold small { color: #FFF3CF; }
+    .sched-txt { flex: 1; min-width: 0; }
+    .sched-txt .t { font-size: 11.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .sched-txt .s { font-size: 9.5px; color: var(--ink-soft); margin-top: 1.5px; }
+    .sched-cta {
+      font-size: 9.5px; font-weight: 700; color: var(--sapphire);
+      background: var(--sky-soft); border: 1px solid var(--sky-line);
+      padding: 5px 8.5px; border-radius: 9px; flex-shrink: 0;
+    }
+
+    /* Segmented Pills (Study Tab) */
+    .seg-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: rgba(255,255,255,0.85);
+      border: 1px solid var(--gold-line);
+      border-radius: 12px; padding: 3px;
+    }
+    .seg-item {
+      text-align: center; font-size: 10px; font-weight: 700;
+      color: var(--ink-soft); padding: 5px 4px; border-radius: 9px;
+    }
+    .seg-item.active {
+      background: linear-gradient(135deg, #1842A4, #0E245C);
+      color: #FDF3D7;
+    }
+
+    /* Inline PromptPay QR Crystal Strip */
+    .qr-strip {
+      display: flex; align-items: center; gap: 9px;
+      margin-top: 8px; padding-top: 8px;
+      border-top: 1px dashed #DFC27E;
+    }
+    .qr-tile {
+      width: 56px; height: 56px; border-radius: 10px;
+      background: #FFFFFF; border: 1px solid var(--gold-line);
+      padding: 2.5px; flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(15, 35, 75, 0.08);
+    }
+    .qr-meta { flex: 1; min-width: 0; }
+    .qr-meta .a { font-size: 11px; font-weight: 700; color: var(--ink); }
+    .qr-meta .b { font-size: 9.5px; color: var(--muted); }
+    .qr-meta .c { font-size: 9.5px; font-weight: 700; color: var(--gold-deep); margin-top: 1px; }
+
+    /* Ebbinghaus Priority Rows */
+    .prio-row { display: flex; align-items: flex-start; gap: 9px; padding: 7px 0; }
+    .prio-row + .prio-row { border-top: 1px solid var(--gold-hair); }
+    .prio-medal {
+      width: 24px; height: 24px; border-radius: 8px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 11px; font-weight: 800;
+      background: linear-gradient(135deg, #D8A236, #A26D12); color: #FFFDF8;
+      box-shadow: 0 3px 8px rgba(186, 132, 30, 0.25);
+    }
+    .prio-medal-bl {
+      background: linear-gradient(135deg, #2157D6, #13317B);
+      box-shadow: 0 3px 8px rgba(24, 64, 157, 0.22);
+    }
+    .prio-txt { flex: 1; min-width: 0; }
+    .prio-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .prio-top b { font-size: 11px; color: var(--ink); }
+    .prio-top span { font-size: 9px; font-weight: 700; color: var(--gold-deep); background: var(--gold-soft); border: 1px solid var(--gold-hair); padding: 1px 6.5px; border-radius: 999px; }
+    .prio-desc { font-size: 9.5px; color: var(--ink-soft); margin-top: 2px; line-height: 1.4; }
+
+    /* Receipt Row */
+    .rec-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 6px 0;
+    }
+    .rec-row + .rec-row { border-top: 1px solid var(--gold-hair); }
+    .rec-pill {
+      font-size: 9.5px; font-weight: 700; color: var(--emerald);
+      background: var(--emerald-bg); border: 1px solid var(--emerald-line);
+      padding: 4px 8.5px; border-radius: 8px; text-decoration: none;
+    }
+
+    /* Serine AI Modes (Clean SVG Icons!) */
+    .ai-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+    .ai-tile {
+      display: flex; align-items: flex-start; gap: 7px;
+      border-radius: 14px; padding: 8px 9px;
+      background: #FFFFFF;
+      border: 1px solid var(--gold-line);
+      box-shadow: 0 4px 12px rgba(15, 35, 75, 0.04);
+    }
+    .ai-tile.active {
+      background: linear-gradient(135deg, #1842A4, #0E245C);
+      border-color: #E7C982; color: #FDF3D7;
+      box-shadow: 0 6px 16px rgba(18, 42, 102, 0.24);
+    }
+    .ai-ico-box {
+      width: 24px; height: 24px; border-radius: 8px; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: var(--gold-soft); color: var(--gold-deep);
+    }
+    .ai-tile.active .ai-ico-box { background: rgba(255, 243, 208, 0.16); color: #FCE29C; }
+    .ai-tile b { display: block; font-size: 10.5px; line-height: 1.2; }
+    .ai-tile span { display: block; font-size: 8.8px; opacity: 0.78; margin-top: 1.5px; }
+
+    .ai-msg {
+      background: #FFFFFF;
+      border: 1px solid var(--gold-line);
+      border-left: 3px solid var(--gold);
+      border-radius: 15px;
+      padding: 10px 11px;
+      font-size: 10.5px; line-height: 1.52; color: var(--ink);
+      box-shadow: 0 6px 16px rgba(15, 35, 75, 0.05);
+    }
+    .ai-msg-hd { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .ai-msg-hd img { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--gold-line); object-fit: cover; }
+    .ai-msg-hd b { font-size: 10px; color: var(--gold-deep); }
+
+    .ai-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+    .ai-chip {
+      font-size: 9.5px; font-weight: 600; color: var(--sapphire);
+      background: #FFFFFF; border: 1px solid var(--sky-line);
+      padding: 4.5px 9px; border-radius: 999px;
+      box-shadow: 0 2px 6px rgba(15, 35, 75, 0.04);
+    }
+
+    .ai-bar {
+      display: flex; align-items: center; gap: 6px;
+      background: #FFFFFF; border: 1px solid var(--gold-line);
+      border-radius: 999px; padding: 4px 4px 4px 12px;
+      box-shadow: 0 6px 16px rgba(15, 35, 75, 0.07);
+    }
+    .ai-bar span { flex: 1; font-size: 10px; color: var(--muted); }
+    .ai-send {
+      width: 28px; height: 28px; border-radius: 50%;
+      background: linear-gradient(135deg, #1842A4, #0E245C);
+      border: 1px solid #E8CA82; color: #FDF3D7;
+      display: grid; place-items: center;
+    }
+
+    /* ============================================================
+       3D HOLOGRAPHIC IMPERIAL SILK VIP STUDENT PASS
+       ============================================================ */
+    .vip-card {
+      position: relative;
+      border-radius: 20px;
+      overflow: hidden;
+      border: 1.5px solid #E2C47C;
+      box-shadow: 0 16px 32px rgba(18, 42, 98, 0.18), 0 0 0 1px rgba(255,255,255,0.7) inset;
+      background: #FAF2DF;
+    }
+    .vip-card-art {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      object-fit: cover; object-position: center top; z-index: 0;
+    }
+    /* Diagonal Metallic Gold Foil Sheen */
+    .vip-card::after {
+      content: ""; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+      background: linear-gradient(125deg,
+        rgba(255, 255, 255, 0) 28%,
+        rgba(255, 248, 224, 0.34) 46%,
+        rgba(255, 255, 255, 0) 62%);
+    }
+    .vip-fg { position: relative; z-index: 2; padding: 11px 13px 13px; }
+    .vip-serif {
+      font-family: var(--font-serif);
+      font-size: 10.5px; font-weight: 700; letter-spacing: 0.14em;
+      color: var(--gold-deep); text-align: center;
+      margin-top: 66px; margin-bottom: 5px;
+    }
+    .vip-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .vip-id { display: flex; align-items: center; gap: 8px; }
+    .vip-photo {
+      width: 40px; height: 40px; border-radius: 50%;
+      border: 2px solid #E7C87E; object-fit: cover;
+      box-shadow: 0 4px 10px rgba(15, 35, 75, 0.16);
+    }
+    .vip-name { font-family: var(--font-head); font-size: 13.5px; font-weight: 700; color: var(--ink); }
+    .vip-code { font-size: 9.5px; font-weight: 700; color: var(--gold-deep); }
+    .vip-qr {
+      width: 52px; height: 52px; border-radius: 10px;
+      background: #FFFFFF; border: 1px solid var(--gold-line); padding: 2.5px;
+      box-shadow: 0 4px 10px rgba(15, 35, 75, 0.10);
+    }
+
+    /* ============================================================
+       FLOATING PEARL-GOLD BOTTOM DOCK (CRISP SVG ICONS · 60FPS)
+       ============================================================ */
+    .dock {
+      position: absolute;
+      left: 9px; right: 9px; bottom: 9px;
+      height: 56px;
+      background: rgba(255, 255, 255, 0.96);
+      border: 1px solid #E7D29D;
+      border-radius: 22px;
+      box-shadow: 0 10px 26px rgba(15, 35, 75, 0.13);
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      align-items: center;
+      padding: 0 4px;
+      z-index: 12;
+    }
+    .dock-item {
+      border: 0; background: transparent; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 2.5px; color: #7C8CA8; font-family: var(--font);
+      font-size: 8.5px; font-weight: 700; padding: 4px 0;
+    }
+    .dock-item svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.85; stroke-linecap: round; stroke-linejoin: round; }
+    .dock-item.active { color: var(--sapphire); }
+    .dock-item.active svg { stroke: var(--sapphire); }
+    .dock-dot {
+      width: 4px; height: 4px; border-radius: 50%;
+      background: var(--gold); margin-top: -1px; display: none;
+    }
+    .dock-item.active .dock-dot { display: block; }
+
+    .dock-orb-btn {
+      display: flex; flex-direction: column; align-items: center;
+      margin-top: -20px; cursor: pointer; border: 0; background: transparent;
+      font-family: var(--font);
+    }
+    .dock-orb {
+      width: 44px; height: 44px; border-radius: 50%;
+      padding: 2.5px;
+      background: conic-gradient(from 0deg, #E8C572, #FFF3CC, #6CB0FA, #D59B2C, #E8C572);
+      box-shadow: 0 7px 18px rgba(186, 134, 34, 0.34);
+    }
+    .dock-orb img {
+      width: 100%; height: 100%; border-radius: 50%;
+      object-fit: cover; border: 1.5px solid #FFFFFF; display: block;
+    }
+    .dock-orb-lbl { font-size: 8.5px; font-weight: 800; color: var(--gold-deep); margin-top: 2px; }
+
+    /* Interactive Section */
+    .live-layout {
+      display: grid; grid-template-columns: 360px 1fr; gap: 24px; align-items: start;
+    }
+    @media (max-width: 920px) { .live-layout { grid-template-columns: 1fr; justify-items: center; } }
+
+    .spec-card {
+      background: rgba(255, 255, 255, 0.90);
+      border: 1px solid #E5D7B2;
+      border-radius: 22px;
+      padding: 20px 22px;
+      box-shadow: 0 12px 30px rgba(15, 35, 75, 0.06);
+      display: flex; flex-direction: column; gap: 13px;
+    }
+    .spec-card h2 { font-family: var(--font-head); font-size: 16.5px; color: var(--ink); }
+    .spec-grid { display: grid; gap: 9px; }
+    .spec-row {
+      display: flex; gap: 11px; align-items: flex-start;
+      padding: 10px 12px; border-radius: 14px;
+      background: linear-gradient(135deg, #FFFFFF, #FDF9EE);
+      border: 1px solid var(--gold-hair);
+    }
+    .spec-ico {
+      width: 30px; height: 30px; border-radius: 9px; flex-shrink: 0;
+      display: grid; place-items: center;
+      background: linear-gradient(135deg, #1842A4, #0E245C);
+      color: #FCE3A1; border: 1px solid #E5C67E;
+    }
+    .spec-ico svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 1.9; }
+    .spec-row b { display: block; font-size: 12.5px; color: var(--ink); }
+    .spec-row p { font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; line-height: 1.48; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body class="accent-pearl">
+  <div class="wrap">
+    <!-- Top Header -->
+    <div class="topbar">
+      <div class="brand">
+        <img src="/assets/icon-192.png" alt="AreWarin" />
+        <div>
+          <h1>AreWarin Student Portal · Celestial Pearl &amp; Champagne Silk (v2)</h1>
+          <p>ยกระดับความสว่างละมุน <strong>มุกขาว × ฟ้าสวรรค์ × ทองแชมเปญ</strong> พร้อมไอคอน SVG เส้นบาง, Bento ภาพศิลป์จริง, และบัตร VIP โฮโลแกรม</p>
+        </div>
+      </div>
+      <div class="controls">
+        <div class="pill-group" role="tablist" aria-label="โหมดนักเรียน">
+          <button class="ctrl-btn active" data-stu="hourly">⏱ รายชั่วโมง</button>
+          <button class="ctrl-btn" data-stu="package">📦 รายคอร์ส</button>
+        </div>
+        <div class="pill-group" role="tablist" aria-label="โทนกล่องหลัก">
+          <button class="ctrl-btn active-gold" data-accent="accent-pearl">✨ มุกขาวสว่าง (แนะนำ)</button>
+          <button class="ctrl-btn" data-accent="accent-royal">🌌 กล่องหลักน้ำเงินทอง</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 1: 4-SCREEN OVERVIEW -->
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Step 1 · โฉมใหม่ทั้ง 4 หน้าจอหลัก (สว่าง โปร่ง หรูหรามีมิติ ไม่ทึบเหลือง)</div>
+        <div class="sec-title">ลองสลับ "✨ มุกขาวสว่าง" vs "🌌 กล่องหลักน้ำเงินทอง" และ "รายชั่วโมง / รายคอร์ส" ด้านขวาบนได้เลย</div>
+      </div>
+      <div class="sec-sub">ไอคอน SVG เส้นบาง · การ์ด Bento ภาพศิลป์จริง · ปุ่ม Serine วงแหวนทอง</div>
+    </div>
+
+    <div class="stage">
+      <div class="gallery-4">
+        <!-- PHONE 1: HOME -->
+        <div class="phone-col">
+          <div class="phone-cap"><strong>① หน้าแรก (Home)</strong><span>Celestial Sanctuary</span></div>
+          <div class="phone">
+            <div class="screen-scroll">
+              <div class="home-hero">
+                <img class="home-hero-art" src="/assets/card-art-vellum.jpg" alt="" />
+                <div class="hero-fg">
+                  <div class="hero-nav">
+                    <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                    <div class="jewel-tag js-pill-mode">⏱ รายชั่วโมง</div>
+                  </div>
+                  <div class="eyebrow">✦ Good Evening, Scholar</div>
+                  <div class="hero-title">สวัสดีครับ <span class="js-stu-name">น้องมะนาว</span></div>
+                  <div class="hero-sub js-home-sub">โอลิมปิกวิชาการ · ทบยอดรายชั่วโมงอัตโนมัติ</div>
+                  <div class="star-div"><span>✦</span></div>
+                </div>
+              </div>
+
+              <div class="stack" style="padding-top:2px;">
+                <!-- Hero Vault Card (adapts Hourly/Package AND Pearl/Royal Accent!) -->
+                <div class="p-card vault-hero js-only-hourly">
+                  <div class="card-hd">
+                    <span class="card-hd-t">ยอดทบรายชั่วโมงปัจจุบัน</span>
+                    <span class="chip-gold">฿450 / ชม.</span>
+                  </div>
+                  <div class="v-row">
+                    <div>
+                      <div class="v-lbl">รอชำระสะสม (3.5 ชม.)</div>
+                      <div class="v-big">฿1,575</div>
+                    </div>
+                    <div class="v-line"></div>
+                    <div style="text-align:right;">
+                      <div class="v-lbl">เรียนรวมทั้งหมด</div>
+                      <div class="v-med">12.5 ชม.</div>
+                      <div class="v-sub">ชำระแล้ว 9 ชม. ✓</div>
+                    </div>
+                  </div>
+                  <a class="j-btn j-btn-gold j-btn-main" href="javascript:void(0)">สแกนพร้อมเพย์ / แนบสลิป</a>
+                </div>
+
+                <div class="p-card vault-hero js-only-package hidden">
+                  <div class="card-hd">
+                    <span class="card-hd-t">ชั่วโมงเรียนคงเหลือ</span>
+                    <span class="chip-gold">กำลังเรียน</span>
+                  </div>
+                  <div class="v-row">
+                    <div>
+                      <div class="v-lbl">คงเหลือสุทธิ</div>
+                      <div class="v-big v-big-blue">14.5 ชม.</div>
+                    </div>
+                    <div class="v-line"></div>
+                    <div style="text-align:right;">
+                      <div class="v-lbl">แพ็กเกจทั้งหมด</div>
+                      <div class="v-med">20 ชม.</div>
+                      <div class="v-sub">ใช้ไป 5.5 ชม.</div>
+                    </div>
+                  </div>
+                  <div class="p-meta"><span>คงเหลือ 72.5%</span><span>ชีววิทยา A-Level</span></div>
+                  <div class="p-track"><div class="p-fill"></div></div>
+                  <a class="j-btn j-btn-main" href="javascript:void(0)">ดูประวัติเข้าเรียนทั้งหมด</a>
+                </div>
+
+                <!-- Next Class -->
+                <div class="p-card">
+                  <div class="card-hd">
+                    <span class="card-hd-t">คลาสเรียนถัดไป</span>
+                    <span class="chip-sky">พรุ่งนี้</span>
+                  </div>
+                  <div class="sched-item">
+                    <div class="sched-cal"><b>8</b><small>ธ.ค.</small></div>
+                    <div class="sched-txt">
+                      <div class="t">พันธุศาสตร์และดีเอ็นเอ</div>
+                      <div class="s">18:00–19:30 น. · เรียนเดี่ยว</div>
+                    </div>
+                    <span class="sched-cta">เข้าเรียน ↗</span>
+                  </div>
+                </div>
+
+                <!-- Real Illustrated Bento Discovery Row -->
+                <div class="bento-2">
+                  <div class="art-bento">
+                    <img src="/assets/bio-daily-cover.jpg" alt="ชีวะรายวัน" />
+                    <div class="art-bento-fg"><b>ชีวะรายวัน</b><span>อ่าน 1 น. · +15 ★</span></div>
+                  </div>
+                  <div class="art-bento">
+                    <img src="/assets/spot-exam.jpg" alt="คลังโจทย์" />
+                    <div class="art-bento-fg"><b>คลังโจทย์ A-Level</b><span>6 บทหลัก · จับเวลา</span></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock">
+              <div class="dock-item active"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก<i class="dock-dot"></i></div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="dock-orb-btn"><div class="dock-orb"><img src="/assets/serine-avatar.jpg" alt="Serine" /></div><span class="dock-orb-lbl">Serine</span></div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/><circle cx="12" cy="12" r="2.8"/></svg>การเรียน</div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/><path d="M13.5 10h4.5M13.5 14h3.5"/></svg>บัตร</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PHONE 2: STUDY & WALLET -->
+        <div class="phone-col">
+          <div class="phone-cap"><strong>② การเรียน &amp; ใบเสร็จ</strong><span>Clean Study Vault</span></div>
+          <div class="phone">
+            <div class="screen-scroll">
+              <div class="sub-header">
+                <div class="sub-header-top">
+                  <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>STUDY VAULT</span></div>
+                  <div class="jewel-tag jewel-tag-gold">✦ 1 คอร์ส</div>
+                </div>
+                <div class="hero-title" style="font-size:16.5px;">คอร์สและการชำระเงิน</div>
+                <div class="hero-sub">แผนทบทวนอัจฉริยะ · ประวัติเรียน · ใบเสร็จดิจิทัล</div>
+              </div>
+
+              <div class="stack">
+                <div class="seg-bar">
+                  <div class="seg-item active">ภาพรวม</div>
+                  <div class="seg-item">คอร์สเรียน</div>
+                  <div class="seg-item">ใบเสร็จ (2)</div>
+                </div>
+
+                <!-- Adaptive Course + PromptPay -->
+                <div class="p-card vault-hero js-only-hourly">
+                  <div class="card-hd">
+                    <span class="card-hd-t">โอลิมปิกวิชาการ</span>
+                    <span class="chip-gold">รอชำระ ฿1,575</span>
+                  </div>
+                  <div class="v-sub" style="margin-top:-3px;">⏱ รายชั่วโมง (฿450/ชม.) · ทบค้าง 3.5 ชม.</div>
+                  <div class="qr-strip">
+                    <img class="qr-tile" src="/api/promptpay-qr?amount=1575" alt="QR" />
+                    <div class="qr-meta">
+                      <div class="a">1-9010-01151-57-7</div>
+                      <div class="b">กวดวิชาชีววิทยา อาวริน</div>
+                      <div class="c">สแกนชำระ หรือทบยอดรอบถัดไปได้</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="p-card vault-hero js-only-package hidden">
+                  <div class="card-hd">
+                    <span class="card-hd-t">ชีววิทยา A-Level</span>
+                    <span class="chip-gold">เหลือ 14.5 ชม.</span>
+                  </div>
+                  <div class="v-sub" style="margin-top:-3px;">📦 รายคอร์ส / เหมา 20 ชม. · ใช้ไป 5.5 ชม.</div>
+                  <div class="p-meta"><span>ความคืบหน้า 27.5%</span><span>คงเหลือ 72.5%</span></div>
+                  <div class="p-track"><div class="p-fill"></div></div>
+                </div>
+
+                <!-- Ebbinghaus Plan -->
+                <div class="p-card">
+                  <div class="card-hd">
+                    <span class="card-hd-t">✦ ลำดับทบทวนวันนี้</span>
+                    <span class="chip-sky">Ebbinghaus</span>
+                  </div>
+                  <div class="prio-row">
+                    <div class="prio-medal">1</div>
+                    <div class="prio-txt">
+                      <div class="prio-top"><b>เร่งด่วน · พันธุศาสตร์</b><span>45 นาที</span></div>
+                      <div class="prio-desc">ทบทวนแฟลชการ์ด + แตกประเด็นหลัก รีเซ็ตกราฟความจำสู่ 95%+</div>
+                    </div>
+                  </div>
+                  <div class="prio-row">
+                    <div class="prio-medal prio-medal-bl">2</div>
+                    <div class="prio-txt">
+                      <div class="prio-top"><b>เสริมฐาน · บทเซลล์</b><span>30 นาที</span></div>
+                      <div class="prio-desc">ทำโจทย์จับเวลา (น้ำหนักสอบ 18%) เน้นข้อที่เคยผิดซ้ำ</div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Receipts -->
+                <div class="p-card">
+                  <div class="card-hd">
+                    <span class="card-hd-t">ใบเสร็จรับเงินดิจิทัล</span>
+                    <span class="chip-em">ชำระแล้ว</span>
+                  </div>
+                  <div class="rec-row">
+                    <div>
+                      <div style="font-size:11px;font-weight:700;color:var(--ink);">AW-REC-A1B2 · ฿400</div>
+                      <div style="font-size:9.5px;color:var(--muted);">7 ธ.ค. 69 · ตัดยอด 2 ชม.</div>
+                    </div>
+                    <a class="rec-pill" href="/receipt.html?no=AW-REC-A1B2&student=%E0%B8%99%E0%B9%89%E0%B8%AD%E0%B8%87%E0%B8%A1%E0%B8%B0%E0%B8%99%E0%B8%B2%E0%B8%A7&course=%E0%B9%82%E0%B8%AD%E0%B8%A5%E0%B8%B4%E0%B8%A1%E0%B8%9B%E0%B8%B4%E0%B8%81%E0%B8%A7%E0%B8%B4%E0%B8%8A%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A3&amount=400" target="_blank">ดูใบเสร็จ ↗</a>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock">
+              <div class="dock-item"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="dock-orb-btn"><div class="dock-orb"><img src="/assets/serine-avatar.jpg" alt="Serine" /></div><span class="dock-orb-lbl">Serine</span></div>
+              <div class="dock-item active"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/><circle cx="12" cy="12" r="2.8"/></svg>การเรียน<i class="dock-dot"></i></div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/><path d="M13.5 10h4.5M13.5 14h3.5"/></svg>บัตร</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PHONE 3: SERINE AI HALO SANCTUARY -->
+        <div class="phone-col">
+          <div class="phone-cap"><strong>③ Serine AI Coach</strong><span>Halo Sanctuary</span></div>
+          <div class="phone">
+            <div class="screen-scroll">
+              <div class="serine-sanctuary">
+                <img class="serine-sanctuary-bg" src="/assets/card-art-vellum.jpg" alt="" />
+                <div class="serine-fg">
+                  <div class="sub-header-top" style="margin-bottom:2px;">
+                    <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>SERINE AI</span></div>
+                    <div class="jewel-tag">✦ Online</div>
+                  </div>
+                  <div class="halo-medallion"><img src="/assets/serine-avatar.jpg" alt="Serine" /></div>
+                  <div class="eyebrow">✦ Celestial Biology Coach</div>
+                  <div class="hero-title" style="font-size:15.5px;">ติวชีวะกับ Serine AI</div>
+                  <div class="star-div" style="margin-top:6px;"><span>✦</span></div>
+                </div>
+              </div>
+
+              <div class="stack" style="padding-top:4px;">
+                <div class="ai-grid">
+                  <div class="ai-tile active">
+                    <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1.1-4.8A8 8 0 1 1 21 12z"/></svg></div>
+                    <div><b>ติวเตอร์ส่วนตัว</b><span>อธิบายเข้าใจง่าย</span></div>
+                  </div>
+                  <div class="ai-tile">
+                    <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div>
+                    <div><b>ใบ้ทีละขั้น</b><span>ฝึกคิด Socratic</span></div>
+                  </div>
+                  <div class="ai-tile">
+                    <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+                    <div><b>ติวสอบเร็ว</b><span>ยิงโจทย์ + ทริก</span></div>
+                  </div>
+                  <div class="ai-tile">
+                    <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+                    <div><b>วางแผนสอบ</b><span>ตารางอ่าน 7 วัน</span></div>
+                  </div>
+                </div>
+
+                <div class="ai-msg">
+                  <div class="ai-msg-hd"><img src="/assets/serine-avatar.jpg" alt="" /><b>✦ Serine AI</b></div>
+                  <div class="js-only-hourly">สวัสดีครับน้องมะนาว! ตอนนี้คุณเรียนแบบ <b>รายชั่วโมง</b> (สะสม 3.5 ชม. รอชำระ ฿1,575) · บทที่ควรเน้นวันนี้คือ <b>พันธุศาสตร์</b> อยากเริ่มสุ่มโจทย์หรือสรุปจุดออกสอบดีครับ?</div>
+                  <div class="js-only-package hidden">สวัสดีครับน้องมิ้นต์! แพ็กเกจ A-Level เหลือ <b>14.5 / 20 ชม.</b> · บทที่ควรเน้นวันนี้คือ <b>ภูมิคุ้มกัน (68%)</b> ลองกดคำสั่งด่วนด้านล่างได้เลยครับ!</div>
+                </div>
+
+                <div class="ai-chips">
+                  <span class="ai-chip">วิเคราะห์จุดอ่อน &amp; แผน 7 วัน</span>
+                  <span class="ai-chip js-only-hourly">สรุปยอดเรียนรายชั่วโมง</span>
+                  <span class="ai-chip js-only-package hidden">ชั่วโมงพอถึงวันสอบไหม?</span>
+                  <span class="ai-chip">สุ่มโจทย์ลับสมอง 1 ข้อ</span>
+                </div>
+
+                <div class="ai-bar">
+                  <span>ถาม Serine เรื่องชีวะหรือแผนอ่าน…</span>
+                  <div class="ai-send"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="dock">
+              <div class="dock-item"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="dock-orb-btn"><div class="dock-orb"><img src="/assets/serine-avatar.jpg" alt="Serine" /></div><span class="dock-orb-lbl" style="color:var(--sapphire);">Serine</span></div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/><circle cx="12" cy="12" r="2.8"/></svg>การเรียน</div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/><path d="M13.5 10h4.5M13.5 14h3.5"/></svg>บัตร</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- PHONE 4: HOLOGRAPHIC VIP PASS & SCHEDULE -->
+        <div class="phone-col">
+          <div class="phone-cap"><strong>④ บัตร VIP &amp; ตารางเรียน</strong><span>Holographic Silk Pass</span></div>
+          <div class="phone">
+            <div class="screen-scroll">
+              <div class="stack" style="padding-top:13px;">
+                <!-- Holographic Imperial Silk VIP Pass -->
+                <div class="vip-card">
+                  <img class="vip-card-art" src="/assets/card-art-vellum.jpg" alt="" />
+                  <div class="vip-fg">
+                    <div style="display:flex;justify-content:space-between;align-items:center;">
+                      <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                      <div class="jewel-tag jewel-tag-em">✓ VERIFIED</div>
+                    </div>
+                    <div class="vip-serif">✦ AREWARIN SCHOLAR PASS ✦</div>
+                    <div class="vip-row">
+                      <div class="vip-id">
+                        <img class="vip-photo" src="/assets/icon-192.png" alt="" />
+                        <div>
+                          <div class="vip-name"><span class="js-stu-name">น้องมะนาว</span> ใจดี</div>
+                          <div class="vip-code">AW-2026-014 · ม.5 เตรียมอุดมฯ</div>
+                        </div>
+                      </div>
+                      <img class="vip-qr" src="/api/promptpay-qr?amount=400" alt="QR" />
+                    </div>
+                    <div class="star-div" style="margin:8px 0 6px;"><span>✦</span></div>
+                    <div class="v-row">
+                      <div>
+                        <div class="v-lbl">รูปแบบการเรียน</div>
+                        <div style="font-size:11px;font-weight:700;color:var(--ink);" class="js-pass-type">⏱ รายชั่วโมง (ทบยอด)</div>
+                      </div>
+                      <div style="text-align:right;">
+                        <div class="v-lbl">สถานะ LINE OA</div>
+                        <div style="font-size:11px;font-weight:700;color:var(--emerald);">เชื่อมต่อแล้ว ✓</div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Weekly Schedule -->
+                <div class="p-card">
+                  <div class="card-hd">
+                    <span class="card-hd-t">✦ ตารางเรียนสัปดาห์นี้</span>
+                    <span class="chip-sky">2 คลาส</span>
+                  </div>
+                  <div class="sched-item" style="margin-bottom:9px;">
+                    <div class="sched-cal"><b>8</b><small>ธ.ค.</small></div>
+                    <div class="sched-txt">
+                      <div class="t">พันธุศาสตร์และดีเอ็นเอ</div>
+                      <div class="s">18:00–19:30 น. · Google Meet</div>
+                    </div>
+                    <span class="sched-cta">เข้าเรียน</span>
+                  </div>
+                  <div style="height:1px;background:var(--gold-hair);margin-bottom:9px;"></div>
+                  <div class="sched-item">
+                    <div class="sched-cal sched-cal-gold"><b>11</b><small>ธ.ค.</small></div>
+                    <div class="sched-txt">
+                      <div class="t">ตะลุยโจทย์ สอวน. ชีวะ</div>
+                      <div class="s">19:00–20:30 น. · เรียนเดี่ยว</div>
+                    </div>
+                    <span class="sched-cta" style="color:var(--gold-deep);background:var(--gold-soft);border-color:var(--gold-line);">แจ้งลา</span>
+                  </div>
+                </div>
+
+                <a class="j-btn j-btn-soft" href="javascript:void(0)">แก้ไขข้อมูลโปรไฟล์ / เปลี่ยนรูปบัตร</a>
+              </div>
+            </div>
+
+            <div class="dock">
+              <div class="dock-item"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก</div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง</div>
+              <div class="dock-orb-btn"><div class="dock-orb"><img src="/assets/serine-avatar.jpg" alt="Serine" /></div><span class="dock-orb-lbl">Serine</span></div>
+              <div class="dock-item"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/><circle cx="12" cy="12" r="2.8"/></svg>การเรียน</div>
+              <div class="dock-item active"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/><path d="M13.5 10h4.5M13.5 14h3.5"/></svg>บัตร<i class="dock-dot"></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECTION 2: INTERACTIVE LIVE PHONE + LUXURY UPGRADE NOTES -->
+    <div class="sec-head">
+      <div>
+        <div class="sec-kicker">Step 2 · ทดลองกดใช้งานจริงครบทั้ง 5 แท็บ</div>
+        <div class="sec-title">แตะแถบเมนูล่างในมือถือจำลองได้เลย (พร้อมเปรียบเทียบ "✨ มุกขาวสว่าง" vs "🌌 กล่องหลักน้ำเงินทอง")</div>
+      </div>
+    </div>
+
+    <div class="live-layout">
+      <div class="phone phone-live">
+        <div class="screen-scroll" id="liveScreen"></div>
+        <div class="dock" id="liveDock">
+          <button class="dock-item active" data-tab="home"><svg viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5"/><path d="M5.5 9.5V20h13V9.5"/></svg>หน้าแรก<i class="dock-dot"></i></button>
+          <button class="dock-item" data-tab="schedule"><svg viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/></svg>ตาราง<i class="dock-dot"></i></button>
+          <button class="dock-orb-btn" data-tab="ai"><div class="dock-orb"><img src="/assets/serine-avatar.jpg" alt="Serine" /></div><span class="dock-orb-lbl">Serine AI</span></button>
+          <button class="dock-item" data-tab="study"><svg viewBox="0 0 24 24"><polygon points="12 2.8 20 7.4 20 16.6 12 21.2 4 16.6 4 7.4"/><circle cx="12" cy="12" r="2.8"/></svg>การเรียน<i class="dock-dot"></i></button>
+          <button class="dock-item" data-tab="pass"><svg viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2.8"/><circle cx="8.5" cy="12" r="2"/><path d="M13.5 10h4.5M13.5 14h3.5"/></svg>บัตรนักเรียน<i class="dock-dot"></i></button>
+        </div>
+      </div>
+
+      <div class="spec-card">
+        <h2>✦ สิ่งที่ยกระดับความสวยเพิ่มขึ้นใน v2</h2>
+        <div class="spec-grid">
+          <div class="spec-row">
+            <div class="spec-ico"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3"/></svg></div>
+            <div>
+              <b>สว่างละมุนแบบ "มุกขาว × ฟ้าสวรรค์ × ทองแชมเปญ"</b>
+              <p>ปรับลดโทนครีมเหลืองที่ทึบลง เปลี่ยนพื้นหลังเป็นมุกขาวโปร่งแสงพร้อมรัศมีฟ้า-ทองอ่อนๆ ทำให้ภาพ Serine + ปราสาทลอยฟ้าและข้อความเด่นใสขึ้นมาก</p>
+            </div>
+          </div>
+          <div class="spec-row">
+            <div class="spec-ico"><svg viewBox="0 0 24 24"><polygon points="12 2 15 9 22 9 16.5 14 18.5 21 12 17 5.5 21 7.5 14 2 9 9 9 12 2"/></svg></div>
+            <div>
+              <b>หัวหน้าแต่ละแท็บมีเอกลักษณ์เฉพาะตัว (ไม่ซ้ำซาก)</b>
+              <p>หน้าแรกเป็น Full-Art Sanctuary · หน้า Serine AI เป็นวงแหวนทอง Halo Medallion กลางหน้า · หน้าการเรียนคลีนโปร่งมีแถบสลับหมวด · หน้าบัตรนักเรียนเป็น 3D Holographic Pass</p>
+            </div>
+          </div>
+          <div class="spec-row">
+            <div class="spec-ico"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg></div>
+            <div>
+              <b>ไอคอน SVG เส้นบางทั้งแอป + การ์ด Bento ภาพศิลป์จริง</b>
+              <p>เปลี่ยนไอคอนแถบเมนูล่างและโหมด Serine AI เป็น SVG เส้นบางหรูทั้งหมด พร้อมนำภาพศิลป์จริง (ชีวะรายวัน, คลังโจทย์) มาจัดเป็น Bento ขอบทอง</p>
+            </div>
+          </div>
+          <div class="spec-row">
+            <div class="spec-ico"><svg viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></div>
+            <div>
+              <b>เลือกได้ 2 โทนกล่องหลัก (ลองสลับปุ่มขวาบนได้เลย!)</b>
+              <p>เลือกได้ระหว่าง <b>✨ มุกขาวสว่าง</b> (สว่างคลีนทั้งหน้า) หรือ <b>🌌 กล่องหลักน้ำเงินทอง</b> (กล่องยอดเงิน/ชั่วโมงสีน้ำเงินไพลินตัดตัวเลขทองเด่นหรูมาก)</p>
+            </div>
+          </div>
+        </div>
+        <div style="font-size:12px;color:var(--gold-deep);font-weight:700;background:#FDF7E7;border:1px solid var(--gold-line);border-radius:13px;padding:11px 14px;">
+          ✦ ยังไม่ได้แก้ไฟล์ใช้งานจริงนะครับ — ลองกดสลับ <b>✨ มุกขาวสว่าง</b> vs <b>🌌 กล่องหลักน้ำเงินทอง</b> แล้วบอกผมได้เลยว่าชอบโทนไหน เดี๋ยวผมลงมือเปลี่ยนในระบบนักเรียนจริงให้ทันทีครับ!
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let stuMode = 'hourly';
+    let liveTab = 'home';
+
+    function syncAll() {
+      const isHourly = stuMode === 'hourly';
+      document.querySelectorAll('.js-only-hourly').forEach(el => el.classList.toggle('hidden', !isHourly));
+      document.querySelectorAll('.js-only-package').forEach(el => el.classList.toggle('hidden', isHourly));
+      document.querySelectorAll('.js-pill-mode').forEach(el => el.textContent = isHourly ? '⏱ รายชั่วโมง' : '📦 รายคอร์ส');
+      document.querySelectorAll('.js-stu-name').forEach(el => el.textContent = isHourly ? 'น้องมะนาว' : 'น้องมิ้นต์');
+      document.querySelectorAll('.js-home-sub').forEach(el => {
+        el.textContent = isHourly ? 'โอลิมปิกวิชาการ · ทบยอดรายชั่วโมงอัตโนมัติ' : 'ชีววิทยา A-Level · แพ็กเกจ 20 ชั่วโมง';
+      });
+      document.querySelectorAll('.js-pass-type').forEach(el => {
+        el.textContent = isHourly ? '⏱ รายชั่วโมง (ทบยอด)' : '📦 รายคอร์ส (20 ชม.)';
+      });
+      renderLive();
+    }
+
+    function renderLive() {
+      const el = document.getElementById('liveScreen');
+      const isHourly = stuMode === 'hourly';
+
+      if (liveTab === 'home') {
+        el.innerHTML = `
+          <div class="home-hero">
+            <img class="home-hero-art" src="/assets/card-art-vellum.jpg" alt="" />
+            <div class="hero-fg">
+              <div class="hero-nav">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                <div class="jewel-tag">${isHourly ? '⏱ รายชั่วโมง' : '📦 รายคอร์ส'}</div>
+              </div>
+              <div class="eyebrow">✦ Good Evening, Scholar</div>
+              <div class="hero-title">สวัสดีครับ ${isHourly ? 'น้องมะนาว' : 'น้องมิ้นต์'}</div>
+              <div class="hero-sub">${isHourly ? 'โอลิมปิกวิชาการ · ทบยอดรายชั่วโมงอัตโนมัติ' : 'ชีววิทยา A-Level · แพ็กเกจ 20 ชั่วโมง'}</div>
+              <div class="star-div"><span>✦</span></div>
+            </div>
+          </div>
+          <div class="stack" style="padding-top:2px;">
+            ${isHourly ? `
+              <div class="p-card vault-hero">
+                <div class="card-hd"><span class="card-hd-t">ยอดทบรายชั่วโมงปัจจุบัน</span><span class="chip-gold">฿450 / ชม.</span></div>
+                <div class="v-row">
+                  <div><div class="v-lbl">รอชำระสะสม (3.5 ชม.)</div><div class="v-big">฿1,575</div></div>
+                  <div class="v-line"></div>
+                  <div style="text-align:right;"><div class="v-lbl">เรียนรวมทั้งหมด</div><div class="v-med">12.5 ชม.</div><div class="v-sub">ชำระแล้ว 9 ชม. ✓</div></div>
+                </div>
+                <div class="qr-strip">
+                  <img class="qr-tile" src="/api/promptpay-qr?amount=1575" alt="QR" />
+                  <div class="qr-meta">
+                    <div class="a">1-9010-01151-57-7</div>
+                    <div class="b">กวดวิชาชีววิทยา อาวริน</div>
+                    <div class="c">สแกนชำระได้ทันที หรือทบยอดได้</div>
+                  </div>
+                </div>
+                <button class="j-btn j-btn-gold j-btn-main" onclick="setLiveTab('study')">อัปโหลดสลิป / ดูใบเสร็จ</button>
+              </div>
+            ` : `
+              <div class="p-card vault-hero">
+                <div class="card-hd"><span class="card-hd-t">ชั่วโมงเรียนคงเหลือ</span><span class="chip-gold">กำลังเรียน</span></div>
+                <div class="v-row">
+                  <div><div class="v-lbl">คงเหลือสุทธิ</div><div class="v-big v-big-blue">14.5 ชม.</div></div>
+                  <div class="v-line"></div>
+                  <div style="text-align:right;"><div class="v-lbl">แพ็กเกจทั้งหมด</div><div class="v-med">20 ชม.</div><div class="v-sub">ใช้ไป 5.5 ชม.</div></div>
+                </div>
+                <div class="p-meta"><span>คงเหลือ 72.5%</span><span>ชีววิทยา A-Level</span></div>
+                <div class="p-track"><div class="p-fill"></div></div>
+                <button class="j-btn j-btn-main" onclick="setLiveTab('study')">ดูประวัติเข้าเรียนทั้งหมด</button>
+              </div>
+            `}
+            <div class="p-card">
+              <div class="card-hd"><span class="card-hd-t">คลาสเรียนถัดไป</span><span class="chip-sky">พรุ่งนี้</span></div>
+              <div class="sched-item">
+                <div class="sched-cal"><b>8</b><small>ธ.ค.</small></div>
+                <div class="sched-txt"><div class="t">พันธุศาสตร์และดีเอ็นเอ</div><div class="s">18:00–19:30 น. · Google Meet</div></div>
+                <span class="sched-cta" style="cursor:pointer;" onclick="setLiveTab('schedule')">ตาราง ↗</span>
+              </div>
+            </div>
+            <div class="bento-2">
+              <div class="art-bento" onclick="setLiveTab('ai')"><img src="/assets/bio-daily-cover.jpg" alt="" /><div class="art-bento-fg"><b>ชีวะรายวัน</b><span>อ่าน 1 น. · +15 ★</span></div></div>
+              <div class="art-bento" onclick="setLiveTab('study')"><img src="/assets/spot-exam.jpg" alt="" /><div class="art-bento-fg"><b>คลังโจทย์ A-Level</b><span>6 บทหลัก · จับเวลา</span></div></div>
+            </div>
+          </div>
+        `;
+      } else if (liveTab === 'schedule') {
+        el.innerHTML = `
+          <div class="sub-header">
+            <div class="sub-header-top">
+              <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>SCHEDULE</span></div>
+              <div class="jewel-tag">ธันวาคม 2569</div>
+            </div>
+            <div class="hero-title" style="font-size:16.5px;">ตารางเรียนของคุณ</div>
+            <div class="hero-sub">เข้าห้องเรียนออนไลน์ หรือแจ้งลาล่วงหน้าได้ในแตะเดียว</div>
+          </div>
+          <div class="stack">
+            <div class="p-card">
+              <div class="card-hd"><span class="card-hd-t">✦ คลาสที่กำลังจะมาถึง</span><span class="chip-sky">3 คลาส</span></div>
+              <div class="sched-item" style="margin-bottom:10px;">
+                <div class="sched-cal"><b>8</b><small>ธ.ค.</small></div>
+                <div class="sched-txt"><div class="t">พันธุศาสตร์และเทคโนโลยีดีเอ็นเอ</div><div class="s">อ. 18:00–19:30 น. · เรียนเดี่ยว</div></div>
+                <span class="sched-cta">เข้าเรียน ↗</span>
+              </div>
+              <div style="height:1px;background:var(--gold-hair);margin-bottom:10px;"></div>
+              <div class="sched-item" style="margin-bottom:10px;">
+                <div class="sched-cal sched-cal-gold"><b>11</b><small>ธ.ค.</small></div>
+                <div class="sched-txt"><div class="t">ตะลุยโจทย์ สอวน. ชีวะ ชุดที่ 4</div><div class="s">ศ. 19:00–20:30 น. · เรียนเดี่ยว</div></div>
+                <span class="sched-cta" style="color:var(--gold-deep);background:var(--gold-soft);border-color:var(--gold-line);">แจ้งลา</span>
+              </div>
+              <div style="height:1px;background:var(--gold-hair);margin-bottom:10px;"></div>
+              <div class="sched-item">
+                <div class="sched-cal" style="background:linear-gradient(145deg,#0E8479,#095C54);"><b>14</b><small>ธ.ค.</small></div>
+                <div class="sched-txt"><div class="t">ระบบประสาทและอวัยวะรับสัมผัส</div><div class="s">จ. 18:00–19:30 น. · เรียนเดี่ยว</div></div>
+                <span class="sched-cta">รายละเอียด</span>
+              </div>
+            </div>
+            <button class="j-btn">เข้าห้องเรียนออนไลน์ถัดไป ↗</button>
+          </div>
+        `;
+      } else if (liveTab === 'ai') {
+        el.innerHTML = `
+          <div class="serine-sanctuary">
+            <img class="serine-sanctuary-bg" src="/assets/card-art-vellum.jpg" alt="" />
+            <div class="serine-fg">
+              <div class="sub-header-top" style="margin-bottom:2px;">
+                <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>SERINE AI</span></div>
+                <div class="jewel-tag">✦ Online</div>
+              </div>
+              <div class="halo-medallion"><img src="/assets/serine-avatar.jpg" alt="Serine" /></div>
+              <div class="eyebrow">✦ Celestial Biology Coach</div>
+              <div class="hero-title" style="font-size:16px;">ติวชีวะกับ Serine AI</div>
+              <div class="star-div" style="margin-top:6px;"><span>✦</span></div>
+            </div>
+          </div>
+          <div class="stack" style="padding-top:4px;">
+            <div class="ai-grid">
+              <div class="ai-tile active">
+                <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.7 7.1L4 20l1.1-4.8A8 8 0 1 1 21 12z"/></svg></div>
+                <div><b>ติวเตอร์ส่วนตัว</b><span>อธิบายเข้าใจง่าย</span></div>
+              </div>
+              <div class="ai-tile">
+                <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z"/></svg></div>
+                <div><b>ใบ้ทีละขั้น</b><span>ฝึกคิด Socratic</span></div>
+              </div>
+              <div class="ai-tile">
+                <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg></div>
+                <div><b>ติวสอบเร็ว</b><span>ยิงโจทย์ + ทริก</span></div>
+              </div>
+              <div class="ai-tile">
+                <div class="ai-ico-box"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="3"/><path d="M8 2v4M16 2v4M3 10h18"/></svg></div>
+                <div><b>วางแผนสอบ</b><span>ตารางอ่าน 7 วัน</span></div>
+              </div>
+            </div>
+            <div class="ai-msg">
+              <div class="ai-msg-hd"><img src="/assets/serine-avatar.jpg" alt="" /><b>✦ Serine AI</b></div>
+              ${isHourly
+                ? 'สวัสดีครับน้องมะนาว! คุณกำลังเรียนแบบ <b>รายชั่วโมง (฿450/ชม.)</b> ยอดทบรอชำระตอนนี้ ฿1,575 (3.5 ชม.) · อยากให้ผมช่วยติวบท <b>พันธุศาสตร์</b> ก่อนคลาสพรุ่งนี้ไหมครับ?'
+                : 'สวัสดีครับน้องมิ้นต์! แพ็กเกจ A-Level เหลือ <b>14.5 / 20 ชม.</b> เพียงพอถึงวันสอบแน่นอนครับ · อยากเริ่มทบทวนบท <b>ภูมิคุ้มกัน</b> เลยไหมครับ?'}
+            </div>
+            <div class="ai-chips">
+              <span class="ai-chip">วิเคราะห์จุดอ่อน &amp; แผน 7 วัน</span>
+              <span class="ai-chip">${isHourly ? 'สรุปยอดทบรายชั่วโมง' : 'ชั่วโมงพอถึงวันสอบไหม?'}</span>
+              <span class="ai-chip">สุ่มโจทย์ลับสมอง 1 ข้อ</span>
+            </div>
+            <div class="ai-bar">
+              <span>พิมพ์คำถามถึง Serine AI ได้เลย…</span>
+              <div class="ai-send"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 19V5M5 12l7-7 7 7"/></svg></div>
+            </div>
+          </div>
+        `;
+      } else if (liveTab === 'study') {
+        el.innerHTML = `
+          <div class="sub-header">
+            <div class="sub-header-top">
+              <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>STUDY VAULT</span></div>
+              <div class="jewel-tag jewel-tag-gold">${isHourly ? '⏱ รายชั่วโมง' : '📦 รายคอร์ส'}</div>
+            </div>
+            <div class="hero-title" style="font-size:16.5px;">คอร์สเรียน &amp; ใบเสร็จ</div>
+            <div class="hero-sub">จัดการชั่วโมงเรียน แผนทบทวน และดาวน์โหลดใบเสร็จ</div>
+          </div>
+          <div class="stack">
+            <div class="seg-bar"><div class="seg-item active">ภาพรวม</div><div class="seg-item">คอร์สเรียน</div><div class="seg-item">ใบเสร็จ (2)</div></div>
+            ${isHourly ? `
+              <div class="p-card vault-hero">
+                <div class="card-hd"><span class="card-hd-t">โอลิมปิกวิชาการ</span><span class="chip-gold">รอชำระ ฿1,575</span></div>
+                <div class="v-sub" style="margin-top:-3px;">⏱ รายชั่วโมง (฿450/ชม.) · ทบค้าง 3.5 ชม.</div>
+                <div class="qr-strip">
+                  <img class="qr-tile" src="/api/promptpay-qr?amount=1575" alt="QR" />
+                  <div class="qr-meta"><div class="a">1-9010-01151-57-7</div><div class="b">กวดวิชาชีววิทยา อาวริน</div><div class="c">ยังไม่ชำระ? ทบยอดอัตโนมัติ</div></div>
+                </div>
+              </div>
+            ` : `
+              <div class="p-card vault-hero">
+                <div class="card-hd"><span class="card-hd-t">ชีววิทยา A-Level</span><span class="chip-gold">เหลือ 14.5 ชม.</span></div>
+                <div class="v-sub" style="margin-top:-3px;">📦 แพ็กเกจ 20 ชม. · ใช้ไป 5.5 ชม.</div>
+                <div class="p-meta"><span>คงเหลือ 72.5%</span><span>หมดอายุ 30 มิ.ย. 70</span></div>
+                <div class="p-track"><div class="p-fill"></div></div>
+              </div>
+            `}
+            <div class="p-card">
+              <div class="card-hd"><span class="card-hd-t">✦ ลำดับทบทวนวันนี้</span><span class="chip-sky">Ebbinghaus</span></div>
+              <div class="prio-row"><div class="prio-medal">1</div><div class="prio-txt"><div class="prio-top"><b>เร่งด่วน · พันธุศาสตร์</b><span>45 นาที</span></div><div class="prio-desc">ทบทวนแฟลชการ์ด + แตกประเด็นหลักเพื่อรีเซ็ตความจำสู่ 95%+</div></div></div>
+              <div class="prio-row"><div class="prio-medal prio-medal-bl">2</div><div class="prio-txt"><div class="prio-top"><b>เสริมฐาน · บทเซลล์</b><span>30 นาที</span></div><div class="prio-desc">ทำโจทย์จับเวลา (น้ำหนักสอบ 18%) เน้นข้อที่เคยผิดซ้ำ</div></div></div>
+            </div>
+            <div class="p-card">
+              <div class="card-hd"><span class="card-hd-t">ใบเสร็จรับเงินดิจิทัล</span><span class="chip-em">2 รายการ</span></div>
+              <div class="rec-row">
+                <div><div style="font-size:11px;font-weight:700;color:var(--ink);">AW-REC-A1B2 · ฿400</div><div style="font-size:9.5px;color:var(--muted);">7 ธ.ค. 69 · ตัดยอด 2 ชม.</div></div>
+                <a class="rec-pill" href="/receipt.html?no=AW-REC-A1B2&student=%E0%B8%99%E0%B9%89%E0%B8%AD%E0%B8%87%E0%B8%A1%E0%B8%B0%E0%B8%99%E0%B8%B2%E0%B8%A7&course=%E0%B9%82%E0%B8%AD%E0%B8%A5%E0%B8%B4%E0%B8%A1%E0%B8%9B%E0%B8%B4%E0%B8%81%E0%B8%A7%E0%B8%B4%E0%B8%8A%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A3&amount=400" target="_blank">ดูใบเสร็จ ↗</a>
+              </div>
+              <div class="rec-row">
+                <div><div style="font-size:11px;font-weight:700;color:var(--ink);">AW-REC-9F04 · ฿900</div><div style="font-size:9.5px;color:var(--muted);">1 ธ.ค. 69 · ตัดยอด 2 ชม.</div></div>
+                <a class="rec-pill" href="/receipt.html?no=AW-REC-9F04&student=%E0%B8%99%E0%B9%89%E0%B8%AD%E0%B8%87%E0%B8%A1%E0%B8%B0%E0%B8%99%E0%B8%B2%E0%B8%A7&course=%E0%B9%82%E0%B8%AD%E0%B8%A5%E0%B8%B4%E0%B8%A1%E0%B8%9B%E0%B8%B4%E0%B8%81%E0%B8%A7%E0%B8%B4%E0%B8%8A%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A3&amount=900" target="_blank">ดูใบเสร็จ ↗</a>
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        el.innerHTML = `
+          <div class="stack" style="padding-top:14px;">
+            <div class="vip-card">
+              <img class="vip-card-art" src="/assets/card-art-vellum.jpg" alt="" />
+              <div class="vip-fg">
+                <div style="display:flex;justify-content:space-between;align-items:center;">
+                  <div class="crest-pill"><img src="/assets/icon-192.png" alt="" /><span>AREWARIN</span></div>
+                  <div class="jewel-tag jewel-tag-em">✓ VERIFIED</div>
+                </div>
+                <div class="vip-serif">✦ AREWARIN SCHOLAR PASS ✦</div>
+                <div class="vip-row">
+                  <div class="vip-id">
+                    <img class="vip-photo" src="/assets/icon-192.png" alt="" />
+                    <div>
+                      <div class="vip-name">${isHourly ? 'น้องมะนาว ใจดี' : 'น้องมิ้นต์ สดใส'}</div>
+                      <div class="vip-code">AW-2026-014 · ม.5 เตรียมอุดมฯ</div>
+                    </div>
+                  </div>
+                  <img class="vip-qr" src="/api/promptpay-qr?amount=400" alt="QR" />
+                </div>
+                <div class="star-div" style="margin:8px 0 6px;"><span>✦</span></div>
+                <div class="v-row">
+                  <div><div class="v-lbl">รูปแบบการเรียน</div><div style="font-size:11px;font-weight:700;color:var(--ink);">${isHourly ? '⏱ รายชั่วโมง (ทบยอด)' : '📦 รายคอร์ส (20 ชม.)'}</div></div>
+                  <div style="text-align:right;"><div class="v-lbl">สถานะ LINE OA</div><div style="font-size:11px;font-weight:700;color:var(--emerald);">เชื่อมต่อแล้ว ✓</div></div>
+                </div>
+              </div>
+            </div>
+            <div class="p-card">
+              <div class="card-hd"><span class="card-hd-t">ข้อมูลนักเรียน</span><span class="chip-em">Active</span></div>
+              <div class="rec-row"><span style="font-size:10.5px;color:var(--muted);">คอร์สปัจจุบัน</span><b style="font-size:11px;">${isHourly ? 'โอลิมปิกวิชาการ' : 'ชีววิทยา A-Level'}</b></div>
+              <div class="rec-row"><span style="font-size:10.5px;color:var(--muted);">แจ้งเตือน LINE</span><b style="font-size:11px;color:var(--emerald);">เปิดอัตโนมัติ ✓</b></div>
+              <div class="rec-row"><span style="font-size:10.5px;color:var(--muted);">สายการเรียน</span><b style="font-size:11px;">วิทย์–คณิต (เตรียมสอบแพทย์)</b></div>
+            </div>
+            <button class="j-btn j-btn-soft">แก้ไขข้อมูล / เปลี่ยนรูปบัตรนักเรียน</button>
+          </div>
+        `;
+      }
+      el.scrollTop = 0;
+    }
+
+    function setLiveTab(t) {
+      liveTab = t;
+      document.querySelectorAll('#liveDock [data-tab]').forEach(b => {
+        b.classList.toggle('active', b.getAttribute('data-tab') === t);
+      });
+      renderLive();
+    }
+
+    document.querySelectorAll('#liveDock [data-tab]').forEach(b => {
+      b.addEventListener('click', () => setLiveTab(b.getAttribute('data-tab')));
+    });
+
+    document.querySelectorAll('[data-stu]').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-stu]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        stuMode = b.getAttribute('data-stu');
+        syncAll();
+      });
+    });
+
+    document.querySelectorAll('[data-accent]').forEach(b => {
+      b.addEventListener('click', () => {
+        document.querySelectorAll('[data-accent]').forEach(x => x.classList.remove('active-gold'));
+        b.classList.add('active-gold');
+        document.body.classList.remove('accent-pearl', 'accent-royal');
+        document.body.classList.add(b.getAttribute('data-accent'));
+      });
+    });
+
+    syncAll();
+  </script>
+</body>
+</html>

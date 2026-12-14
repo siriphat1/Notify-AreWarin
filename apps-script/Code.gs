@@ -39,6 +39,20 @@ var DAILY_BIO_HEADERS = [
   'id', 'topic', 'chapter', 'readTime', 'title', 'story', 'examHook', 'bioWordJson', 'quizJson', 'createdAt'
 ];
 
+var STUDENT_REG_HEADERS = [
+  'timestamp', 'fullName', 'nickname', 'gradeLevel', 'school', 'driveFileId', 'photoUrl', 'driveLink', 'note'
+];
+
+// โฟลเดอร์ Google Drive เก็บรูปถ่ายนักเรียนลงทะเบียนใหม่
+var STUDENT_PHOTO_FOLDER_ID = '1a9pci7fRI0ysHnvbhyx7_bHyGwt_pGR6';
+
+// รันฟังก์ชันนี้ 1 ครั้งในหน้า Google Apps Script (กด Run) เพื่อขอสิทธิ์ Google Drive (DriveApp)
+function authorizeDriveOnce() {
+  var folder = DriveApp.getFolderById(STUDENT_PHOTO_FOLDER_ID);
+  Logger.log('Drive Authorized OK! Folder name: ' + folder.getName());
+  return folder.getName();
+}
+
 function getOrCreateSheet_(name, headers) {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var sh = ss.getSheetByName(name);
@@ -173,6 +187,93 @@ function doPost(e) {
   }
 
   var action = payload.action || 'add-question';
+
+  if (action === 'upload-student-photo') {
+    try {
+      var b64 = String(payload.base64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!b64) return jsonOut_({ ok: false, error: 'Missing image base64 data' });
+      var mime = String(payload.mimeType || 'image/jpeg');
+      var ext = mime.indexOf('png') >= 0 ? 'png' : mime.indexOf('webp') >= 0 ? 'webp' : 'jpg';
+      var cleanBase = String(payload.fileName || ((payload.nickname || 'student') + '_' + (payload.fullName || 'photo')))
+        .replace(/[^\u0E00-\u0E7Fa-zA-Z0-9._-]+/g, '_')
+        .slice(0, 72);
+      var finalName = cleanBase + '_' + new Date().getTime() + '.' + ext;
+      var bytes = Utilities.base64Decode(b64);
+      var blob = Utilities.newBlob(bytes, mime, finalName);
+      var folderId = String(payload.folderId || STUDENT_PHOTO_FOLDER_ID);
+      var folder = DriveApp.getFolderById(folderId);
+      var file = folder.createFile(blob);
+      try {
+        file.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (shareErr) {}
+      var fileId = file.getId();
+      var photoUrl = 'https://lh3.googleusercontent.com/d/' + fileId;
+      var driveLink = 'https://drive.google.com/file/d/' + fileId + '/view';
+      try {
+        var regSh = getOrCreateSheet_('StudentRegistrations', STUDENT_REG_HEADERS);
+        regSh.appendRow([
+          new Date().toISOString(),
+          payload.fullName || '',
+          payload.nickname || '',
+          payload.gradeLevel || '',
+          payload.school || '',
+          fileId,
+          photoUrl,
+          driveLink,
+          payload.note || ''
+        ]);
+      } catch (sheetErr) {}
+      return jsonOut_({ ok: true, fileId: fileId, photoUrl: photoUrl, driveLink: driveLink, fileName: finalName });
+    } catch (driveErr) {
+      return jsonOut_({ ok: false, error: 'Drive upload failed: ' + String(driveErr && driveErr.message || driveErr) });
+    }
+  }
+
+  if (action === 'upload-payment-slip') {
+    try {
+      var sb64 = String(payload.base64 || '').replace(/^data:[^;]+;base64,/, '');
+      if (!sb64) return jsonOut_({ ok: false, error: 'Missing slip base64 data' });
+      var smime = String(payload.mimeType || 'image/jpeg');
+      var sext = smime.indexOf('png') >= 0 ? 'png' : smime.indexOf('webp') >= 0 ? 'webp' : 'jpg';
+      var cleanSlipBase = String('SLIP_' + (payload.studentCode || 'STUDENT') + '_' + (payload.amount || 0) + 'THB')
+        .replace(/[^\u0E00-\u0E7Fa-zA-Z0-9._-]+/g, '_')
+        .slice(0, 72);
+      var slipFileName = cleanSlipBase + '_' + new Date().getTime() + '.' + sext;
+      var sbytes = Utilities.base64Decode(sb64);
+      var sblob = Utilities.newBlob(sbytes, smime, slipFileName);
+      var parentFolder = DriveApp.getFolderById(String(payload.folderId || STUDENT_PHOTO_FOLDER_ID));
+      var subName = String(payload.subfolder || 'PaymentSlips');
+      var subIter = parentFolder.getFoldersByName(subName);
+      var targetFolder = subIter.hasNext() ? subIter.next() : parentFolder.createFolder(subName);
+      var sfile = targetFolder.createFile(sblob);
+      try {
+        sfile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      } catch (shareErr2) {}
+      var sfileId = sfile.getId();
+      var slipUrl = 'https://lh3.googleusercontent.com/d/' + sfileId;
+      var sdriveLink = 'https://drive.google.com/file/d/' + sfileId + '/view';
+      try {
+        var slipSh = getOrCreateSheet_('PaymentSlips', [
+          'Timestamp', 'StudentCode', 'StudentName', 'InvoiceId', 'AmountTHB', 'CouponCode', 'FileId', 'SlipUrl', 'DriveLink', 'Note'
+        ]);
+        slipSh.appendRow([
+          new Date().toISOString(),
+          payload.studentCode || '',
+          payload.studentName || '',
+          payload.invoiceId || '',
+          Number(payload.amount || 0),
+          payload.couponCode || '',
+          sfileId,
+          slipUrl,
+          sdriveLink,
+          payload.note || ''
+        ]);
+      } catch (sheetErr2) {}
+      return jsonOut_({ ok: true, fileId: sfileId, slipUrl: slipUrl, driveLink: sdriveLink, fileName: slipFileName });
+    } catch (slipErr) {
+      return jsonOut_({ ok: false, error: 'Slip Drive upload failed: ' + String(slipErr && slipErr.message || slipErr) });
+    }
+  }
 
   if (action === 'log-attendance') {
     var logSh = getOrCreateSheet_('AttendanceLog', ATTENDANCE_LOG_HEADERS);

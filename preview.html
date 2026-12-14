@@ -6,7 +6,8 @@
   <meta name="theme-color" content="#1a448e" />
   <title>AreWarin Tutor · Student Hub</title>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="icon" href="./assets/icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./assets/icon-192.png" type="image/png" />
+  <link rel="apple-touch-icon" href="./assets/icon-192.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;1,600&family=IBM+Plex+Sans+Thai:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=Prompt:wght@500;600;700&display=swap" rel="stylesheet" />
@@ -189,7 +190,9 @@
       let footerTaps = 0;
       let coursesV2 = tools.getCoursesV2 ? tools.getCoursesV2() : [];
       let activeVideoLessonId = 'vl1';
-      let examCfg = { topicMode: 'mixed', chapter: 'ALL', year: 'ALL', examCategory: 'ALL', qType: 'ALL', difficulty: 'ALL', examMode: 'real', shuffleQuestions: true, shuffleChoices: false, filterOpen: true };
+      let examCfg = { topicMode: 'mixed', chapter: 'ALL', year: 'ALL', examCategory: 'ALL', qType: 'ALL', difficulty: 'ALL', examMode: 'real', shuffleQuestions: true, shuffleChoices: false, filterOpen: false };
+      let homeRingMode = 0;
+      let learnSubTab = 'radar';
       const getWeakChaptersDemo = () => [...data.skills].sort((a, b) => a.score - b.score).slice(0, 2).map((s) => s.label);
       const buildActiveExamDemo = () => {
         const bank = tools.getExamBank ? tools.getExamBank() : (tools.DEFAULT_EXAM_BANK || []);
@@ -198,7 +201,7 @@
       let examSession = buildActiveExamDemo();
       let examTimeLeft = examSession.timeLimitSec || (12 * 60), examTimerRunning = false, examTimerId = null, examFlags = {}, examEliminated = {}, examChecked = {}, examResult = null, examExplainMap = {}, examExplainLoading = false, zoomImage = null;
       let coachMode = 'normal', coachHintStep = 1, coachLoading = false, coachSpeakingIdx = -1, coachFollowUps = ['วิเคราะห์จุดอ่อน & แผน 7 วัน', 'ชั่วโมงพอถึงวันสอบไหม?', 'สุ่มโจทย์ลับสมอง 1 ข้อ', 'สรุปบทพันธุศาสตร์ DNA'], mistakeRetryId = null, pulseMood = '', pulseTopic = '', pulseSent = false, sheetSearch = '';
-      let skyMode = 'auto', facultyHistory = [], facultyNote = '', facultyResult = null, facultyLoading = false, bioDailyLoading = false;
+      let skyMode = 'auto', facultyHistory = [], facultyNote = '', facultyResult = null, facultyLoading = false, facultyThinking = false, facultySession = null, bioDailyLoading = false;
       let focusMins = 25, focusLeft = 25 * 60, focusRunning = false, focusToday = 25, focusTimerId = null, cdTimerId = null;
       let deckIdx = 0, deckFlipped = false, deckKnown = { fc1: true };
       let mockIdx = 0, mockAnswers = {}, mockSubmitted = false, quizBest = 4;
@@ -341,7 +344,7 @@
         const unpaid = totalUnpaid > 0 ? { amount: totalUnpaid } : null;
         const pendingHw = data.homework.filter((h) => h.status === 'pending').length;
         const presentCnt = data.attendance.filter((a) => a.status === 'present').length;
-        const rate = Math.round((presentCnt / data.attendance.length) * 100);
+        const rate = Math.round((presentCnt / Math.max(1, data.attendance.length)) * 100);
         const videoC = coursesV2.find((c) => c.type === 'video');
         const unlockedVid = (videoC?.lessons || []).filter((l) => !l.locked).length;
         const totalVid = (videoC?.lessons || []).length;
@@ -359,10 +362,30 @@
         const checkInBonus = Math.round(15 * (tierInfo.current?.multiplier || 1));
         const avgSkill = Math.round(data.skills.reduce((s, x) => s + Number(x.score || 0), 0) / Math.max(1, data.skills.length));
         const readinessPct = Math.min(99, Math.max(45, Math.round(avgSkill * 0.72 + rate * 0.28)));
+        const courseProgressPct = totalPurchased > 0 ? Math.max(0, Math.min(100, Math.round(((totalPurchased - totalRemain) / totalPurchased) * 100))) : 0;
+        const ringModes = [
+          { pct: courseProgressPct, lbl: 'เรียนแล้ว', title: 'ความคืบหน้าคอร์ส · แตะเพื่อสลับดูการเข้าเรียน / พร้อมสอบ' },
+          { pct: rate, lbl: 'เข้าเรียน', title: 'อัตราการเข้าเรียน · แตะเพื่อสลับดูพร้อมสอบ / คืบหน้าคอร์ส' },
+          { pct: readinessPct, lbl: 'พร้อมสอบ', title: 'ความพร้อมสอบ · แตะเพื่อสลับดูคืบหน้าคอร์ส / การเข้าเรียน' }
+        ];
+        const ringIdx = ((homeRingMode || 0) % 3 + 3) % 3;
+        const activeRing = ringModes[ringIdx];
         const ringCircum = 276.46;
-        const ringOffset = Math.round(ringCircum * (1 - readinessPct / 100));
+        const ringOffset = Math.round(ringCircum * (1 - activeRing.pct / 100));
         const firstName = String(data.student.fullName || data.student.name || 'อารียา').replace(/^(คุณ|น้อง|ด\.ญ\.|ด\.ช\.|นาย|นางสาว)\s*/u, '').split(/\s+/)[0] || 'อารียา';
         const mistakesCnt = (tools.getMistakes ? tools.getMistakes() : []).filter((x) => !x.mastered).length;
+        const newsItems = data.news || [];
+        const unreadCnt = newsItems.filter((n) => !n.read).length;
+        const featured = newsItems[0];
+        const rest = newsItems.slice(1, 3);
+        const weakest = [...data.skills].sort((a, b) => a.score - b.score)[0] || { label: 'ภูมิคุ้มกัน', score: 62 };
+        const mainCourse = data.courses[0];
+        const usedPct = mainCourse ? Math.max(0, Math.min(100, Math.round(((mainCourse.purchased - mainCourse.remain) / Math.max(0.01, mainCourse.purchased)) * 100))) : 0;
+        const upCnt = data.sessions.filter((s) => s.status === 'scheduled').length;
+        const lastMock = data.scoreHistory?.length ? data.scoreHistory[data.scoreHistory.length - 1].score : 90;
+        const deckTotal = (tools.DEFAULT_FLASHCARDS || []).length;
+        const knownCnt = Object.values(deckKnown || {}).filter(Boolean).length;
+        const vaultTotal = (tools.DEFAULT_VAULT || []).length;
 
         return `
         <header class="scenic-header home-v3 sky-${sky.mood}">
@@ -375,11 +398,10 @@
           <div class="scenic-inner">
             <div class="scenic-topbar">
               <div class="hub-logo">
-                <div class="hub-logo-crest">✦</div>
+                <div class="hub-logo-crest"><img src="./assets/arewarin-logo.png" alt="AreWarin" class="brand-logo-img" /></div>
                 <div class="hub-logo-title">AreWarin</div>
               </div>
               <div class="scenic-actions">
-                <button type="button" class="v3-sky-orb-btn" id="cycleSkyMoodBtn" title="แตะเพื่อเปลี่ยนโทนท้องฟ้า">${sky.icon} ${sky.label}</button>
                 <button type="button" class="scenic-icon-circle" data-go="lineCards" title="ศูนย์แจ้งเตือน LINE">${ico('bell', 'ico ico-sm')}</button>
                 <button type="button" class="scenic-avatar" data-go="profile" title="บัตรนักเรียนของฉัน" aria-label="บัตรนักเรียน"></button>
               </div>
@@ -394,35 +416,35 @@
             <div class="v3-class-capsule" data-go="today" role="button" tabindex="0">
               <span class="v3-cap-dot" aria-hidden="true"></span>
               <div style="flex:1;min-width:0">
-                <div class="v3-cap-title">${next.topic}</div>
-                <div class="v3-cap-sub">คลาสถัดไป · วันนี้ ${timeTh(next.starts_at)} น. · เข้าเรียน ${rate}%</div>
+                <div class="v3-cap-title">${next ? next.topic : 'ยังไม่มีคลาสในอนาคต'}</div>
+                <div class="v3-cap-sub">${next ? `คลาสถัดไป · วันนี้ ${timeTh(next.starts_at)} น. · ` : ''}เข้าเรียน ${rate}%</div>
               </div>
-              <span class="v3-cap-cd" data-live-cd="${next.starts_at}">${timeTh(next.starts_at)}</span>
+              ${next ? `<span class="v3-cap-cd" data-live-cd="${next.starts_at}">${timeTh(next.starts_at)}</span>` : '<span class="v3-cap-cd">ตาราง ›</span>'}
             </div>
           </div>
         </header>
 
         <main class="hub-sheet">
-          <!-- Flagship 3.0 Centerpiece: 3D Holographic Bio-Mastery Vault -->
           <section class="v3-mastery-vault" id="holoStudentPass">
             <div class="pass-holo-foil" aria-hidden="true"></div>
             <div class="v3-vault-grid">
-              <div class="v3-ring-box" data-go="radar" role="button" tabindex="0" title="แตะเพื่อดูเรดาร์วิเคราะห์คะแนน AI">
+              <div class="v3-ring-box" id="homeRingToggleBtn" role="button" tabindex="0" title="${activeRing.title}">
                 <div class="v3-ring-orbit" aria-hidden="true"></div>
                 <svg class="v3-ring-svg" viewBox="0 0 110 110" aria-hidden="true">
                   <defs>
-                    <linearGradient id="v3GoldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <linearGradient id="v3GoldGradPrev" x1="0%" y1="0%" x2="100%" y2="100%">
                       <stop offset="0%" stop-color="#fff4cc"/>
                       <stop offset="52%" stop-color="#f5ce74"/>
                       <stop offset="100%" stop-color="#6ee7f8"/>
                     </linearGradient>
                   </defs>
                   <circle cx="55" cy="55" r="44" fill="none" stroke="rgba(255,255,255,0.16)" stroke-width="8"/>
-                  <circle cx="55" cy="55" r="44" fill="none" stroke="url(#v3GoldGrad)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${ringCircum}" stroke-dashoffset="${ringOffset}"/>
+                  <circle cx="55" cy="55" r="44" fill="none" stroke="url(#v3GoldGradPrev)" stroke-width="8" stroke-linecap="round" stroke-dasharray="${ringCircum}" stroke-dashoffset="${ringOffset}" style="transition:stroke-dashoffset .45s cubic-bezier(.22,1,.36,1)"/>
                 </svg>
                 <div class="v3-ring-center">
-                  <span class="v3-ring-pct">${readinessPct}%</span>
-                  <span class="v3-ring-lbl">พร้อมสอบ</span>
+                  <span class="v3-ring-pct">${activeRing.pct}%</span>
+                  <span class="v3-ring-lbl">${activeRing.lbl}</span>
+                  <span class="v3-ring-dots" aria-hidden="true">${[0, 1, 2].map((i) => `<i class="${i === ringIdx ? 'on' : ''}"></i>`).join('')}</span>
                 </div>
               </div>
 
@@ -445,12 +467,11 @@
 
             <div class="v3-vault-dock">
               <button type="button" class="v3-dock-btn gold-cta" id="openPassQrBtn">${ico('qr', 'ico ico-sm')} QR บัตร</button>
-              <button type="button" class="v3-dock-btn ${checkedToday ? 'mint-done' : ''}" id="homeQuickCheckInBtn">${checkedToday ? `✓ เช็กอินแล้ว` : `✦ เช็กอิน +${checkInBonus}★`}</button>
-              <button type="button" class="v3-dock-btn" data-go="wallet">${unpaid ? `฿${unpaid.amount.toLocaleString('th-TH')} ›` : `✓ ครบแล้ว`}</button>
+              <button type="button" class="v3-dock-btn" data-go="vault">${ico('vault', 'ico ico-sm')} ชีทเรียน</button>
+              <button type="button" class="v3-dock-btn" data-go="leave">${ico('leave', 'ico ico-sm')} แจ้งลา</button>
             </div>
           </section>
 
-          <!-- Serine AI 3.0 Luminous Command Stage -->
           <section class="v3-serine-stage">
             <div class="v3-serine-inner">
               <div class="ai-concierge-top" id="openAiBannerBtn" role="button" tabindex="0">
@@ -473,35 +494,47 @@
             </div>
           </section>
 
-          <!-- Asymmetric Editorial Bento Stage (60% Bio Magazine Cover · 40% Stacked Jewels) -->
           <section class="v3-bento-stage" aria-label="ไฮไลต์การเรียนรู้วันนี้">
             <button type="button" class="v3-bio-cover" data-go="dailyBio">
-              <div style="display:grid;gap:8px">
-                <span class="v3-bio-issue">🧬 BIO DAILY · ${bioToday ? bioToday.chapter : 'ชีววิทยา'}</span>
-                <div class="v3-bio-headline">${bioToday ? bioToday.title : 'ชีววิทยารายวันโดย AI พร้อมมินิควิซ'}</div>
-                <div class="v3-bio-word">✦ ศัพท์วันนี้: ${bioToday?.bioWord?.term || 'Homeostasis'}</div>
+              <div class="v3-bio-masthead">
+                <span class="v3-bio-issue">🧬 ${bioToday ? bioToday.chapter : 'BIO DAILY'}</span>
+                <span class="v3-bio-vol">Bio Daily</span>
               </div>
-              <div class="v3-bio-cta">
-                <span>อ่าน 1 น. + ควิซ (+15★)</span>
-                <span>›</span>
+              <div class="v3-bio-editorial-body">
+                <div class="v3-bio-headline">${bioToday ? bioToday.title : 'ชีววิทยารายวันโดย AI พร้อมมินิควิซ'}</div>
+                <div class="v3-bio-word-pill"><span>✦ ศัพท์วันนี้</span><em>${bioToday?.bioWord?.term || 'Homeostasis'}</em></div>
+                <div class="v3-bio-cta">
+                  <span>อ่าน 1 น. + ควิซ</span>
+                  <b>+15★ ›</b>
+                </div>
               </div>
             </button>
 
             <div class="v3-bento-stack">
               <button type="button" class="v3-jewel-card v3-jewel-gold" data-go="faculty">
-                <span class="v3-jewel-kicker">🎯 ค้นหาคณะ AI</span>
-                <div class="v3-jewel-val">${savedFacGoal ? `${savedFacGoal.icon} ${savedFacGoal.short}` : 'เช็กคณะที่ใช่'}</div>
-                <span class="v3-jewel-sub">A-Level อีก ${alevelDays} วัน ›</span>
+                <div class="v3-jewel-top">
+                  <span class="v3-jewel-chip gold">✦ ค้นหาคณะ AI</span>
+                  <span class="v3-jewel-arrow" aria-hidden="true">↗</span>
+                </div>
+                <div class="v3-jewel-hero">
+                  <div class="v3-jewel-val">${savedFacGoal ? `${savedFacGoal.icon} ${savedFacGoal.short}` : 'เช็กคณะที่ใช่'}</div>
+                </div>
+                <span class="v3-jewel-pill gold"><span class="v3-jewel-dot gold"></span> A-Level อีก ${alevelDays} วัน</span>
               </button>
               <button type="button" class="v3-jewel-card v3-jewel-sky" data-go="focus">
-                <span class="v3-jewel-kicker">⏱ โฟกัสวันนี้</span>
-                <div class="v3-jewel-val">${focusToday} นาที</div>
-                <span class="v3-jewel-sub">เริ่มจับเวลา ▶</span>
+                <div class="v3-jewel-top">
+                  <span class="v3-jewel-chip sky">⏱ โฟกัสวันนี้</span>
+                  <span class="v3-jewel-dot sky" aria-hidden="true"></span>
+                </div>
+                <div class="v3-jewel-hero">
+                  <span class="v3-jewel-num">${focusToday}</span>
+                  <span class="v3-jewel-unit">นาที</span>
+                </div>
+                <span class="v3-jewel-cta-sky"><span class="v3-play-tri">▶</span> เริ่มจับเวลา</span>
               </button>
             </div>
           </section>
 
-          <!-- Horizontal Snap-Scroll Spotlight Poster Carousel -->
           <section style="display:grid;gap:9px" aria-label="ทางลัดห้องเรียนเด่น">
             <div class="v3-carousel-head">
               <span class="v3-carousel-title"><span class="cat-dot"></span> Spotlight ห้องเรียน</span>
@@ -509,161 +542,141 @@
             </div>
             <div class="v3-carousel">
               <button type="button" class="v3-poster p-exam" data-go="mock">
-                <div class="v3-poster-top"><span class="v3-poster-ico">🎯</span><span class="v3-poster-badge">2.0</span></div>
-                <div><div class="v3-poster-title">สนามสอบจับเวลา</div><div class="v3-poster-sub">แยกบท · พ.ศ. · A-Level</div></div>
+                <div class="v3-poster-top"><span class="v3-poster-kicker">EXAM</span><span class="v3-poster-badge">2.0</span></div>
+                <div class="v3-poster-foot"><div><div class="v3-poster-title">สนามสอบจับเวลา</div><div class="v3-poster-sub">แยกบท · พ.ศ. · A-Level</div></div><span class="v3-poster-go">↗</span></div>
               </button>
               <button type="button" class="v3-poster p-video" data-go="videoCourse">
-                <div class="v3-poster-top"><span class="v3-poster-ico">🎬</span><span class="v3-poster-badge">${unlockedVid}/${totalVid} ตอน</span></div>
-                <div><div class="v3-poster-title">คอร์สคลิป HD</div><div class="v3-poster-sub">ดูทบทวน + ชีทประกอบ</div></div>
+                <div class="v3-poster-top"><span class="v3-poster-kicker">VIDEO</span><span class="v3-poster-badge">${unlockedVid}/${totalVid} ตอน</span></div>
+                <div class="v3-poster-foot"><div><div class="v3-poster-title">คอร์สคลิป HD</div><div class="v3-poster-sub">ดูทบทวน + ชีทประกอบ</div></div><span class="v3-poster-go">↗</span></div>
               </button>
               <button type="button" class="v3-poster p-mistake" data-go="mistakes">
-                <div class="v3-poster-top"><span class="v3-poster-ico">📕</span><span class="v3-poster-badge">${mistakesCnt} ข้อ</span></div>
-                <div><div class="v3-poster-title">สมุดข้อผิด</div><div class="v3-poster-sub">เก็บจุดพลาดให้แม่น</div></div>
+                <div class="v3-poster-top"><span class="v3-poster-kicker">REVIEW</span><span class="v3-poster-badge">${mistakesCnt} ข้อ</span></div>
+                <div class="v3-poster-foot"><div><div class="v3-poster-title">สมุดข้อผิด</div><div class="v3-poster-sub">เก็บจุดพลาดให้แม่น</div></div><span class="v3-poster-go">↗</span></div>
               </button>
               <button type="button" class="v3-poster p-vip" data-go="membership">
-                <div class="v3-poster-top"><span class="v3-poster-ico">👑</span><span class="v3-poster-badge">${activeCouponCnt} คูปอง</span></div>
-                <div><div class="v3-poster-title">สมาชิก VIP</div><div class="v3-poster-sub">ใบเสร็จ · ชีทพิเศษ</div></div>
+                <div class="v3-poster-top"><span class="v3-poster-kicker">VIP</span><span class="v3-poster-badge">${activeCouponCnt} คูปอง</span></div>
+                <div class="v3-poster-foot"><div><div class="v3-poster-title">สมาชิก VIP</div><div class="v3-poster-sub">ใบเสร็จ · ชีทพิเศษ</div></div><span class="v3-poster-go">↗</span></div>
               </button>
               <button type="button" class="v3-poster p-vault" data-go="vault">
-                <div class="v3-poster-top"><span class="v3-poster-ico">📄</span><span class="v3-poster-badge">${pendingHw} การบ้าน</span></div>
-                <div><div class="v3-poster-title">คลังชีท &amp; การบ้าน</div><div class="v3-poster-sub">ดาวน์โหลด PDF ทันที</div></div>
+                <div class="v3-poster-top"><span class="v3-poster-kicker">LIBRARY</span><span class="v3-poster-badge">${pendingHw} การบ้าน</span></div>
+                <div class="v3-poster-foot"><div><div class="v3-poster-title">คลังชีท &amp; การบ้าน</div><div class="v3-poster-sub">ดาวน์โหลด PDF ทันที</div></div><span class="v3-poster-go">↗</span></div>
               </button>
             </div>
           </section>
 
-          <!-- วันนี้ที่ AreWarin (Daily Briefing & Smart Pulse Feed) -->
-          ${(() => {
-            const unreadCnt = data.news.filter((n) => !n.read).length;
-            const featured = data.news.find((n) => n.pinned) || data.news[0];
-            const rest = data.news.filter((n) => n !== featured).slice(0, 2);
-            return `
-            <section class="pulse-card">
-              <div class="pulse-head">
-                <div class="pulse-title-group">
-                  <span class="pulse-title">วันนี้ที่ AreWarin</span>
-                  <span class="pulse-unread-pill">${unreadCnt > 0 ? `<span class="live-pulse" style="width:6px;height:6px;background:var(--sky);box-shadow:none"></span> ${unreadCnt} อัปเดตใหม่` : '✓ อ่านครบแล้ว'}</span>
-                </div>
-                <button type="button" class="cal-chip" style="padding:4px 11px" data-go="announcements">ทั้งหมด ›</button>
+          <section class="pulse-card">
+            <div class="pulse-head">
+              <div class="pulse-title-group">
+                <span class="pulse-title">วันนี้ที่ AreWarin</span>
+                <span class="pulse-unread-pill">${unreadCnt > 0 ? `<span class="live-pulse" style="width:6px;height:6px;background:var(--sky);box-shadow:none"></span> ${unreadCnt} อัปเดตใหม่` : '✓ อ่านครบแล้ว'}</span>
               </div>
+              <button type="button" class="cal-chip" style="padding:4px 11px" data-go="announcements">ทั้งหมด ›</button>
+            </div>
 
-              ${featured ? `
-              <div class="pulse-featured" role="button" tabindex="0" data-open-news="${featured.id}">
-                <div class="pulse-feat-top">
-                  <span class="pulse-cat-chip ${featured.tone}">✦ ${featured.catLabel}</span>
-                  <span class="pulse-time">${!featured.read ? '<span class="pulse-unread-dot"></span>' : ''}${featured.timeAgo}</span>
-                </div>
-                <div class="pulse-feat-title">${featured.title}</div>
-                <div class="pulse-feat-desc">${featured.body}</div>
-                <div class="pulse-feat-foot">
-                  <span class="xs muted">${featured.read ? '✓ อ่านแล้ว' : 'แตะเพื่ออ่านรายละเอียด'}</span>
-                  ${featured.actionGo ? `<button type="button" class="pulse-action-tag" data-news-jump="${featured.actionGo}" data-news-mark="${featured.id}">${featured.actionLabel}</button>` : ''}
-                </div>
-              </div>` : ''}
+            ${featured ? `
+            <div class="pulse-featured" role="button" tabindex="0" data-open-news="${featured.id}">
+              <div class="pulse-feat-top">
+                <span class="pulse-cat-chip ${featured.tone}">✦ ${featured.catLabel}</span>
+                <span class="pulse-time">${!featured.read ? '<span class="pulse-unread-dot"></span>' : ''}${featured.date}</span>
+              </div>
+              <div class="pulse-feat-title">${featured.title}</div>
+              <div class="pulse-feat-desc">${featured.body}</div>
+              <div class="pulse-feat-foot">
+                <span class="xs muted">${featured.read ? '✓ อ่านแล้ว' : 'แตะเพื่ออ่านรายละเอียด'}</span>
+                <button type="button" class="pulse-action-tag" data-news-jump="${featured.actionGo}" data-news-mark="${featured.id}">${featured.actionLabel}</button>
+              </div>
+            </div>` : ''}
 
-              ${rest.length ? `
-              <div class="pulse-list">
-                ${rest.map((n) => `
-                  <button type="button" class="pulse-item ${n.read ? 'is-read' : ''}" data-open-news="${n.id}">
-                    <span class="pulse-ico ${n.tone}">${ico(n.icon, 'ico ico-sm')}</span>
-                    <div class="pulse-item-body">
-                      <div class="pulse-item-meta">
-                        <span style="color:var(--sky-deep)">${n.catLabel}</span>
-                        <span>·</span>
-                        <span>${n.timeAgo}</span>
-                        ${!n.read ? '<span class="pulse-unread-dot"></span>' : ''}
-                      </div>
-                      <div class="pulse-item-title">${n.title}</div>
-                      <div class="pulse-item-sub">${n.body}</div>
+            ${rest.length ? `
+            <div class="pulse-list">
+              ${rest.map((n) => `
+                <button type="button" class="pulse-item ${n.read ? 'is-read' : ''}" data-open-news="${n.id}">
+                  <span class="pulse-ico ${n.tone}">${ico(n.icon, 'ico ico-sm')}</span>
+                  <div class="pulse-item-body">
+                    <div class="pulse-item-meta">
+                      <span style="color:var(--sky-deep)">${n.catLabel}</span>
+                      <span>·</span>
+                      <span>${n.date}</span>
+                      ${!n.read ? '<span class="pulse-unread-dot"></span>' : ''}
                     </div>
-                    <span style="font-size:16px;color:var(--muted);flex:0 0 auto">›</span>
-                  </button>`).join('')}
-              </div>` : ''}
-            </section>`;
-          })()}
-
-          <!-- Category 1: การเรียนของฉัน (Redesigned Bento Learning Studio) -->
-          ${(() => {
-            const weakest = [...data.skills].sort((a, b) => a.score - b.score)[0] || { label: 'ภูมิคุ้มกัน', score: 68 };
-            const mainCourse = data.courses[0] || { name: 'ชีววิทยา ม.ปลาย', purchased: 20, remain: 11.5 };
-            const usedPct = Math.round(((mainCourse.purchased - mainCourse.remain) / Math.max(1, mainCourse.purchased)) * 100);
-            const upCnt = data.sessions.filter((s) => s.status === 'scheduled').length;
-            const lastMock = (data.scoreHistory[data.scoreHistory.length - 1] || { score: 90 }).score;
-            const deckTotal = (tools.DEFAULT_FLASHCARDS || []).length;
-            const knownCnt = Object.values(deckKnown).filter(Boolean).length;
-            const vaultTotal = (tools.DEFAULT_VAULT || []).length;
-            return `
-            <section class="cat-section">
-              <div class="learn-head-row">
-                <div class="cat-head" style="padding:0"><span class="cat-dot"></span><span>การเรียนของฉัน</span></div>
-                <button type="button" class="learn-streak-pill" style="cursor:pointer" data-go="rewards">★ ${(tools.getRewardsState ? tools.getRewardsState().points : 240)} แต้ม · 🔥 ${(tools.getRewardsState ? tools.getRewardsState().streakDays : 5)} วัน ›</button>
-              </div>
-
-              <div class="learn-bento-hero">
-                <button type="button" class="learn-spot sapphire" data-go="today">
-                  <div class="spot-top">
-                    <span class="spot-tag"><span class="live-pulse"></span> คลาสถัดไป</span>
-                    <span style="font-size:11px;font-weight:700;color:#fce9b8">${timeTh(next.starts_at)} น.</span>
+                    <div class="pulse-item-title">${n.title}</div>
+                    <div class="pulse-item-sub">${n.body}</div>
                   </div>
-                  <div>
-                    <div class="spot-title">${next.topic}</div>
-                    <div class="spot-sub">${mainCourse.name} · คืบหน้า ${usedPct}%</div>
-                    <div class="spot-mini-bar"><div style="width:${usedPct}%"></div></div>
-                  </div>
-                  <div class="spot-foot"><span>เตรียมตัวเข้าเรียน</span><span>›</span></div>
-                </button>
+                  <span style="font-size:16px;color:var(--muted);flex:0 0 auto">›</span>
+                </button>`).join('')}
+            </div>` : ''}
+          </section>
 
-                <button type="button" class="learn-spot champagne" data-go="radar">
-                  <div class="spot-top">
-                    <span class="spot-tag">✦ เรดาร์จุดอ่อน</span>
-                    <span style="font-family:var(--font-display);font-size:13px;font-weight:700;color:var(--gold-deep)">${weakest.score}%</span>
-                  </div>
-                  <div>
-                    <div class="spot-title">เสริมบท${weakest.label}</div>
-                    <div class="spot-sub">อีก ${Math.max(1, data.skills.length - 1)} บทอยู่ในเกณฑ์ดีแล้ว</div>
-                    <div class="spot-mini-bar"><div style="width:${weakest.score}%"></div></div>
-                  </div>
-                  <div class="spot-foot"><span>วิเคราะห์ &amp; คอร์ส</span><span>›</span></div>
-                </button>
-              </div>
+          <section class="cat-section">
+            <div class="learn-head-row">
+              <div class="cat-head" style="padding:0"><span class="cat-dot"></span><span>การเรียนของฉัน</span></div>
+              <button type="button" class="learn-streak-pill" style="cursor:pointer" data-go="rewards">★ ${rwState.points} แต้ม · 🔥 ${rwState.streakDays} วัน ›</button>
+            </div>
 
-              <div class="learn-bento-grid">
-                <button type="button" class="learn-tile" data-go="videoCourse">
-                  <span class="lt-ico sapphire">${ico('video')}</span>
-                  <div class="lt-text"><div class="lt-title">คอร์สคลิป HD</div><div class="lt-sub sky">ปลดล็อก ${unlockedVid}/${totalVid} บท</div></div>
-                </button>
-                <button type="button" class="learn-tile" data-go="homework">
-                  <span class="lt-ico gold">${ico('hw')}${pendingHw ? `<span class="lt-badge">${pendingHw}</span>` : ''}</span>
-                  <div class="lt-text"><div class="lt-title">การบ้าน &amp; ตรวจ</div><div class="lt-sub ${pendingHw ? 'accent' : ''}">${pendingHw ? `รอส่ง ${pendingHw} ชิ้น` : 'ส่งครบทั้งหมดแล้ว'}</div></div>
-                </button>
-                <button type="button" class="learn-tile" data-go="mock">
-                  <span class="lt-ico sky">${ico('exam')}</span>
-                  <div class="lt-text"><div class="lt-title">สนามสอบจับเวลา</div><div class="lt-sub sky">MCQ · ถูกผิด · ภาพคั่น</div></div>
-                </button>
-                <button type="button" class="learn-tile" data-go="deck">
-                  <span class="lt-ico cerulean">${ico('cards')}</span>
-                  <div class="lt-text"><div class="lt-title">แฟลชการ์ด 3D</div><div class="lt-sub">จำได้ ${knownCnt}/${deckTotal} ใบ</div></div>
-                </button>
-                <button type="button" class="learn-tile" data-go="vault">
-                  <span class="lt-ico amber">${ico('vault')}</span>
-                  <div class="lt-text"><div class="lt-title">คลังชีทเรียน</div><div class="lt-sub">PDF &amp; คลิป ${vaultTotal}</div></div>
-                </button>
-                <button type="button" class="learn-tile" data-go="focus">
-                  <span class="lt-ico mint">${ico('clock')}</span>
-                  <div class="lt-text"><div class="lt-title">โหมดโฟกัส</div><div class="lt-sub">วันนี้ ${focusToday} นาที</div></div>
-                </button>
-                <button type="button" class="learn-tile" data-go="faculty">
-                  <span class="lt-ico gold">${ico('sparkle')}</span>
-                  <div class="lt-text"><div class="lt-title">ค้นหาคณะที่ใช่ AI</div><div class="lt-sub accent">${savedFacGoal ? savedFacGoal.short : 'คัดกรองด้วย AI'}</div></div>
-                </button>
-                <button type="button" class="learn-tile" data-go="dailyBio">
-                  <span class="lt-ico mint">${ico('book')}</span>
-                  <div class="lt-text"><div class="lt-title">ชีววิทยารายวัน AI</div><div class="lt-sub sky">อ่าน 1 น. + ควิซ</div></div>
-                </button>
-              </div>
-            </section>`;
-          })()}
+            <div class="learn-bento-hero">
+              <button type="button" class="learn-spot sapphire" data-go="today">
+                <div class="spot-top">
+                  <span class="spot-tag"><span class="live-pulse"></span> คลาสถัดไป</span>
+                  <span style="font-size:11px;font-weight:700;color:#fce9b8">${next ? timeTh(next.starts_at) + ' น.' : 'พร้อมเรียน'}</span>
+                </div>
+                <div>
+                  <div class="spot-title">${next ? next.topic : 'ยังไม่มีคลาสใหม่'}</div>
+                  <div class="spot-sub">${mainCourse ? `${mainCourse.name} · คืบหน้า ${usedPct}%` : 'รอจัดตารางคลาสเรียน'}</div>
+                  <div class="spot-mini-bar"><div style="width:${usedPct}%"></div></div>
+                </div>
+                <div class="spot-foot"><span>เตรียมตัวเข้าเรียน</span><span>›</span></div>
+              </button>
 
-          <!-- Category 2: การเงินและเอกสาร (VisionOS Frosted Glass Squircles) -->
+              <button type="button" class="learn-spot champagne" data-go="radar">
+                <div class="spot-top">
+                  <span class="spot-tag">✦ เรดาร์จุดอ่อน</span>
+                  <span style="font-family:var(--font-display);font-size:13px;font-weight:700;color:var(--gold-deep)">${weakest.score}%</span>
+                </div>
+                <div>
+                  <div class="spot-title">เสริมบท${weakest.label}</div>
+                  <div class="spot-sub">อีก ${Math.max(1, data.skills.length - 1)} บทอยู่ในเกณฑ์ดีแล้ว</div>
+                  <div class="spot-mini-bar"><div style="width:${weakest.score}%"></div></div>
+                </div>
+                <div class="spot-foot"><span>วิเคราะห์ &amp; คอร์ส</span><span>›</span></div>
+              </button>
+            </div>
+
+            <div class="learn-bento-grid">
+              <button type="button" class="learn-tile" data-go="schedule">
+                <span class="lt-ico sky">${ico('cal')}</span>
+                <div class="lt-text"><div class="lt-title">ตารางเรียน</div><div class="lt-sub sky">${upCnt} คลาสกำลังมา</div></div>
+              </button>
+              <button type="button" class="learn-tile" data-go="homework">
+                <span class="lt-ico gold">${ico('hw')}${pendingHw ? `<span class="lt-badge">${pendingHw}</span>` : ''}</span>
+                <div class="lt-text"><div class="lt-title">การบ้าน &amp; ตรวจ</div><div class="lt-sub ${pendingHw ? 'accent' : ''}">${pendingHw ? `รอส่ง ${pendingHw} ชิ้น` : 'ยังไม่มีการบ้านค้าง'}</div></div>
+              </button>
+              <button type="button" class="learn-tile" data-go="mock">
+                <span class="lt-ico sapphire">${ico('exam')}</span>
+                <div class="lt-text"><div class="lt-title">สนามสอบ Mock</div><div class="lt-sub sky">ล่าสุด ${lastMock}%</div></div>
+              </button>
+              <button type="button" class="learn-tile" data-go="deck">
+                <span class="lt-ico cerulean">${ico('cards')}</span>
+                <div class="lt-text"><div class="lt-title">แฟลชการ์ด 3D</div><div class="lt-sub">จำได้ ${knownCnt}/${deckTotal} ใบ</div></div>
+              </button>
+              <button type="button" class="learn-tile" data-go="vault">
+                <span class="lt-ico amber">${ico('vault')}</span>
+                <div class="lt-text"><div class="lt-title">คลังชีทเรียน</div><div class="lt-sub">PDF &amp; คลิป ${vaultTotal}</div></div>
+              </button>
+              <button type="button" class="learn-tile" data-go="focus">
+                <span class="lt-ico mint">${ico('clock')}</span>
+                <div class="lt-text"><div class="lt-title">โหมดโฟกัส</div><div class="lt-sub">วันนี้ ${focusToday} นาที</div></div>
+              </button>
+              <button type="button" class="learn-tile" data-go="faculty">
+                <span class="lt-ico gold">${ico('sparkle')}</span>
+                <div class="lt-text"><div class="lt-title">ค้นหาคณะที่ใช่ AI</div><div class="lt-sub accent">${savedFacGoal ? savedFacGoal.short : 'คัดกรองด้วย AI'}</div></div>
+              </button>
+              <button type="button" class="learn-tile" data-go="dailyBio">
+                <span class="lt-ico mint">${ico('book')}</span>
+                <div class="lt-text"><div class="lt-title">ชีววิทยารายวัน AI</div><div class="lt-sub sky">อ่าน 1 น. + ควิซ</div></div>
+              </button>
+            </div>
+          </section>
+
           <section class="cat-section">
             <div class="cat-head"><span class="cat-dot"></span><span>การเงินและเอกสาร</span></div>
             <div class="squircle-grid">
@@ -674,13 +687,12 @@
             </div>
           </section>
 
-          <!-- Category 3: สมาชิกและสิทธิพิเศษ -->
           <section class="cat-section">
             <div class="cat-head"><span class="cat-dot"></span><span>สมาชิกและสิทธิพิเศษ</span></div>
             <div class="squircle-grid">
               <button type="button" class="squircle-item" data-go="membership"><span class="squircle-ico gold">${ico('idcard')}</span><span class="squircle-lbl">ระบบสมาชิก</span></button>
               <button type="button" class="squircle-item" data-go="rewards"><span class="squircle-ico">${ico('award')}</span><span class="squircle-lbl">แต้มดาว/คูปอง</span></button>
-              <button type="button" class="squircle-item" data-go="mistakes"><span class="squircle-ico">${ico('exam')}${(() => { const mc = (tools.getMistakes ? tools.getMistakes() : []).filter((m) => !m.mastered).length; return mc ? `<span class="circle-badge">${mc}</span>` : ''; })()}</span><span class="squircle-lbl">สมุดข้อผิด</span></button>
+              <button type="button" class="squircle-item" data-go="mistakes"><span class="squircle-ico">${ico('exam')}</span><span class="squircle-lbl">สมุดข้อผิด</span></button>
               <button type="button" class="squircle-item" data-go="attendance"><span class="squircle-ico">${ico('clock')}</span><span class="squircle-lbl">ประวัติเข้าเรียน</span></button>
             </div>
           </section>
@@ -1072,7 +1084,6 @@
         const mistakesCnt = (tools.getMistakes ? tools.getMistakes() : []).filter((x) => !x.mastered).length;
 
         return learnStudioShell('radar', 'ศูนย์การเรียน & เรดาร์ AI', 'วิเคราะห์ความถนัด 6 บทหลัก · เจาะโจทย์เฉพาะบท และคอร์สเรียนทั้งหมด', `คาดการณ์ ${projected}%`, `
-          <!-- 0. Learning OS 3.0 Hero Mastery Telemetry Stage -->
           <section class="learn-v3-hero">
             <div class="learn-v3-hero-top">
               <span class="cockpit-kicker">✦ BIO-MASTERY COMMAND 3.0</span>
@@ -1114,7 +1125,6 @@
             <button type="button" class="learn-v3-drill-cta" data-drill-chapter="${topPrio.label}">⚡ ลุยเจาะโจทย์เฉพาะบท "${topPrio.label}" ทันที →</button>
           </section>
 
-          <!-- 0.5 Horizontal Snap-Scroll Study Studio Poster Dock -->
           <section style="display:grid;gap:8px" aria-label="ห้องเครื่องมือการเรียน">
             <div class="v3-carousel-head">
               <span class="v3-carousel-title"><span class="cat-dot"></span> สตูดิโอการเรียนทั้งหมด</span>
@@ -1134,8 +1144,8 @@
                 <div><div class="v3-poster-title">ชีวะรายวัน AI</div><div class="v3-poster-sub">อ่าน 1 น. + ควิซ (+15★)</div></div>
               </button>
               <button type="button" class="v3-poster p-vip" data-go="faculty">
-                <div class="v3-poster-top"><span class="v3-poster-ico">🧭</span><span class="v3-poster-badge">${savedFacGoal ? savedFacGoal.short : '8 คณะ'}</span></div>
-                <div><div class="v3-poster-title">ค้นหาคณะ AI</div><div class="v3-poster-sub">วิเคราะห์คณะที่ใช่</div></div>
+                <div class="v3-poster-top"><span class="v3-poster-ico">🧭</span><span class="v3-poster-badge">${savedFacGoal ? savedFacGoal.short : 'AI อิสระ'}</span></div>
+                <div><div class="v3-poster-title">ค้นหาคณะ AI</div><div class="v3-poster-sub">คุยค้นหาตัวตนจริง</div></div>
               </button>
               <button type="button" class="v3-poster p-mistake" data-go="mistakes">
                 <div class="v3-poster-top"><span class="v3-poster-ico">📕</span><span class="v3-poster-badge">${mistakesCnt} ข้อ</span></div>
@@ -1144,7 +1154,6 @@
             </div>
           </section>
 
-          <!-- 1. Holographic AI Skill Radar Stage -->
           <section class="radar-cockpit">
             <div class="cockpit-top">
               <span class="cockpit-kicker">✦ HOLOGRAPHIC RADAR · 6 CHAPTERS</span>
@@ -1168,7 +1177,6 @@
             </div>
           </section>
 
-          <!-- 2. Interactive 6-Chapter Mastery Matrix & Targeted Drill Launcher -->
           <section class="hub-card gold-rim">
             <div class="hub-card-title">
               <span>แผนที่ความถนัด 6 บทหลัก</span>
@@ -1197,18 +1205,9 @@
               <div class="prog-track ${sel.tier === 'urgent' ? 'warn' : ''}"><div style="width:${sel.score}%"></div></div>
 
               <div class="algo-telemetry-grid">
-                <div class="algo-tel">
-                  <div class="algo-tel-v">${sel.examWeight}%</div>
-                  <div class="algo-tel-l">น้ำหนักสอบจริง</div>
-                </div>
-                <div class="algo-tel">
-                  <div class="algo-tel-v" style="color:${sel.retention < 70 ? 'var(--gold-deep)' : 'var(--sky-navy)'}">${sel.retention}%</div>
-                  <div class="algo-tel-l">ความจำ (${sel.daysAgo} วันก่อน)</div>
-                </div>
-                <div class="algo-tel">
-                  <div class="algo-tel-v" style="color:var(--ok-ink)">+${sel.potentialGain}%</div>
-                  <div class="algo-tel-l">คะแนนที่พุ่งได้</div>
-                </div>
+                <div class="algo-tel"><div class="algo-tel-v">${sel.examWeight}%</div><div class="algo-tel-l">น้ำหนักสอบจริง</div></div>
+                <div class="algo-tel"><div class="algo-tel-v" style="color:${sel.retention < 70 ? 'var(--gold-deep)' : 'var(--sky-navy)'}">${sel.retention}%</div><div class="algo-tel-l">ความจำ (${sel.daysAgo} วันก่อน)</div></div>
+                <div class="algo-tel"><div class="algo-tel-v" style="color:var(--ok-ink)">+${sel.potentialGain}%</div><div class="algo-tel-l">คะแนนที่พุ่งได้</div></div>
               </div>
 
               <div style="display:grid;gap:7px">
@@ -1221,7 +1220,6 @@
             </div>` : ''}
           </section>
 
-          <!-- 3. Serine AI Deep Diagnostic Report (Algorithm + Plug-in LLM Token) -->
           <section class="serine-insight-card">
             <div class="serine-insight-head">
               <div style="display:flex;align-items:center;gap:10px;min-width:0">
@@ -1233,17 +1231,13 @@
               </div>
               <button type="button" class="pulse-action-tag" id="runSerineAiBtn" ${aiLoading ? 'disabled' : ''}>${aiLoading ? 'กำลังวิเคราะห์…' : '✦ วิเคราะห์ใหม่'}</button>
             </div>
-
             ${aiLoading ? '<div class="ai-scan-bar"></div>' : ''}
-
             ${report ? `
             <div class="serine-summary-box">
               <div class="xs" style="font-weight:800;color:var(--sky-deep);margin-bottom:4px">✦ สรุปความพร้อมสอบ (${algo?.readiness || 'กำลังพัฒนา'})</div>
               ${report.executiveSummary}
             </div>
-            <div class="callout gold" style="font-size:12.5px">
-              <b>เหตุผลเชิงอัลกอริทึม:</b> ${report.priorityDiagnosis}
-            </div>
+            <div class="callout gold" style="font-size:12.5px"><b>เหตุผลเชิงอัลกอริทึม:</b> ${report.priorityDiagnosis}</div>
             <div class="sprint-list">
               ${(report.studyPlan || []).map((st, idx) => `
                 <div class="sprint-step">
@@ -1257,14 +1251,12 @@
                   </div>
                 </div>`).join('')}
             </div>` : ''}
-
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:4px;flex-wrap:wrap">
               <span class="xs muted">ประมวลผลด้วย Ebbinghaus Retention × Exam-Weight ROI</span>
               <button type="button" class="cal-chip gold" data-go="attendance">ดูชั่วโมงเรียน ›</button>
             </div>
           </section>
 
-          <!-- 4. Enrolled Courses & Attendance -->
           <section class="hub-card">
             <div class="hub-card-title"><span>คอร์สเรียนของฉัน</span><span class="pill">${data.courses.length} คอร์ส</span></div>
             <div class="row-list">${data.courses.map((c) => { const used = c.purchased - c.remain, pct = Math.round((used / c.purchased) * 100), low = c.remain <= 4; return `<div class="atelier-item ${low ? 'gold-tint' : ''}"><div class="atelier-top"><div><div class="atelier-title">${c.name}</div><div class="xs muted">เรียนไปแล้ว ${used}/${c.purchased} ชม. (${pct}%)</div></div><span class="pill ${low ? 'warn' : 'ok'}">เหลือ ${c.remain} ชม.</span></div><div class="prog-track ${low ? 'warn' : ''}"><div style="width:${pct}%"></div></div>${low ? `<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:4px"><button type="button" class="btn-celestial btn-sm" style="width:100%" data-req="ขอต่อคอร์ส">ขอต่อคอร์ส</button><button type="button" class="btn-ghost btn-sm" style="width:100%" data-req="ขอยุติเมื่อจบคอร์ส">ยุติเมื่อจบ</button></div>` : ''}</div>`; }).join('')}</div>
@@ -2127,7 +2119,6 @@
             </div>
           </section>
 
-          <!-- Scholar Vault 3.0 (2x2 Gem-Toned Glass Grid) -->
           <section style="display:grid;gap:9px" aria-label="คลังสมาชิกและเอกสาร">
             <div class="v3-carousel-head">
               <span class="v3-carousel-title"><span class="cat-dot"></span> คลังสมาชิก &amp; เอกสารส่วนตัว</span>
@@ -2171,95 +2162,112 @@
                 </div>`;
               }).join('')}
             </div>
+          </section>
+
+          <section class="hub-card">
+            <div class="hub-card-title"><span>การตั้งค่าหน้าแรก</span></div>
+            <div class="atelier-item">
+              <div class="atelier-top" style="margin-bottom:6px">
+                <div>
+                  <div style="font-weight:700;font-size:13px;color:var(--ink)">โทนท้องฟ้าหน้าแรก</div>
+                  <div class="xs muted">ปกติจะปรับอัตโนมัติตามเวลาจริง</div>
+                </div>
+                ${(() => { const sky = tools.getLivingSkyState ? tools.getLivingSkyState(skyMode) : { icon: '🌤', label: 'อัตโนมัติ' }; return `<span class="pill">${sky.icon} ${sky.label}</span>`; })()}
+              </div>
+              <div class="chip-wrap">
+                ${[['auto', '✦ อัตโนมัติ'], ['dawn', '🌤 เช้า'], ['afternoon', '☀️ บ่าย'], ['sunset', '🌅 เย็นทองแชมเปญ'], ['night', '🌙 ค่ำคืน']].map(([m, lbl]) => `<button type="button" class="quick-chip ${(skyMode || 'auto') === m ? 'active' : ''}" data-sky-mode="${m}">${lbl}</button>`).join('')}
+              </div>
+            </div>
           </section>`);
+      }
+
+      function ensureFacultySessionDemo() {
+        if (!facultySession) {
+          facultySession = tools.getInitialFacultyInterview
+            ? tools.getInitialFacultyInterview(data.student.fullName || 'น้องอารียา')
+            : { conversation: [{ role: 'ai', text: 'มาคุยเปิดใจค้นหาตัวตนกันครับ!', question: 'ตอนนี้น้องชอบทำอะไรแล้วเพลินจนลืมเวลา หรือกำลังลังเลเรื่องคณะยังไงอยู่ครับ?' }], quickIdeas: [], detectedTraits: [], emergingDirections: [], depthPct: 15 };
+        }
+        return facultySession;
       }
 
       function facultyPage() {
         const savedGoal = tools.getSavedFacultyGoal ? tools.getSavedFacultyGoal() : null;
-        const adaptive = tools.computeAdaptiveFacultyState
-          ? tools.computeAdaptiveFacultyState(facultyHistory, data.skills, facultyNote)
-          : { stepNumber: 1, totalSteps: 4, isComplete: false, confidencePct: 35, currentQuestion: null, lastReaction: '', liveTop3: [] };
-        const q = adaptive.currentQuestion;
+        const fsess = ensureFacultySessionDemo();
+        const convo = Array.isArray(fsess.conversation) ? fsess.conversation : [];
+        const userTurns = convo.filter((m) => m.role === 'user').length;
+        const dirs = Array.isArray(fsess.emergingDirections) ? fsess.emergingDirections : [];
+        const traits = Array.isArray(fsess.detectedTraits) ? fsess.detectedTraits : [];
+        const ideas = Array.isArray(fsess.quickIdeas) ? fsess.quickIdeas : [];
+        const depthPct = Number(fsess.depthPct || Math.min(100, 15 + userTurns * 22));
         const res = facultyResult;
 
-        return learnStudioShell('faculty', 'ค้นหาคณะที่ใช่ด้วย AI', 'Serine AI ค่อยๆ ถามทีละข้อและปรับคำถามตามตัวตนของคุณแบบเรียลไทม์', savedGoal ? `เป้า: ${savedGoal.short}` : `ขั้นที่ ${adaptive.isComplete ? 4 : adaptive.stepNumber}/4`, `
-          <!-- 1. Live Progressive AI Telemetry & Shifting Top-3 Hypothesis Bars -->
+        return learnStudioShell('faculty', 'ค้นหาตัวตน & คณะที่ใช่ด้วย AI', 'คุยเปิดใจแบบอิสระ ไม่ล็อคคำตอบ — Serine AI ปรับคำถามตามตัวตนของน้องจริงๆ', savedGoal ? `เป้า: ${savedGoal.short}` : `คุยแล้ว ${userTurns} รอบ`, `
           <section class="fac-live-radar">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
-              <span class="cockpit-kicker">✦ ADAPTIVE AI INTERVIEW · ${adaptive.isComplete ? 'วิเคราะห์ครบ 4 ขั้นแล้ว' : `ขั้นที่ ${adaptive.stepNumber} / ${adaptive.totalSteps}`}</span>
-              <span class="id-status-pill">ความแม่นยำ ${adaptive.confidencePct}%</span>
+              <span class="cockpit-kicker">✦ OPEN SELF-DISCOVERY AI · อิสระ ไม่ล็อคช้อยส์</span>
+              <span class="id-status-pill">รู้จักตัวตน ${depthPct}%</span>
             </div>
-
-            <div class="fac-steps-track" aria-label="ความคืบหน้าการสัมภาษณ์">
-              ${[0, 1, 2, 3].map((idx) => `<div class="fac-step-seg ${idx < facultyHistory.length ? 'done' : idx === facultyHistory.length && !adaptive.isComplete ? 'current' : ''}"></div>`).join('')}
+            <div class="fac-steps-track" aria-label="ความลึกของการค้นหาตัวตน">
+              ${[0, 1, 2, 3].map((idx) => `<div class="fac-step-seg ${idx < userTurns ? 'done' : idx === userTurns ? 'current' : ''}"></div>`).join('')}
             </div>
-
+            ${traits.length ? `<div class="chip-wrap" style="margin-top:2px">${traits.map((t) => `<span class="v3-mini-pill">✦ ${t}</span>`).join('')}</div>` : ''}
+            ${dirs.length ? `
             <div class="fac-live-bars">
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px">
-                <span style="font-size:10.5px;font-weight:800;color:#fce9b8;letter-spacing:0.03em">📡 แนวโน้มคณะนำแบบเรียลไทม์ (ปรับทุกคำตอบ)</span>
+                <span style="font-size:10.5px;font-weight:800;color:#fce9b8;letter-spacing:0.03em">📡 แนวโน้มสายงานที่เริ่มฉายแวว (เปิดกว้างทุกคณะ)</span>
                 ${savedGoal ? `<span style="font-size:10px;font-weight:700;color:rgba(232,243,255,0.85)">เป้า: ${savedGoal.icon} ${savedGoal.short}</span>` : ''}
               </div>
-              ${(adaptive.liveTop3 || []).map((f, fi) => `
+              ${dirs.map((f, fi) => `
                 <div class="fac-bar-row ${fi === 0 ? 'top1' : ''}">
-                  <div class="fac-bar-meta"><span>${f.icon}</span><span>${f.name}</span></div>
+                  <div class="fac-bar-meta"><span>${f.icon || '✦'}</span><span>${f.name}</span></div>
                   <div class="fac-bar-pct">${f.matchPct}%</div>
                   <div class="fac-bar-track"><div class="fac-bar-fill" style="width:${f.matchPct}%"></div></div>
                 </div>`).join('')}
-            </div>
+            </div>` : `<div style="font-size:12px;color:rgba(235,245,255,0.88)">💬 ลองพิมพ์เล่าความชอบ สิ่งที่ไม่ชอบ หรือความลังเลด้านล่าง — AI จะค่อยๆ สะท้อนตัวตนและเปิดมุมมองคณะที่หลากหลายให้ครับ</div>`}
           </section>
 
-          <!-- 2. Serine AI Live Personalized Reaction Bubble -->
-          <section class="fac-ai-bubble">
-            <div class="v3-ai-orb-wrap" style="width:42px;height:42px"><div class="ai-avatar"></div></div>
-            <div style="flex:1;min-width:0">
-              <div class="xs" style="font-weight:800;color:var(--gold-deep);margin-bottom:3px">✦ Serine AI · ${adaptive.isComplete ? 'พร้อมสรุปผลลึกแล้ว' : (q?.stepLabel || 'กำลังวิเคราะห์ตัวตน')}</div>
-              <div class="fac-ai-text">${adaptive.lastReaction}</div>
-            </div>
-          </section>
-
-          ${facultyHistory.length ? `
-          <div class="fac-trail" aria-label="เส้นทางคำตอบของคุณ">
-            ${facultyHistory.map((h, hi) => `<span class="fac-trail-chip">${hi + 1}. ${h.optIcon || '✦'} ${h.optLabel}</span>`).join('')}
-          </div>` : ''}
-
-          <!-- 3. Single-Focus Dynamic Branching Question Stage (One Question at a Time!) -->
-          ${!adaptive.isComplete && q ? `
-          <section class="fac-stage-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-              <span class="pulse-cat-chip sky">คำถามปรับเฉพาะคุณ · ข้อที่ ${adaptive.stepNumber}/${adaptive.totalSteps}</span>
-              <span class="xs muted">${q.stepLabel}</span>
-            </div>
-            <div class="fac-stage-title">${q.title}</div>
-            <div class="xs muted" style="margin-top:-6px">${q.subtitle || 'แตะเลือก 1 ข้อเพื่อเปิดคำถามถัดไปที่ปรับตามตัวตนของคุณ'}</div>
-            <div class="fac-choice-list">
-              ${q.options.map((opt) => `
-                <button type="button" class="fac-choice-tile" data-fq-pick="${q.id}" data-fq-opt="${opt.id}">
-                  <span class="fac-choice-ico">${opt.icon || '✦'}</span>
-                  <div style="flex:1;min-width:0">
-                    <div class="fac-choice-label">${opt.label}</div>
-                    <div class="fac-choice-desc">${opt.desc || ''}</div>
-                  </div>
-                  <span style="font-size:18px;color:var(--sky);font-weight:700">›</span>
-                </button>`).join('')}
-            </div>
-            <div class="fac-stage-nav">
-              ${facultyHistory.length ? '<button type="button" class="cal-chip" id="facBackBtn">← ย้อน 1 ข้อ</button>' : '<span class="xs muted">แต่ละคนจะได้ชุดคำถามต่างกันตามคำตอบ</span>'}
-              ${facultyHistory.length ? '<button type="button" class="cal-chip gold" id="facRestartBtn">↻ เริ่มใหม่</button>' : ''}
-            </div>
-          </section>` : `
-          <section class="fac-stage-card">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-              <span class="pulse-cat-chip mint">✓ สัมภาษณ์ครบ 4 ขั้นแล้ว</span>
-              <div style="display:flex;gap:6px">
-                <button type="button" class="cal-chip" id="facBackBtn">← แก้ข้อล่าสุด</button>
-                <button type="button" class="cal-chip gold" id="facRestartBtn">↻ ลองเส้นทางใหม่</button>
+          <section class="fac-chat-stage">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+              <div style="display:flex;align-items:center;gap:8px">
+                <div class="ai-avatar" style="width:30px;height:30px"></div>
+                <div>
+                  <div style="font-family:var(--font-display);font-size:14px;font-weight:700;color:var(--sky-navy)">คุยค้นหาตัวตนกับ Serine AI</div>
+                  <div class="xs muted">พิมพ์ตอบเองได้ทุกอย่าง ไม่มีถูกผิด</div>
+                </div>
               </div>
+              ${userTurns ? '<button type="button" class="cal-chip gold" id="facRestartBtn">↻ เริ่มใหม่</button>' : ''}
             </div>
-            <div class="fac-stage-title">อยากเล่าความฝันหรือสิ่งที่กังวลให้ Serine AI ฟังเพิ่มอีกนิดไหม?</div>
-            <textarea id="facultyNoteInput" placeholder="ไม่บังคับ — เช่น ชอบดูแลสัตว์, อยากสร้างแอปสุขภาพ, อยากมีคลินิกของตัวเอง หรือกังวลวิชาเคมี…" style="min-height:68px;font-size:13px">${facultyNote}</textarea>
-            <button type="button" class="btn-celestial" id="runFacultyAiBtn" ${facultyLoading ? 'disabled' : ''}>${facultyLoading ? '✦ Serine AI กำลังสังเคราะห์ผลฉบับสมบูรณ์…' : res ? '↻ วิเคราะห์เจาะลึกใหม่อีกครั้ง' : '✦ เผยผลวิเคราะห์คณะที่ใช่โดย Serine AI'}</button>
-            ${facultyLoading ? '<div class="ai-scan-bar"></div>' : ''}
-          </section>`}
+
+            <div class="fac-chat-feed" id="facChatFeed">
+              ${convo.map((m) => `
+                <div class="fac-msg ${m.role === 'user' ? 'user' : 'ai'}">
+                  <div class="fac-msg-bubble">
+                    <div>${m.text}</div>
+                    ${m.question ? `<div class="fac-msg-q">💬 ${m.question}</div>` : ''}
+                  </div>
+                </div>`).join('')}
+              ${facultyThinking ? '<div class="serine-typing-pill"><span class="serine-typing-dots"><span></span><span></span><span></span></span> Serine AI กำลังรับฟังและคิดคำถามต่อยอดให้คุณ…</div>' : ''}
+            </div>
+
+            ${ideas.length && !facultyThinking ? `
+            <div class="fac-inspo-wrap">
+              <div class="xs muted" style="font-weight:700">💡 ไอเดียช่วยเริ่มพิมพ์ (แตะเพื่อส่ง หรือพิมพ์เล่าเองได้เลย):</div>
+              <div class="fac-inspo-chips">
+                ${ideas.map((idea) => `<button type="button" class="fac-inspo-chip" data-fac-idea="${idea.replace(/"/g, '&quot;')}">${idea}</button>`).join('')}
+              </div>
+            </div>` : ''}
+
+            <form id="facChatForm" class="fac-composer">
+              <textarea name="reply" id="facFreeInput" rows="2" placeholder="พิมพ์เล่าความรู้สึก ความชอบ สิ่งที่ไม่เอา หรือความฝันของน้องได้เลย…" ${facultyThinking ? 'disabled' : ''}></textarea>
+              <button type="submit" class="btn-celestial btn-sm" style="width:auto;min-height:44px;padding:0 16px;white-space:nowrap" ${facultyThinking ? 'disabled' : ''}>ส่ง ↗</button>
+            </form>
+
+            ${userTurns >= 1 ? `
+            <button type="button" class="${userTurns >= 3 ? 'btn-celestial' : 'btn-pearl'}" id="runFacultyAiBtn" ${facultyLoading || facultyThinking ? 'disabled' : ''}>
+              ${facultyLoading ? '✦ Serine AI กำลังสังเคราะห์ตัวตน & คณะที่ใช่…' : res ? '↻ อัปเดตผลวิเคราะห์จากบทสนทนาล่าสุด' : userTurns >= 3 ? '✦ สรุปตัวตน & เผยคณะที่ใช่สำหรับน้องเลย!' : `✦ ดูผลวิเคราะห์เบื้องต้นตอนนี้ (คุยแล้ว ${userTurns} รอบ — คุยต่อได้อีก)`}
+            </button>
+            ${facultyLoading ? '<div class="ai-scan-bar"></div>' : ''}` : ''}
+          </section>
 
           ${res ? `
           <section class="hub-card gold-rim">
@@ -2270,7 +2278,8 @@
                 <div style="font-family:var(--font-display);font-size:16.5px;font-weight:700;color:var(--sky-navy)">${res.personaTitle}</div>
               </div>
             </div>
-            <div class="small" style="color:var(--ink-2);line-height:1.65;background:#ffffff;border:1px solid var(--border);border-radius:14px;padding:12px">${res.counseling}</div>
+            <div class="small" style="color:var(--ink-2);line-height:1.68;background:#ffffff;border:1px solid var(--border);border-radius:14px;padding:12px">${res.counseling}</div>
+            ${Array.isArray(res.hiddenStrengths) && res.hiddenStrengths.length ? `<div class="fac-strength-chips">${res.hiddenStrengths.map((st) => `<span class="fac-strength-chip">✦ ${st}</span>`).join('')}</div>` : ''}
           </section>
 
           <div class="row-list">
@@ -2278,20 +2287,21 @@
               <article class="faculty-match-card ${idx === 0 ? 'rank1' : ''}">
                 <div class="atelier-top">
                   <div style="min-width:0">
-                    <span class="pulse-cat-chip ${idx === 0 ? 'gold' : 'sky'}">${idx === 0 ? '👑 อันดับ 1 เหมาะที่สุด' : `✦ อันดับ ${idx + 1}`}</span>
-                    <div class="atelier-title" style="margin-top:5px;font-size:16px">${fac.icon} ${fac.name}</div>
-                    <div class="xs muted">${fac.track} · เป้าชีวะ A-Level ≥ ${fac.bioTarget}%</div>
+                    <span class="pulse-cat-chip ${idx === 0 ? 'gold' : 'sky'}">${idx === 0 ? '👑 อันดับ 1 ตรงตัวตนที่สุด' : `✦ อันดับ ${idx + 1}`}</span>
+                    <div class="atelier-title" style="margin-top:5px;font-size:16px">${fac.icon || '✦'} ${fac.name}</div>
+                    <div class="xs muted">${fac.track} · เป้าชีวะ ≈ ${fac.bioTarget}%</div>
                   </div>
                   <div class="faculty-match-pct">${fac.matchPct}%</div>
                 </div>
                 <div class="small" style="color:var(--ink-2);line-height:1.58">${fac.aiReason}</div>
+                ${fac.honestChallenge ? `<div class="fac-challenge-box"><b>⚖️ สิ่งที่ควรรู้ตามความจริง:</b> ${fac.honestChallenge}</div>` : ''}
                 <div class="chip-wrap">${(fac.careers || []).map((c) => `<span class="exam-meta-tag">${c}</span>`).join('')}</div>
                 <button type="button" class="${savedGoal?.id === fac.id ? 'btn-pearl' : 'btn-celestial'} btn-sm" data-save-faculty="${fac.id}">${savedGoal?.id === fac.id ? '✓ ตั้งเป็นคณะเป้าหมายแล้ว' : `🎯 ตั้ง "${fac.short}" เป็นเป้าหมายของฉัน`}</button>
               </article>`).join('')}
           </div>
 
           <section class="hub-card">
-            <div class="hub-card-title"><span>แผนเตรียมตัว 3 เดือนสู่คณะเป้าหมาย</span></div>
+            <div class="hub-card-title"><span>3 ก้าวพิสูจน์ตัวตน &amp; เตรียมตัวจริง</span></div>
             <div class="row-list">
               ${(res.roadmap || []).map((rm, ri) => `<div class="faculty-roadmap-item"><span class="member-perk-ico">${ri + 1}</span><span>${rm}</span></div>`).join('')}
             </div>
@@ -2404,7 +2414,7 @@
           <!-- 3 Connected AI Super-Tools -->
           <section class="serine-tools-strip">
             <button type="button" class="serine-tool-pill" data-go="dailyBio"><span>🧬 ชีวะรายวัน</span><small>อ่าน 1 น. +15 ★</small></button>
-            <button type="button" class="serine-tool-pill" data-go="faculty"><span>🎯 ค้นหาคณะ</span><small>คัดกรองด้วย AI</small></button>
+            <button type="button" class="serine-tool-pill" data-go="faculty"><span>🎯 ค้นหาคณะ</span><small>คุยค้นหาตัวตน</small></button>
             <button type="button" class="serine-tool-pill" data-go="radar"><span>📡 เรดาร์ 6 บท</span><small>วิเคราะห์ ROI</small></button>
           </section>
 
@@ -2454,14 +2464,16 @@
             qrModalHtml = `<div class="qr-modal-backdrop" id="qrModalBg"><div class="qr-modal"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">✦ บัตรนักเรียน QR เช็กชื่อ</span><button type="button" class="cal-btn" id="closeQrBtn">✕ ปิด</button></div><div><div style="font-family:var(--font-display);font-size:19px;font-weight:700">${data.student.fullName}</div><div class="xs muted">รหัส ${data.student.code} · ยื่นให้ครูสแกนเช็กชื่อหน้าห้อง</div></div><div class="qr-stage">${passQr}</div><button type="button" class="btn-pearl" id="copyCodeModalBtn">คัดลอกรหัส ${data.student.code}</button></div></div>`;
           } else if (qrModal.kind === 'pay' && qrModal.invoice && tools.promptPayPayload) {
             const inv = qrModal.invoice;
-            const ppId = config.promptPayId || '0812345678';
-            const ppName = config.promptPayName || 'สถาบันกวดวิชา AreWarin Tutor';
+            const ppId = config.promptPayId || '1901001151577';
+            const ppName = config.promptPayName || 'กวดวิชาชีววิทยา อาวริน';
+            const ppPretty = ppId.length === 13 ? `${ppId.slice(0, 1)}-${ppId.slice(1, 5)}-${ppId.slice(5, 10)}-${ppId.slice(10, 12)}-${ppId.slice(12)}` : ppId;
             const availCoupons = (tools.getCoupons ? tools.getCoupons() : []).filter((c) => !c.used && inv.amount >= Number(c.minSpend || 0));
             const pickedCp = availCoupons.find((c) => c.code === qrModal.couponCode) || null;
             const discount = pickedCp ? Math.min(inv.amount, Number(pickedCp.discount || 0)) : 0;
             const netAmount = Math.max(0, inv.amount - discount);
-            const svg = tools.renderQrSvg(tools.promptPayPayload(ppId, netAmount), { size: 200, quiet: 2, fg: '#192c49', bg: '#ffffff' });
-            qrModalHtml = `<div class="qr-modal-backdrop" id="qrModalBg"><div class="qr-modal"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">✦ PromptPay QR ล็อกยอด</span><button type="button" class="cal-btn" id="closeQrBtn">✕ ปิด</button></div><div><div class="xs muted">${inv.label || 'ยอดที่ต้องชำระ'}</div><div class="qr-amount">฿${netAmount.toLocaleString('th-TH')}</div>${discount > 0 ? `<div class="xs" style="color:var(--ok-ink);font-weight:700">ลดแล้ว -฿${discount.toLocaleString('th-TH')} จาก ฿${inv.amount.toLocaleString('th-TH')} (${pickedCp.code})</div>` : `<div class="xs muted">${ppName} · ${ppId}</div>`}</div><div class="coupon-apply-box"><div class="xs" style="font-weight:800;color:var(--sky-navy)">🎟 ใช้คูปองส่วนลดสมาชิก (${availCoupons.length} ใบที่ใช้ได้)</div><select id="qrCouponSel" style="min-height:38px;font-size:12.5px;padding:6px 10px"><option value="">ไม่ใช้คูปองส่วนลด</option>${availCoupons.map((c) => `<option value="${c.code}" ${qrModal.couponCode === c.code ? 'selected' : ''}>${c.code} — ลด ฿${c.discount} (${c.title})</option>`).join('')}</select></div><div class="qr-stage" id="qrSvgHolder">${svg}</div><div style="display:grid;gap:8px"><button type="button" class="btn-line" id="slipSentBtn">✓ ยืนยันชำระเงิน ฿${netAmount.toLocaleString('th-TH')} &amp; ออกใบเสร็จ</button><button type="button" class="btn-pearl" id="dlPayQrBtn">บันทึกรูป QR ลงเครื่อง ⬇</button></div></div></div>`;
+            const svg = tools.renderQrSvg(tools.promptPayPayload(ppId, netAmount), { size: 210, quiet: 2, fg: '#122854', bg: '#ffffff', ecLevel: 'H', logoUrl: './assets/icon-192.png' });
+            const sl = qrModal.slip || null;
+            qrModalHtml = `<div class="qr-modal-backdrop" id="qrModalBg"><div class="qr-modal"><div style="display:flex;justify-content:space-between;align-items:center"><span class="pill">✦ PromptPay QR ล็อกยอด</span><button type="button" class="cal-btn" id="closeQrBtn">✕ ปิด</button></div><div><div class="xs muted">${inv.label || 'ยอดที่ต้องชำระ'}</div><div class="qr-amount">฿${netAmount.toLocaleString('th-TH')}</div>${discount > 0 ? `<div class="xs" style="color:var(--ok-ink);font-weight:700">ลดแล้ว -฿${discount.toLocaleString('th-TH')} จาก ฿${inv.amount.toLocaleString('th-TH')} (${pickedCp.code})</div>` : ''}<div class="xs muted" style="margin-top:2px"><b>${ppName}</b> · ${ppPretty}</div></div><div class="coupon-apply-box"><div class="xs" style="font-weight:800;color:var(--sky-navy)">🎟 ใช้คูปองส่วนลดสมาชิก (${availCoupons.length} ใบที่ใช้ได้)</div><select id="qrCouponSel" style="min-height:38px;font-size:12.5px;padding:6px 10px"><option value="">ไม่ใช้คูปองส่วนลด</option>${availCoupons.map((c) => `<option value="${c.code}" ${qrModal.couponCode === c.code ? 'selected' : ''}>${c.code} — ลด ฿${c.discount} (${c.title})</option>`).join('')}</select></div><div class="qr-stage" id="qrSvgHolder">${svg}</div>${sl?.preview ? `<div style="display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:14px;background:${sl.ok ? '#eefcf5' : sl.err ? '#fff2f2' : '#f4f8ff'};border:1px solid ${sl.ok ? '#9de2be' : sl.err ? '#f4b5b5' : '#cddff8'};text-align:left"><img src="${sl.preview}" alt="สลิป" style="width:44px;height:44px;border-radius:10px;object-fit:cover;flex:0 0 44px" /><div style="min-width:0;flex:1"><div style="font-size:12px;font-weight:700;color:${sl.ok ? '#0f6e4a' : sl.err ? '#b42318' : '#18428c'}">${sl.msg}</div>${sl.driveLink ? `<a class="xs" href="${sl.driveLink}" target="_blank" rel="noopener">เปิดดูใน Google Drive ↗</a>` : ''}</div></div>` : ''}<div style="display:grid;gap:8px"><label class="btn-celestial" style="display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;margin:0">${sl?.uploading ? 'กำลังอัปโหลดสลิปเข้า Google Drive…' : '📤 อัปโหลดสลิปโอนเงินเข้า Google Drive'}<input type="file" id="uploadSlipInput" accept="image/*" style="display:none" ${sl?.uploading ? 'disabled' : ''} /></label><button type="button" class="btn-line" id="slipSentBtn">✓ ยืนยันชำระเงิน ฿${netAmount.toLocaleString('th-TH')} &amp; ออกใบเสร็จ</button><button type="button" class="btn-pearl" id="dlPayQrBtn">บันทึกรูป QR ลงเครื่อง ⬇</button></div></div></div>`;
           }
         }
 
@@ -2578,7 +2590,7 @@
             <button type="button" class="bnav-item ${page === 'home' ? 'active' : ''}" data-go="home">${ico('home')}<span>หน้าแรก</span></button>
             <button type="button" class="bnav-item ${page === 'schedule' ? 'active' : ''}" data-go="schedule">${ico('cal')}<span>ตาราง</span></button>
             <div class="bnav-center-wrap">
-              <button type="button" class="bnav-fab serine-fab ${page === 'ai' ? 'is-active' : ''}" id="fabSerineBtn" aria-label="เปิด Serine AI">${ico('sparkle', 'ico ico-lg')}</button>
+              <button type="button" class="bnav-fab serine-fab ${page === 'ai' ? 'is-active' : ''}" id="fabSerineBtn" aria-label="เปิด Serine AI"><span class="bnav-serine-avatar" aria-hidden="true"></span></button>
               <span class="bnav-fab-label">Serine AI</span>
             </div>
             <button type="button" class="bnav-item ${inLearnTab ? 'active' : ''}" data-go="radar">${ico('radar')}<span>การเรียน</span></button>
@@ -2608,7 +2620,9 @@
 
         // Navigation & Global Modals
         document.querySelectorAll('[data-go]').forEach((b) => { b.onclick = () => { page = b.dataset.go; render(); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
-        ['openPassQrBtn', 'profPassQrBtn'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = () => { qrModal = { kind: 'pass' }; render(); }; });
+        const ringToggle = document.getElementById('homeRingToggleBtn'); if (ringToggle) ringToggle.onclick = () => { homeRingMode = (homeRingMode + 1) % 3; render(); };
+        document.querySelectorAll('[data-learn-sub]').forEach((b) => { b.onclick = () => { learnSubTab = b.dataset.learnSub; render(); }; });
+        ['openPassQrBtn', 'profPassQrBtn', 'profPassQrThumb'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = () => { qrModal = { kind: 'pass' }; render(); }; });
         ['quickReportBtn', 'profReportBtn', 'attReportBtn'].forEach((id) => { const el = document.getElementById(id); if (el) el.onclick = downloadReport; });
         document.querySelectorAll('[data-att-filter]').forEach((b) => { b.onclick = () => { attFilter = b.dataset.attFilter; render(); }; });
         const fTap = document.getElementById('footerBrandTap');
@@ -2657,9 +2671,42 @@
           const availCoupons = (tools.getCoupons ? tools.getCoupons() : []).filter((c) => !c.used && qrModal.invoice.amount >= Number(c.minSpend || 0));
           const pickedCp = availCoupons.find((c) => c.code === qrModal.couponCode) || null;
           const netAmt = Math.max(0, qrModal.invoice.amount - (pickedCp ? Number(pickedCp.discount || 0) : 0));
-          tools.downloadQrPng(document.getElementById('qrSvgHolder')?.innerHTML || '', `ชำระค่าเรียน ฿${netAmt.toLocaleString('th-TH')}`, `${config.promptPayName || 'AreWarin Tutor'} (${config.promptPayId || ''})`, `arewarin-qr-${netAmt}.png`);
+          tools.downloadQrPng(document.getElementById('qrSvgHolder')?.innerHTML || '', `ชำระค่าเรียน ฿${netAmt.toLocaleString('th-TH')}`, `${config.promptPayName || 'กวดวิชาชีววิทยา อาวริน'} (${config.promptPayId || '1901001151577'})`, `arewarin-qr-${netAmt}.png`);
           toast(`บันทึกรูป PromptPay QR (฿${netAmt.toLocaleString('th-TH')}) แล้ว ✦`);
         };
+        const slipUp = document.getElementById('uploadSlipInput');
+        if (slipUp && qrModal?.invoice && tools.uploadPaymentSlipToDrive) {
+          slipUp.onchange = () => {
+            const f = slipUp.files?.[0];
+            if (!f) return;
+            const availCoupons = (tools.getCoupons ? tools.getCoupons() : []).filter((c) => !c.used && qrModal.invoice.amount >= Number(c.minSpend || 0));
+            const pickedCp = availCoupons.find((c) => c.code === qrModal.couponCode) || null;
+            const netAmt = Math.max(0, qrModal.invoice.amount - (pickedCp ? Number(pickedCp.discount || 0) : 0));
+            const rd = new FileReader();
+            rd.onload = async () => {
+              qrModal.slip = { uploading: true, preview: rd.result, msg: 'กำลังอัปโหลดสลิปเข้า Google Drive…' };
+              render();
+              const res = await tools.uploadPaymentSlipToDrive({
+                base64: rd.result,
+                mimeType: f.type || 'image/jpeg',
+                studentCode: data.student.code,
+                studentName: data.student.fullName,
+                invoiceId: qrModal.invoice.id || '',
+                amount: netAmt,
+                couponCode: pickedCp?.code || ''
+              });
+              if (res?.ok) {
+                qrModal.slip = { uploading: false, ok: true, preview: rd.result, driveLink: res.driveLink, msg: '✓ อัปโหลดสลิปเข้า Google Drive เรียบร้อยแล้ว!' };
+                toast('✓ อัปโหลดสลิปเข้า Google Drive เรียบร้อยแล้ว ✦');
+              } else {
+                qrModal.slip = { uploading: false, err: true, preview: rd.result, msg: res?.error || 'อัปโหลดสลิปไม่สำเร็จ' };
+                toast(res?.error || 'อัปโหลดสลิปไม่สำเร็จ', true);
+              }
+              render();
+            };
+            rd.readAsDataURL(f);
+          };
+        }
         const slipS = document.getElementById('slipSentBtn');
         if (slipS) slipS.onclick = () => {
           const inv = qrModal?.invoice;
@@ -2722,6 +2769,7 @@
                 message: q,
                 history: coachLog,
                 hasImage: !!imgDataUrl,
+                imageDataUrl: imgDataUrl || '',
                 hintStep: coachHintStep++,
                 studentContext: { studentName: data.student.fullName, remainHours: totalRemain, skills: data.skills, homework: data.homework, weakestChapter: weakest.label, facultyGoal: savedFac?.name || '' }
               })
@@ -3076,6 +3124,8 @@
 
         // Living Sky Mood Switcher + AI Faculty Discovery + Daily Biology AI handlers
         const skyOrder = ['auto', 'dawn', 'afternoon', 'sunset', 'night'];
+        const moreAppsBtn = document.getElementById('toggleMoreAppsBtn');
+        if (moreAppsBtn) moreAppsBtn.onclick = () => { homeShowAllApps = !homeShowAllApps; render(); };
         const cycleSkyBtn = document.getElementById('cycleSkyMoodBtn');
         if (cycleSkyBtn) cycleSkyBtn.onclick = () => {
           const curIdx = skyOrder.indexOf(skyMode);
@@ -3092,38 +3142,41 @@
             render();
           };
         });
-        document.querySelectorAll('[data-fq-pick]').forEach((b) => {
-          b.onclick = async () => {
-            const qId = b.dataset.fqPick;
-            const optId = b.dataset.fqOpt;
-            const node = tools.FACULTY_ADAPTIVE_TREE?.[qId];
-            const opt = node?.options?.find((o) => o.id === optId);
-            if (!node || !opt) return;
-            facultyHistory.push({ qId, optId, qTitle: node.title, optLabel: opt.label, optIcon: opt.icon });
-            facultyResult = null;
-            const nextState = tools.computeAdaptiveFacultyState ? tools.computeAdaptiveFacultyState(facultyHistory, data.skills, facultyNote) : null;
-            if (nextState?.isComplete && tools.runSerineFacultyMatch) {
-              facultyLoading = true; render();
-              facultyResult = await tools.runSerineFacultyMatch(facultyHistory, data.skills, facultyNote, data.student.fullName);
-              facultyLoading = false;
-              toast(`✦ วิเคราะห์เสร็จสิ้น! คณะที่เหมาะที่สุดคือ ${facultyResult.top3?.[0]?.name} (${facultyResult.top3?.[0]?.matchPct}%)`);
-            }
-            render();
-          };
-        });
-        const facBack = document.getElementById('facBackBtn');
-        if (facBack) facBack.onclick = () => { facultyHistory.pop(); facultyResult = null; render(); };
+        const sendFacultyReplyDemo = async (rawText) => {
+          const text = String(rawText || '').trim();
+          if (!text || facultyThinking) return;
+          const fsess = ensureFacultySessionDemo();
+          fsess.conversation.push({ role: 'user', text });
+          facultyThinking = true;
+          render();
+          const feed = document.getElementById('facChatFeed'); if (feed) feed.scrollTop = feed.scrollHeight;
+          const turn = tools.runSerineFacultyInterviewTurn
+            ? await tools.runSerineFacultyInterviewTurn(fsess.conversation, data.skills, data.student.fullName)
+            : { reaction: 'ขอบคุณที่เล่าให้ฟังนะครับ', nextQuestion: 'มีอะไรที่น้องอยากลองทำในอนาคตอีกไหมครับ?', quickIdeas: [], detectedTraits: [], emergingDirections: [], depthPct: 50 };
+          fsess.conversation.push({ role: 'ai', text: turn.reaction, question: turn.nextQuestion });
+          fsess.quickIdeas = turn.quickIdeas || [];
+          fsess.detectedTraits = turn.detectedTraits || fsess.detectedTraits;
+          fsess.emergingDirections = turn.emergingDirections || fsess.emergingDirections;
+          fsess.depthPct = turn.depthPct || fsess.depthPct;
+          facultyThinking = false;
+          render();
+          const feed2 = document.getElementById('facChatFeed'); if (feed2) feed2.scrollTop = feed2.scrollHeight;
+        };
+        const facForm = document.getElementById('facChatForm');
+        if (facForm) facForm.onsubmit = (e) => { e.preventDefault(); const v = facForm.elements.reply?.value || ''; if (facForm.elements.reply) facForm.elements.reply.value = ''; sendFacultyReplyDemo(v); };
+        const facFreeInp = document.getElementById('facFreeInput');
+        if (facFreeInp) facFreeInp.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); const v = facFreeInp.value; facFreeInp.value = ''; sendFacultyReplyDemo(v); } };
+        document.querySelectorAll('[data-fac-idea]').forEach((b) => { b.onclick = () => sendFacultyReplyDemo(b.dataset.facIdea); });
         const facRestart = document.getElementById('facRestartBtn');
-        if (facRestart) facRestart.onclick = () => { facultyHistory = []; facultyResult = null; facultyNote = ''; toast('เริ่มวิเคราะห์เส้นทางใหม่แล้ว ✦'); render(); };
-        const fnInp = document.getElementById('facultyNoteInput');
-        if (fnInp) fnInp.oninput = (e) => { facultyNote = e.target.value; };
+        if (facRestart) facRestart.onclick = () => { facultySession = null; facultyResult = null; toast('เริ่มคุยค้นหาตัวตนรอบใหม่แล้ว ✦'); render(); };
         const runFacBtn = document.getElementById('runFacultyAiBtn');
         if (runFacBtn) runFacBtn.onclick = async () => {
           if (!tools.runSerineFacultyMatch) return;
+          const fsess = ensureFacultySessionDemo();
           facultyLoading = true; render();
-          facultyResult = await tools.runSerineFacultyMatch(facultyHistory, data.skills, facultyNote, data.student.fullName);
+          facultyResult = await tools.runSerineFacultyMatch(fsess.conversation, data.skills, '', data.student.fullName);
           facultyLoading = false;
-          toast(`✦ Serine AI คัดกรองพบ "${facultyResult.top3?.[0]?.name}" เหมาะกับคุณ ${facultyResult.top3?.[0]?.matchPct}%!`);
+          toast(`✦ วิเคราะห์ตัวตนเสร็จแล้ว! สายที่ตรงที่สุดคือ ${facultyResult.top3?.[0]?.name} (${facultyResult.top3?.[0]?.matchPct}%)`);
           render();
         };
         document.querySelectorAll('[data-save-faculty]').forEach((b) => {

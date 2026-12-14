@@ -60,28 +60,64 @@ function safeParseAiJson(rawText) {
   }
 }
 
-async function callGemini(token, model, prompt) {
-  let m = String(model || process.env.SERINE_AI_MODEL || 'gemini-3.5-flash-lite').trim();
-  if (/^gemini-(1\.5|2\.0|2\.5)-/i.test(m)) m = 'gemini-3.5-flash-lite';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(token)}`;
-  const resp = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.4,
-        responseMimeType: 'application/json'
+function parseDataUrlImage(dataUrl) {
+  const m = String(dataUrl || '').match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,([A-Za-z0-9+/=\s]+)$/);
+  if (!m) return null;
+  const data = m[2].replace(/\s+/g, '');
+  if (!data || data.length > 4_000_000) return null;
+  return { mimeType: m[1], data };
+}
+
+async function callGemini(token, model, prompt, imageDataUrl = '', opts = {}) {
+  let primary = String(model || process.env.SERINE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite').trim();
+  if (!primary || /^gemini-(1\.5|2\.0|2\.5)-/i.test(primary)) primary = 'gemini-3.5-flash-lite';
+  const candidates = [...new Set([primary, 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3-flash-preview'])];
+  const parts = [{ text: prompt }];
+  const img = parseDataUrlImage(imageDataUrl);
+  if (img) parts.push({ inlineData: { mimeType: img.mimeType, data: img.data } });
+
+  const sysInstruction = opts.systemInstruction || 'คุณคือ Serine AI พี่เลี้ยงติวชีววิทยาและที่ปรึกษาแนะแนวค้นหาตัวตนของ AreWarin Tutor ตอบภาษาไทยอย่างเป็นธรรมชาติ ชัดเจน อบอุ่น ลึกซึ้ง และแม่นยำตามหลักวิชาการ ตอบกลับเป็น JSON ที่ถูกต้องตามโครงสร้างที่กำหนดเท่านั้น';
+
+  let lastErr = null;
+  for (const m of candidates) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(token)}`;
+    try {
+      const resp = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: sysInstruction }] },
+          contents: [{ role: 'user', parts }],
+          generationConfig: {
+            temperature: typeof opts.temperature === 'number' ? opts.temperature : 0.55,
+            maxOutputTokens: opts.maxOutputTokens || 2048,
+            responseMimeType: 'application/json'
+          }
+        })
+      });
+      if (!resp.ok) {
+        const errTxt = await resp.text().catch(() => '');
+        lastErr = new Error(`Gemini API ${resp.status} (${m}): ${errTxt.slice(0, 160)}`);
+        if (resp.status === 401 || resp.status === 403) throw lastErr;
+        continue;
       }
-    })
-  });
-  if (!resp.ok) {
-    const errTxt = await resp.text().catch(() => '');
-    throw new Error(`Gemini API ${resp.status}: ${errTxt.slice(0, 140)}`);
+      const json = await resp.json();
+      const text = (json?.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('').trim();
+      const parsed = safeParseAiJson(text);
+      if (parsed) {
+        parsed._usedModel = m;
+        return parsed;
+      }
+      if (text) {
+        return { reply: text, _usedModel: m };
+      }
+      lastErr = new Error(`Gemini (${m}) returned empty candidate`);
+    } catch (e) {
+      lastErr = e;
+      if (/401|403/.test(String(e.message || ''))) throw e;
+    }
   }
-  const json = await resp.json();
-  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-  return safeParseAiJson(text);
+  throw lastErr || new Error('Gemini API returned empty response');
 }
 
 async function callOpenAiCompatible(token, model, prompt, baseUrl) {
@@ -154,28 +190,111 @@ function buildLocalExplain(q, pickedIdx) {
   };
 }
 
-function buildFacultyPrompt(studentName, answers, skills, note, localMatch) {
-  const topLines = (localMatch.top3 || [])
-    .map((m, i) => `${i + 1}) ${m.name} (${m.matchPct}%): คะแนนเป้าหมายชีวะ ${m.bioTarget}% · จุดเด่น ${m.traits.join(', ')}`)
+function formatProfileSignals(signals) {
+  if (!signals || typeof signals !== 'object') return '';
+  const parts = [];
+  if (signals.energy) parts.push(`พลังงานชีวิตที่ชอบ: ${signals.energy}`);
+  if (signals.scienceVibe) parts.push(`ความสัมพันธ์กับชีวะ/วิทย์: ${signals.scienceVibe}`);
+  if (signals.lifestyle) parts.push(`ไลฟ์สไตล์ชีวิตที่ต้องการ: ${signals.lifestyle}`);
+  if (Array.isArray(signals.dealbreakers) && signals.dealbreakers.length) {
+    parts.push(`ขอบเขตที่ไม่โอเคเด็ดขาด (ห้ามแนะนำสายที่ฝืนสิ่งนี้โดยไม่เตือน): ${signals.dealbreakers.join(', ')}`);
+  }
+  if (signals.clarity) parts.push(`ระดับความชัดเจนตอนนี้: ${signals.clarity}`);
+  return parts.length ? `โปรไฟล์สัญญาณตัวตนที่น้องเลือกไว้:\n- ${parts.join('\n- ')}` : '';
+}
+
+function buildFacultyInterviewPrompt(studentName, conversation, skills, profileSignals) {
+  const skillLines = (skills || []).filter((s) => Number(s.score || 0) > 0).map((s) => `${s.label} ${s.score}%`).join(', ');
+  const signalText = formatProfileSignals(profileSignals);
+  const convoLines = (Array.isArray(conversation) ? conversation : [])
+    .slice(-14)
+    .map((m) => `${m.role === 'user' ? 'นักเรียน' : 'Serine AI'}: ${m.text}${m.question ? ` (คำถาม: ${m.question})` : ''}`)
     .join('\n');
-  const skillLines = (skills || []).map((s) => `${s.label} ${s.score}%`).join(', ');
+  const userTurns = (Array.isArray(conversation) ? conversation : []).filter((m) => m.role === 'user').length;
   return [
-    'คุณคือ Serine AI ที่ปรึกษาแนะแนวคณะและอาชีพสายวิทยาศาสตร์สุขภาพของสถาบันกวดวิชา AreWarin Tutor',
-    `นักเรียน: ${studentName || 'นักเรียน AreWarin'}`,
-    `คะแนนความถนัดชีวะ 6 บท: ${skillLines || 'เฉลี่ย 80%'}`,
-    `คำตอบแบบคัดกรองตัวตน: ${JSON.stringify(answers || {})}`,
-    note ? `ความชอบ/เป้าหมายเพิ่มเติมที่นักเรียนเขียนเอง: ${note}` : '',
-    'ผลคัดกรองเบื้องต้น Top 3 คณะที่เหมาะสม:',
-    topLines,
+    'คุณคือ Serine AI ที่ปรึกษาแนะแนวค้นหาตัวตนและเส้นทางอนาคตระดับมืออาชีพ (Career & Self-Discovery Psychologist) ของ AreWarin Tutor',
+    'หลักการสำคัญมาก:',
+    '1. ห้ามยัดเยียดเฉพาะคณะสายแพทย์ เปิดกว้างทุกสายในไทย (จิตวิทยา, วิศวะชีวการแพทย์, ออกแบบ/UX/นิเทศวิทย์, Data/AI/Bioinformatics, เทคโนโลยีชีวภาพ, นิติวิทยาศาสตร์, สิ่งแวดล้อม, ธุรกิจ/HealthTech, สัตวแพทย์, เภสัช, แพทย์, ทันตะ, โภชนาการ, กายภาพ, สถาปัตย์ ฯลฯ)',
+    '2. สะท้อนสิ่งที่ซ่อนอยู่ในคำตอบของน้องอย่างเฉียบคมและอบอุ่น (1-2 ประโยค) อ้างอิงสิ่งที่น้องเล่าและสัญญาณตัวตนจริง ห้ามพูดกว้างๆ แบบหุ่นยนต์',
+    '3. ตั้งคำถามปลายเปิดเพียง 1 คำถามแบบ "จำลองสถานการณ์จริง / ชั่งน้ำหนัก 2 ภาพ" (Scenario Dilemma) ที่เจาะลึกจากคำตอบล่าสุด เพื่อให้เด็กเห็นใจตัวเองชัดขึ้นทันที',
+    '4. สร้างไอเดียช่วยตอบสั้นๆ 3-4 ชิป (quickIdeas) ที่ตรงกับคำถามนี้จริงๆ',
+    '5. ประเมินคะแนนมิติตัวตน 5 แกน (0-100) จากหลักฐานที่มีตอนนี้',
+    `นักเรียน: ${studentName || 'น้อง'} | รอบที่คุยแล้ว: ${userTurns} รอบ`,
+    signalText,
+    skillLines ? `ข้อมูลคะแนนชีวะที่มี: ${skillLines}` : '',
+    'บทสนทนาที่ผ่านมา:',
+    convoLines || '(เพิ่งเริ่มคุย)',
     '',
-    'จงวิเคราะห์และตอบกลับเป็น JSON เท่านั้น:',
+    'ตอบกลับเป็น JSON เท่านั้น (ห้ามใส่ markdown fence):',
     '{',
-    '  "personaTitle": "ฉายาบุคลิกการเรียนสายวิทย์ 1 วลีสั้นๆ เช่น นักสืบพันธุกรรมหัวใจหมอ",',
-    '  "counseling": "คำวิเคราะห์ตัวตนและเหตุผลที่คณะอันดับ 1–2 เหมาะกับน้อง 2–3 ประโยค ภาษาไทยอบอุ่นสร้างแรงบันดาลใจ",',
-    '  "topReasons": ["เหตุผลเจาะจงสำหรับคณะอันดับ 1", "เหตุผลเจาะจงสำหรับคณะอันดับ 2", "เหตุผลเจาะจงสำหรับคณะอันดับ 3"],',
-    '  "roadmap": ["แผนเตรียมตัวเดือนที่ 1", "แผนเตรียมตัวเดือนที่ 2", "แผนเตรียมตัวเดือนที่ 3"]',
+    '  "reaction": "สะท้อนอินไซต์ที่จับได้จากสิ่งที่น้องเล่าอย่างอบอุ่นและเฉียบคม 1-2 ประโยค",',
+    '  "nextQuestion": "คำถามสถานการณ์จำลองหรือคำถามเจาะลึก 1 ข้อที่ช่วยให้น้องรู้จักตัวเองชัดขึ้นทันที",',
+    '  "quickIdeas": ["คำตอบตัวอย่างสั้นๆ 1", "คำตอบตัวอย่างสั้นๆ 2", "คำตอบตัวอย่างสั้นๆ 3", "คำตอบตัวอย่างสั้นๆ 4"],',
+    '  "detectedTraits": ["จุดเด่น/ตัวตนที่จับได้ 1", "จุดเด่น/ตัวตนที่จับได้ 2", "จุดเด่น/ตัวตนที่จับได้ 3"],',
+    '  "traitScores": { "analytical": 74, "creative": 68, "empathy": 72, "leadership": 58, "handsOn": 64 },',
+    '  "emergingDirections": [',
+    '    { "icon": "อิโมจิ 1 ตัว", "name": "ชื่อคณะ/สาขาที่เริ่มฉายแวว 1", "short": "ชื่อย่อ", "matchPct": 88 },',
+    '    { "icon": "อิโมจิ 1 ตัว", "name": "ชื่อคณะ/สาขาที่เริ่มฉายแวว 2", "short": "ชื่อย่อ", "matchPct": 82 },',
+    '    { "icon": "อิโมจิ 1 ตัว", "name": "ชื่อคณะ/สาขาที่เริ่มฉายแวว 3", "short": "ชื่อย่อ", "matchPct": 76 }',
+    '  ]',
     '}'
-  ].join('\n');
+  ].filter(Boolean).join('\n');
+}
+
+function buildFacultyPrompt(studentName, conversationOrAnswers, skills, note, localMatch, profileSignals) {
+  const skillLines = (skills || []).filter((s) => Number(s.score || 0) > 0).map((s) => `${s.label} ${s.score}%`).join(', ');
+  const signalText = formatProfileSignals(profileSignals);
+  const isConvo = Array.isArray(conversationOrAnswers) && conversationOrAnswers.some((m) => m && m.role);
+  const convoText = isConvo
+    ? conversationOrAnswers.map((m) => `${m.role === 'user' ? 'นักเรียน' : 'Serine AI'}: ${m.text}${m.question ? ` / ${m.question}` : ''}`).join('\n')
+    : JSON.stringify(conversationOrAnswers || {});
+  return [
+    'คุณคือ Serine AI นักจิตวิทยาแนะแนวและที่ปรึกษา TCAS ระดับมืออาชีพของ AreWarin Tutor',
+    'หน้าที่: สังเคราะห์รายงาน "ค้นหาตัวตน & เส้นทางอนาคต" เชิงลึกจากโปรไฟล์และบทสนทนาจริงของนักเรียน ให้แม่นยำ ตรงไปตรงมา อบอุ่น และใช้งานได้จริงกับระบบมหาวิทยาลัยไทย (TCAS69-71)',
+    'กฎเหล็ก: เคารพข้อจำกัด/สิ่งที่น้องไม่เอาเด็ดขาด (Dealbreakers) อย่างเคร่งครัด และระบุ "สายที่อาจฝืนตัวตน" อย่างจริงใจใน mismatchAlerts ด้วย',
+    `นักเรียน: ${studentName || 'นักเรียน AreWarin'}`,
+    signalText,
+    skillLines ? `คะแนนชีวะที่มี: ${skillLines}` : '',
+    'บทสนทนาค้นหาตัวตนทั้งหมด:',
+    convoText,
+    note ? `สิ่งที่น้องเขียนเพิ่มเติม: ${note}` : '',
+    '',
+    'ตอบกลับเป็น JSON เท่านั้น (ห้ามใส่ markdown fence):',
+    '{',
+    '  "personaTitle": "ฉายาตัวตนเฉพาะบุคคล 1 วลีที่คมและตรงตัวน้องจริงๆ",',
+    '  "personaTagline": "คำนิยามสั้นๆ 1 ประโยคที่อ่านแล้วรู้สึกใช่เลย",',
+    '  "traitScores": { "analytical": 82, "creative": 76, "empathy": 78, "leadership": 64, "handsOn": 70 },',
+    '  "energizers": ["สิ่งที่ทำแล้วมีพลัง 1", "สิ่งที่ทำแล้วมีพลัง 2", "สิ่งที่ทำแล้วมีพลัง 3"],',
+    '  "drainers": ["สิ่งที่ทำแล้วหมดไฟ 1", "สิ่งที่ทำแล้วหมดไฟ 2"],',
+    '  "hiddenStrengths": ["จุดแข็งที่ซ่อนอยู่ 1", "จุดแข็งที่ซ่อนอยู่ 2", "จุดแข็งที่ซ่อนอยู่ 3"],',
+    '  "counseling": "บทวิเคราะห์ตัวตนเชิงลึก 3 ประโยคที่อ้างอิงสิ่งที่น้องเล่าจริงและให้กำลังใจอย่างมีเหตุผล",',
+    '  "top3": [',
+    '    {',
+    '      "id": "slug-ภาษาอังกฤษสั้นๆ",',
+    '      "icon": "อิโมจิ 1 ตัว",',
+    '      "name": "ชื่อคณะ/สาขาเต็มในไทย",',
+    '      "short": "ชื่อย่อสั้นๆ",',
+    '      "track": "รูปแบบ TCAS เช่น รอบ 1 Portfolio / รอบ 3 Admission",',
+    '      "examSubjects": ["วิชาสอบหลัก 1 เช่น TGAT", "วิชาสอบหลัก 2 เช่น A-Level ชีวะ", "วิชาสอบหลัก 3"],',
+    '      "universities": ["จุฬาฯ", "มหิดล", "ธรรมศาสตร์"],',
+    '      "matchPct": 93,',
+    '      "bioTarget": 75,',
+    '      "dayInLife": "ภาพชีวิตการทำงานจริง 1 วันในสายนี้ 1-2 ประโยคแบบไม่ขายฝัน",',
+    '      "aiReason": "เหตุผลเจาะจง 2 ประโยคที่เชื่อมโยงกับตัวตนและคำตอบจริงของน้อง",',
+    '      "honestChallenge": "ข้อควรรู้ตามความจริงก่อนตัดสินใจ 1 ประโยค",',
+    '      "careers": ["อาชีพ 1", "อาชีพ 2", "อาชีพ 3"]',
+    '    }',
+    '  ],',
+    '  "mismatchAlerts": [',
+    '    { "track": "ชื่อสาย/คณะยอดฮิตที่อาจฝืนตัวตน", "why": "เหตุผลตรงไปตรงมา 1 ประโยคที่ขัดกับจุดแข็งหรือขอบเขตที่น้องเลือก" }',
+    '  ],',
+    '  "roadmap": [',
+    '    "สัปดาห์ที่ 1 (พิสูจน์ใจตัวเอง): กิจกรรมทดลองทำจริง 1 อย่าง",',
+    '    "สัปดาห์ที่ 2-3 (ลองสร้างชิ้นงาน): มินิโปรเจกต์/พอร์ตที่ลงมือทำได้ทันที",',
+    '    "เดือนที่ 1+ (วางแผน TCAS): เช็กเกณฑ์วิชาสอบและตั้งเป้าคะแนนแบบไม่กดดัน"',
+    '  ]',
+    '}'
+  ].filter(Boolean).join('\n');
 }
 
 function buildDailyBioPrompt(topic, dateKey) {
@@ -203,23 +322,27 @@ function buildChatPrompt(mode, message, history, studentContext, hasImage) {
       ? 'โหมดติวสอบเร็ว (Quiz Me): สร้างโจทย์ชีววิทยาสั้นๆ หรือสรุปจุดออกสอบ A-Level พร้อมเฉลยกระชับและทริกจำเร็ว'
       : mode === 'planner'
         ? 'โหมดวางแผนอ่านหนังสือ: จัดตารางอ่านหนังสือแบบทำได้จริง แบ่งเวลาเป็นนาที อ้างอิงจุดอ่อนและวันสอบของนักเรียน'
-        : 'โหมดติวเตอร์ส่วนตัว: อธิบายละเอียด อบอุ่น เข้าใจง่าย ใช้สัญลักษณ์หัวข้ออ่านสบายตา';
+        : 'โหมดติวเตอร์ส่วนตัว: อธิบายละเอียด อบอุ่น เข้าใจง่าย ถูกต้องตามหลักชีววิทยา ใช้สัญลักษณ์หัวข้ออ่านสบายตา';
   const ctx = studentContext || {};
-  const recent = (Array.isArray(history) ? history : []).slice(-6).map((m) => `${m.role === 'user' ? 'นักเรียน' : 'Serine AI'}: ${m.text}`).join('\n');
+  const recent = (Array.isArray(history) ? history : []).slice(-10).map((m) => `${m.role === 'user' ? 'นักเรียน' : 'Serine AI'}: ${m.text}`).join('\n');
+  const billingLine = ctx.onlyHourly
+    ? `ระบบเรียน: รายชั่วโมง (เรียนสะสม ${ctx.studiedHours ?? 0} ชม.${ctx.hourlyUnpaid > 0 ? `, ทบรอชำระ ${ctx.hourlyUnpaid} ชม.` : ', ชำระครบ'})`
+    : `ระบบเรียน: แพ็กเกจรายคอร์ส (คงเหลือ ${ctx.remainHours ?? 0} ชม.)`;
   return [
-    'คุณคือ Serine AI ผู้ช่วยติวชีววิทยาและวางแผนการเรียนอัจฉริยะของสถาบัน AreWarin Tutor',
+    'คุณคือ Serine AI ติวเตอร์ชีววิทยาและโค้ชการเรียนส่วนตัวของสถาบัน AreWarin Tutor (กวดวิชาชีววิทยา อาวริน)',
+    'กฎสำคัญ: ตอบตรงคำถามของนักเรียนอย่างละเอียด เข้าใจง่าย ถูกต้องตามหลักชีววิทยา ม.ปลาย / A-Level / สอวน. และห้ามตอบเป็นสคริปต์กว้างๆ ที่ไม่เกี่ยวกับคำถามล่าสุด',
     `โหมดการทำงานตอนนี้: ${modeDesc}`,
-    `บริบทนักเรียน: ชื่อ ${ctx.studentName || 'นักเรียน'}, ชั่วโมงคงเหลือ ${ctx.remainHours ?? 14.5} ชม., คณะเป้าหมาย ${ctx.facultyGoal || 'สายวิทย์-สุขภาพ'}, บทที่ควรเสริม ${ctx.weakestChapter || 'ภูมิคุ้มกัน'}`,
-    hasImage ? 'หมายเหตุ: นักเรียนแนบภาพโจทย์มาด้วย' : '',
+    `บริบทนักเรียน: ชื่อ ${ctx.studentName || 'นักเรียน'} | ${billingLine} | คณะเป้าหมาย: ${ctx.facultyGoal || 'ยังไม่ได้ตั้งเป้า'} | บทที่ควรเสริม: ${ctx.weakestChapter || 'ภูมิคุ้มกัน'}`,
+    hasImage ? 'หมายเหตุ: นักเรียนแนบภาพโจทย์มาด้วย จงอ่านโจทย์ในภาพและอธิบายทีละขั้นอย่างชัดเจน' : '',
     recent ? `บทสนทนาก่อนหน้า:\n${recent}` : '',
-    `ข้อความล่าสุดจากนักเรียน: ${message || ''}`,
+    `คำถามล่าสุดจากนักเรียน: ${message || ''}`,
     '',
     'ตอบกลับเป็น JSON เท่านั้น:',
     '{',
-    '  "reply": "คำตอบภาษาไทยที่ชัดเจน อบอุ่น อ่านง่าย (เว้นบรรทัดด้วย \\n ได้)",',
-    '  "followUps": ["คำถามต่อยอดสั้นๆ 1", "คำถามต่อยอดสั้นๆ 2"]',
+    '  "reply": "คำตอบภาษาไทยที่ชัดเจน อบอุ่น แม่นยำ อ่านง่าย (เว้นบรรทัดด้วย \\n และใช้ • แบ่งข้อได้)",',
+    '  "followUps": ["คำถามต่อยอดสั้นๆ ที่เกี่ยวข้อง 1", "คำถามต่อยอดสั้นๆ ที่เกี่ยวข้อง 2", "คำถามต่อยอดสั้นๆ 3"]',
     '}'
-  ].join('\n');
+  ].filter(Boolean).join('\n');
 }
 
 async function handleSerineRequest(body) {
@@ -244,52 +367,122 @@ async function handleSerineRequest(body) {
     if (!activeGemini && !activeOpenAi) {
       return { ok: true, mode: 'serine-studio-local', tokenConfigured: false, ...localReply };
     }
-    const prompt = buildChatPrompt(mode, message, body.history, ctx, !!body.hasImage);
+    const prompt = buildChatPrompt(mode, message, body.history, ctx, !!body.hasImage || !!body.imageDataUrl);
     try {
+      const defaultGem = process.env.SERINE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const defaultOai = process.env.OPENAI_MODEL || 'gpt-4o-mini';
       const parsed = activeGemini
-        ? await callGemini(activeGemini, clientCfg.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash', prompt)
-        : await callOpenAiCompatible(activeOpenAi, clientCfg.model || process.env.OPENAI_MODEL || 'gpt-4o-mini', prompt, clientCfg.baseUrl);
+        ? await callGemini(activeGemini, clientCfg.model || defaultGem, prompt, body.imageDataUrl || '')
+        : await callOpenAiCompatible(activeOpenAi, clientCfg.model || defaultOai, prompt, clientCfg.baseUrl);
       if (parsed && parsed.reply) {
         return {
           ok: true,
+          source: 'ai',
+          provider: activeGemini ? 'gemini' : 'openai',
+          model: parsed._usedModel || clientCfg.model || (activeGemini ? defaultGem : defaultOai),
           mode: activeGemini ? 'live-gemini' : 'live-openai',
           tokenConfigured: true,
           reply: parsed.reply,
           followUps: Array.isArray(parsed.followUps) && parsed.followUps.length ? parsed.followUps.slice(0, 3) : localReply.followUps
         };
       }
+    } catch (err) {
+      return { ok: true, source: 'local', mode: 'serine-studio-local', tokenConfigured: true, warning: err.message, ...localReply };
+    }
+    return { ok: true, source: 'local', mode: 'serine-studio-local', tokenConfigured: !!activeGemini || !!activeOpenAi, ...localReply };
+  }
+
+  // Task 3A: Open Conversational Self-Discovery Interview Turn
+  if (body?.task === 'faculty-interview') {
+    const conversation = Array.isArray(body.conversation) ? body.conversation : [];
+    const localTurn = tools.buildLocalFacultyInterviewTurn
+      ? tools.buildLocalFacultyInterviewTurn(conversation, body.skills || tools.DEFAULT_SKILLS)
+      : { reaction: 'ขอบคุณที่เล่าให้ฟังนะครับ', nextQuestion: 'เวลาว่างหรือตอนที่ได้ทำอะไรแล้วน้องรู้สึกเพลินจนลืมเวลา คือเรื่องอะไรครับ?', quickIdeas: ['ได้วาดรูป/สร้างสรรค์', 'ได้แก้โจทย์/วิเคราะห์', 'ได้คุยช่วยเหลือคน', 'ยังหาไม่เจอเลย'], detectedTraits: ['เปิดใจค้นหาตัวเอง'], emergingDirections: [] };
+    if (!activeGemini && !activeOpenAi) {
+      return { ok: true, mode: 'serine-faculty-local', tokenConfigured: false, ...localTurn };
+    }
+    const prompt = buildFacultyInterviewPrompt(body.studentName, conversation, body.skills, body.profileSignals);
+    try {
+      const parsed = activeGemini
+        ? await callGemini(activeGemini, clientCfg.model || process.env.SERINE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', prompt, '', { temperature: 0.65 })
+        : await callOpenAiCompatible(activeOpenAi, clientCfg.model || process.env.OPENAI_MODEL || 'gpt-4o-mini', prompt, clientCfg.baseUrl);
+      if (parsed && parsed.nextQuestion) {
+        return {
+          ok: true,
+          source: 'ai',
+          provider: activeGemini ? 'gemini' : 'openai',
+          model: parsed._usedModel || clientCfg.model || 'gemini-3.5-flash-lite',
+          mode: activeGemini ? 'live-gemini' : 'live-openai',
+          tokenConfigured: true,
+          reaction: parsed.reaction || localTurn.reaction,
+          nextQuestion: parsed.nextQuestion,
+          quickIdeas: Array.isArray(parsed.quickIdeas) && parsed.quickIdeas.length ? parsed.quickIdeas.slice(0, 4) : localTurn.quickIdeas,
+          detectedTraits: Array.isArray(parsed.detectedTraits) && parsed.detectedTraits.length ? parsed.detectedTraits.slice(0, 4) : localTurn.detectedTraits,
+          traitScores: parsed.traitScores && typeof parsed.traitScores === 'object' ? parsed.traitScores : localTurn.traitScores,
+          emergingDirections: Array.isArray(parsed.emergingDirections) && parsed.emergingDirections.length ? parsed.emergingDirections.slice(0, 3) : localTurn.emergingDirections,
+          depthPct: Math.min(100, 26 + conversation.filter((m) => m.role === 'user').length * 20)
+        };
+      }
     } catch {
       // Graceful fallback
     }
-    return { ok: true, mode: 'serine-studio-local', tokenConfigured: !!activeGemini || !!activeOpenAi, ...localReply };
+    return { ok: true, mode: 'serine-faculty-local', tokenConfigured: !!activeGemini || !!activeOpenAi, ...localTurn };
   }
 
-  // Task 3: AI Faculty & Career Discovery ("ค้นหาตัวเองว่าเหมาะกับคณะไหน")
+  // Task 3B: Unlocked AI Faculty & Self-Discovery Synthesis
   if (body?.task === 'faculty-match') {
-    const localMatch = tools.computeFacultyMatch
-      ? tools.computeFacultyMatch(body.answers || {}, body.skills || tools.DEFAULT_SKILLS, body.note || '')
-      : { top3: [], personaTitle: '', counseling: '', roadmap: [] };
+    const conversation = Array.isArray(body.conversation) ? body.conversation : null;
+    const localMatch = conversation && tools.analyzeOpenFacultyConversation
+      ? tools.analyzeOpenFacultyConversation(conversation, body.skills || tools.DEFAULT_SKILLS, body.note || '')
+      : tools.computeFacultyMatch
+        ? tools.computeFacultyMatch(body.answers || {}, body.skills || tools.DEFAULT_SKILLS, body.note || '')
+        : { top3: [], personaTitle: '', counseling: '', roadmap: [] };
     if (!activeGemini && !activeOpenAi) {
       return { ok: true, mode: 'serine-faculty-algo', tokenConfigured: false, ...localMatch };
     }
-    const prompt = buildFacultyPrompt(body.studentName, body.answers, body.skills, body.note, localMatch);
+    const prompt = buildFacultyPrompt(body.studentName, conversation || body.answers, body.skills, body.note, localMatch, body.profileSignals);
     try {
       const parsed = activeGemini
-        ? await callGemini(activeGemini, clientCfg.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash', prompt)
+        ? await callGemini(activeGemini, clientCfg.model || process.env.SERINE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', prompt, '', { temperature: 0.6, maxOutputTokens: 2600 })
         : await callOpenAiCompatible(activeOpenAi, clientCfg.model || process.env.OPENAI_MODEL || 'gpt-4o-mini', prompt, clientCfg.baseUrl);
       if (parsed && parsed.counseling) {
-        const enrichedTop3 = (localMatch.top3 || []).map((m, i) => ({
-          ...m,
-          aiReason: Array.isArray(parsed.topReasons) && parsed.topReasons[i] ? parsed.topReasons[i] : m.aiReason
-        }));
+        const aiTop3 = Array.isArray(parsed.top3) && parsed.top3.length
+          ? parsed.top3.slice(0, 3).map((f, i) => ({
+              id: String(f.id || `fac-${i + 1}`),
+              icon: String(f.icon || '✦'),
+              name: String(f.name || 'สาขาที่แนะนำ'),
+              short: String(f.short || String(f.name || '').slice(0, 14)),
+              track: String(f.track || 'TCAS รอบพอร์ต / แอดมิชชัน'),
+              examSubjects: Array.isArray(f.examSubjects) ? f.examSubjects.slice(0, 4) : [],
+              universities: Array.isArray(f.universities) ? f.universities.slice(0, 4) : [],
+              matchPct: Math.max(60, Math.min(99, Math.round(Number(f.matchPct || (92 - i * 5))))),
+              bioTarget: Math.max(40, Math.min(95, Math.round(Number(f.bioTarget || 70)))),
+              dayInLife: String(f.dayInLife || ''),
+              aiReason: String(f.aiReason || ''),
+              honestChallenge: String(f.honestChallenge || ''),
+              careers: Array.isArray(f.careers) ? f.careers.slice(0, 4) : []
+            }))
+          : (localMatch.top3 || []).map((m, i) => ({
+              ...m,
+              aiReason: Array.isArray(parsed.topReasons) && parsed.topReasons[i] ? parsed.topReasons[i] : m.aiReason
+            }));
         return {
           ok: true,
+          source: 'ai',
+          provider: activeGemini ? 'gemini' : 'openai',
+          model: parsed._usedModel || clientCfg.model || 'gemini-3.5-flash-lite',
           mode: activeGemini ? 'live-gemini' : 'live-openai',
           tokenConfigured: true,
           ...localMatch,
           personaTitle: parsed.personaTitle || localMatch.personaTitle,
+          personaTagline: parsed.personaTagline || '',
+          traitScores: parsed.traitScores && typeof parsed.traitScores === 'object' ? parsed.traitScores : localMatch.traitScores,
+          energizers: Array.isArray(parsed.energizers) ? parsed.energizers.slice(0, 4) : [],
+          drainers: Array.isArray(parsed.drainers) ? parsed.drainers.slice(0, 3) : [],
+          hiddenStrengths: Array.isArray(parsed.hiddenStrengths) && parsed.hiddenStrengths.length ? parsed.hiddenStrengths.slice(0, 4) : (localMatch.hiddenStrengths || []),
           counseling: parsed.counseling,
-          top3: enrichedTop3,
+          top3: aiTop3,
+          mismatchAlerts: Array.isArray(parsed.mismatchAlerts) ? parsed.mismatchAlerts.slice(0, 2) : [],
           roadmap: Array.isArray(parsed.roadmap) && parsed.roadmap.length ? parsed.roadmap : localMatch.roadmap
         };
       }
@@ -312,11 +505,14 @@ async function handleSerineRequest(body) {
     const prompt = buildDailyBioPrompt(topic, dateKey);
     try {
       const parsed = activeGemini
-        ? await callGemini(activeGemini, clientCfg.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash', prompt)
+        ? await callGemini(activeGemini, clientCfg.model || process.env.SERINE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', prompt)
         : await callOpenAiCompatible(activeOpenAi, clientCfg.model || process.env.OPENAI_MODEL || 'gpt-4o-mini', prompt, clientCfg.baseUrl);
       if (parsed && parsed.title && parsed.story) {
         return {
           ok: true,
+          source: 'ai',
+          provider: activeGemini ? 'gemini' : 'openai',
+          model: parsed._usedModel || clientCfg.model || 'gemini-3.5-flash-lite',
           mode: activeGemini ? 'live-gemini' : 'live-openai',
           tokenConfigured: true,
           item: {
@@ -350,11 +546,14 @@ async function handleSerineRequest(body) {
     const prompt = buildExplainPrompt(q, pickedIdx);
     try {
       const parsed = activeGemini
-        ? await callGemini(activeGemini, clientCfg.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash', prompt)
+        ? await callGemini(activeGemini, clientCfg.model || process.env.SERINE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite', prompt)
         : await callOpenAiCompatible(activeOpenAi, clientCfg.model || process.env.OPENAI_MODEL || 'gpt-4o-mini', prompt, clientCfg.baseUrl);
       if (parsed && parsed.whyCorrect) {
         return {
           ok: true,
+          source: 'ai',
+          provider: activeGemini ? 'gemini' : 'openai',
+          model: parsed._usedModel || clientCfg.model || 'gemini-3.5-flash-lite',
           mode: activeGemini ? 'live-gemini' : 'live-openai',
           tokenConfigured: true,
           whyCorrect: parsed.whyCorrect,
@@ -388,18 +587,21 @@ async function handleSerineRequest(body) {
   const prompt = buildThaiPrompt(body?.studentName, algo);
   try {
     if (activeGemini) {
-      const model = clientCfg.model || process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+      const model = clientCfg.model || process.env.SERINE_AI_MODEL || process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
       const parsed = await callGemini(activeGemini, model, prompt);
       if (parsed && parsed.executiveSummary) {
+        const usedModel = parsed._usedModel || model;
         return {
           ok: true,
+          source: 'ai',
+          provider: 'gemini',
           mode: 'live-gemini',
           tokenConfigured: true,
-          model,
+          model: usedModel,
           executiveSummary: parsed.executiveSummary,
           priorityDiagnosis: parsed.priorityDiagnosis || algo.priorityDiagnosis,
           studyPlan: Array.isArray(parsed.studyPlan) && parsed.studyPlan.length ? parsed.studyPlan : algo.studyPlan,
-          note: `วิเคราะห์สดด้วย Gemini (${model}) ผสานข้อมูลอัลกอริทึม 6 บท`
+          note: `วิเคราะห์สดด้วย Gemini (${usedModel}) ผสานข้อมูลอัลกอริทึม 6 บท`
         };
       }
     } else if (activeOpenAi) {
@@ -408,6 +610,8 @@ async function handleSerineRequest(body) {
       if (parsed && parsed.executiveSummary) {
         return {
           ok: true,
+          source: 'ai',
+          provider: 'openai',
           mode: 'live-openai',
           tokenConfigured: true,
           model,

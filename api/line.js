@@ -1,6 +1,7 @@
 'use strict';
+const { createHmac, timingSafeEqual } = require('node:crypto');
 const { db, send, goodId, textSafe, lineIdentity, currentLink, push, isEnrolledStudent, inviteStudentLookup } = require('../lib/awt-server');
-const { linkCard } = require('../lib/awt-flex');
+const { linkCard, registrationSubmittedCard } = require('../lib/awt-flex');
 
 async function getMany(table, col, ids, cols = '*') {
   if (!ids.length) return [];
@@ -14,7 +15,7 @@ async function scopedDashboard(link) {
   const orgId = link.organization_id;
   const { data: student, error: sErr } = await db()
     .from('awt_students')
-    .select('id,student_code,full_name,organization_id')
+    .select('id,student_code,full_name,first_name,last_name,nickname,grade_level,school,photo_url,photo_drive_id,organization_id')
     .eq('id', studentId)
     .eq('organization_id', orgId)
     .single();
@@ -119,6 +120,20 @@ module.exports = async (req, res) => {
   try {
     const body = req.body || {};
     if (!body || typeof body !== 'object') return send(res, 400, { error: 'Invalid JSON' });
+    // Support LINE Messaging API Webhook verification & event pings (returns 200 OK cleanly)
+    if (Array.isArray(body.events) && !body.action) {
+      const secret = process.env.LINE_CHANNEL_SECRET;
+      const sig = String(req.headers['x-line-signature'] || '');
+      if (secret && sig && typeof req.rawBody === 'string') {
+        const expected = createHmac('sha256', secret).update(req.rawBody).digest('base64');
+        const a = Buffer.from(sig);
+        const b = Buffer.from(expected);
+        if (a.length !== b.length || !timingSafeEqual(a, b)) {
+          return send(res, 401, { error: 'Invalid LINE signature' });
+        }
+      }
+      return send(res, 200, { ok: true, webhook: true, received: body.events.length });
+    }
     const action = String(body.action || '');
     const user = await lineIdentity(body.idToken);
 
@@ -154,8 +169,156 @@ module.exports = async (req, res) => {
       return send(res, 200, { ok: true, linked: true, confirmationStatus });
     }
 
+    if (action === 'register') {
+      const firstName = textSafe(body.firstName, 80);
+      const lastName = textSafe(body.lastName, 80);
+      const nickname = textSafe(body.nickname, 40);
+      const gradeLevel = textSafe(body.gradeLevel, 40);
+      const school = textSafe(body.school, 120);
+      const preferredNote = textSafe(body.preferredNote, 300);
+      if (!firstName || !lastName || !nickname || !gradeLevel || !school) {
+        return send(res, 400, { error: 'กรุณากรอก ชื่อ นามสกุล ชื่อเล่น ระดับชั้น และโรงเรียนให้ครบถ้วน' });
+      }
+      const existingLink = await currentLink(user.sub);
+      if (existingLink) {
+        return send(res, 200, { ok: true, linked: true });
+      }
+      const { data: orgRow, error: orgErr } = await db()
+        .from('awt_organizations')
+        .select('id')
+        .order('created_at', { ascending: true })
+        .limit(1)
+        .single();
+      if (orgErr || !orgRow) return send(res, 500, { error: 'ยังไม่ได้ตั้งค่าองค์กรในระบบ' });
+
+      let photoUrl = null;
+      let photoDriveId = null;
+      let driveUploaded = false;
+      let photoWarning = '';
+      const rawPhoto = String(body.photoBase64 || '').trim();
+      if (rawPhoto) {
+        const sheetWebhook = String(process.env.GOOGLE_SHEET_EXAM_WEBHOOK_URL || '').trim();
+        if (sheetWebhook) {
+          try {
+            const upResp = await fetch(sheetWebhook, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              redirect: 'follow',
+              signal: AbortSignal.timeout(15000),
+              body: JSON.stringify({
+                action: 'upload-student-photo',
+                folderId: '1a9pci7fRI0ysHnvbhyx7_bHyGwt_pGR6',
+                fileName: `${nickname}_${firstName}_${lastName}`,
+                mimeType: textSafe(body.photoMimeType || 'image/jpeg', 40),
+                base64: rawPhoto,
+                fullName: `${firstName} ${lastName}`,
+                nickname,
+                gradeLevel,
+                school,
+                note: preferredNote
+              })
+            });
+            const upText = await upResp.text();
+            let upJson = {};
+            try { upJson = JSON.parse(upText); } catch (_) {}
+            if (upResp.ok && upJson.ok && upJson.fileId) {
+              photoUrl = upJson.photoUrl;
+              photoDriveId = upJson.fileId;
+              driveUploaded = true;
+            } else {
+              photoWarning = upJson.error || 'ยังไม่ได้อัปเดตสคริปต์ Google Drive (เก็บรูปสำรองไว้ในระบบแล้ว)';
+            }
+          } catch (upErr) {
+            photoWarning = 'เชื่อมต่อ Google Drive ชั่วคราวไม่สำเร็จ (เก็บรูปสำรองไว้ในระบบแล้ว)';
+          }
+        }
+        // Fallback compact data URL if Drive script not yet redeployed
+        if (!photoUrl && rawPhoto.length <= 220000) {
+          const mime = textSafe(body.photoMimeType || 'image/jpeg', 40);
+          photoUrl = rawPhoto.startsWith('data:') ? rawPhoto : `data:${mime};base64,${rawPhoto}`;
+        }
+      }
+
+      // Cancel any older rejected/pending registration for this LINE user and create fresh pending entry
+      const { data: oldPending } = await db()
+        .from('awt_student_registrations')
+        .select('id')
+        .eq('organization_id', orgRow.id)
+        .eq('line_user_id', user.sub)
+        .eq('status', 'pending')
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      let regRow;
+      if (oldPending?.id) {
+        const { data: updated, error: uErr } = await db()
+          .from('awt_student_registrations')
+          .update({
+            first_name: firstName,
+            last_name: lastName,
+            nickname,
+            grade_level: gradeLevel,
+            school,
+            preferred_note: preferredNote || null,
+            ...(photoUrl ? { photo_url: photoUrl, photo_drive_id: photoDriveId } : {}),
+            status: 'pending',
+            reject_reason: null
+          })
+          .eq('id', oldPending.id)
+          .select('*')
+          .single();
+        if (uErr) throw uErr;
+        regRow = updated;
+      } else {
+        const { data: inserted, error: iErr } = await db()
+          .from('awt_student_registrations')
+          .insert({
+            organization_id: orgRow.id,
+            line_user_id: user.sub,
+            first_name: firstName,
+            last_name: lastName,
+            nickname,
+            grade_level: gradeLevel,
+            school,
+            photo_url: photoUrl,
+            photo_drive_id: photoDriveId,
+            preferred_note: preferredNote || null,
+            status: 'pending'
+          })
+          .select('*')
+          .single();
+        if (iErr) throw iErr;
+        regRow = inserted;
+      }
+
+      // Notify student immediately via LINE OA: "สมัครสำเร็จ · รอครูอนุมัติ"
+      let submittedNotified = false;
+      try {
+        await push(user.sub, registrationSubmittedCard({ registration: regRow, studentUrl: process.env.AWT_STUDENT_URL }));
+        submittedNotified = true;
+      } catch (notifyErr) {
+        console.warn('[AWT] Registration submitted LINE push skipped:', notifyErr?.statusCode || notifyErr?.message || 'error');
+      }
+
+      return send(res, 200, { ok: true, linked: false, registration: regRow, driveUploaded, photoWarning, submittedNotified });
+    }
+
     const link = await currentLink(user.sub);
-    if (!link) return send(res, 200, { linked: false });
+    if (!link) {
+      let registration = null;
+      try {
+        const { data: reg } = await db()
+          .from('awt_student_registrations')
+          .select('id,first_name,last_name,nickname,grade_level,school,photo_url,photo_drive_id,preferred_note,status,reject_reason,created_at')
+          .eq('line_user_id', user.sub)
+          .order('created_at', { ascending: false })
+          .limit(1)
+          .maybeSingle();
+        registration = reg || null;
+      } catch (_) {}
+      return send(res, 200, { linked: false, registration });
+    }
 
     if (action === 'dashboard' || action === 'status') {
       return send(res, 200, { linked: true, ...(action === 'dashboard' ? await scopedDashboard(link) : {}) });

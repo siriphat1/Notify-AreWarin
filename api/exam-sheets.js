@@ -56,6 +56,77 @@ async function handleExamSheetsRequest(method, body = {}, query = {}) {
   }
 
   const action = body.action || 'add-question';
+  if (action === 'upload-student-photo') {
+    const b64 = String(body.base64 || '').trim();
+    if (!b64) return { ok: false, error: 'ไม่พบไฟล์รูปภาพ' };
+    if (b64.length > 2_500_000) return { ok: false, error: 'รูปภาพใหญ่เกินไป กรุณาเลือกรูปขนาดไม่เกิน 1.5 MB' };
+    if (!sheetUrl) return { ok: false, error: 'ยังไม่ได้ตั้งค่า GOOGLE_SHEET_EXAM_WEBHOOK_URL' };
+    try {
+      const resp = await fetch(sheetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        redirect: 'follow',
+        body: JSON.stringify({
+          action: 'upload-student-photo',
+          folderId: '1a9pci7fRI0ysHnvbhyx7_bHyGwt_pGR6',
+          fileName: String(body.fileName || 'student_photo').slice(0, 80),
+          mimeType: String(body.mimeType || 'image/jpeg').slice(0, 40),
+          base64: b64,
+          fullName: String(body.fullName || '').slice(0, 120),
+          nickname: String(body.nickname || '').slice(0, 40),
+          gradeLevel: String(body.gradeLevel || '').slice(0, 40),
+          school: String(body.school || '').slice(0, 120),
+          note: String(body.note || '').slice(0, 200)
+        })
+      });
+      const txt = await resp.text();
+      let data = {};
+      try { data = JSON.parse(txt); } catch (_) { data = { ok: false, error: txt.slice(0, 200) }; }
+      if (resp.ok && data.ok && data.fileId) {
+        return { ok: true, storage: 'google-drive', fileId: data.fileId, photoUrl: data.photoUrl, driveLink: data.driveLink };
+      }
+      return { ok: false, error: data.error || 'อัปโหลดรูปขึ้น Google Drive ไม่สำเร็จ (กรุณา Deploy Code.gs เวอร์ชันใหม่)' };
+    } catch (err) {
+      return { ok: false, error: 'เชื่อมต่อ Google Drive ไม่สำเร็จ: ' + err.message };
+    }
+  }
+
+  if (action === 'upload-payment-slip') {
+    const b64 = String(body.base64 || '').trim();
+    if (!b64) return { ok: false, error: 'ไม่พบไฟล์รูปสลิปโอนเงิน' };
+    if (b64.length > 3_200_000) return { ok: false, error: 'รูปสลิปใหญ่เกินไป กรุณาเลือกรูปขนาดไม่เกิน 2 MB' };
+    if (!sheetUrl) return { ok: false, error: 'ยังไม่ได้ตั้งค่า GOOGLE_SHEET_EXAM_WEBHOOK_URL' };
+    try {
+      const resp = await fetch(sheetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        redirect: 'follow',
+        body: JSON.stringify({
+          action: 'upload-payment-slip',
+          folderId: '1a9pci7fRI0ysHnvbhyx7_bHyGwt_pGR6',
+          subfolder: 'PaymentSlips',
+          mimeType: String(body.mimeType || 'image/jpeg').slice(0, 40),
+          base64: b64,
+          studentCode: String(body.studentCode || '').slice(0, 40),
+          studentName: String(body.studentName || '').slice(0, 120),
+          invoiceId: String(body.invoiceId || '').slice(0, 80),
+          amount: Number(body.amount || 0),
+          couponCode: String(body.couponCode || '').slice(0, 40),
+          note: String(body.note || '').slice(0, 200)
+        })
+      });
+      const txt = await resp.text();
+      let data = {};
+      try { data = JSON.parse(txt); } catch (_) { data = { ok: false, error: txt.slice(0, 200) }; }
+      if (resp.ok && data.ok && data.fileId) {
+        return { ok: true, storage: 'google-drive', fileId: data.fileId, slipUrl: data.slipUrl, driveLink: data.driveLink, fileName: data.fileName };
+      }
+      return { ok: false, error: data.error || 'อัปโหลดสลิปขึ้น Google Drive ไม่สำเร็จ (กรุณากดอนุญาตสิทธิ์ DriveApp และ Deploy Code.gs เวอร์ชันใหม่)' };
+    } catch (err) {
+      return { ok: false, error: 'เชื่อมต่อ Google Drive ไม่สำเร็จ: ' + err.message };
+    }
+  }
+
   if (action === 'log-attendance') {
     const rec = { ...(body.record || body), timestamp: new Date().toISOString() };
     delete rec.action;
