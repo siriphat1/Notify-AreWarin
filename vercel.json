@@ -3,6 +3,7 @@
   "regions": ["sin1"],
   "cleanUrls": true,
   "rewrites": [
+    { "source": "/api/:path*", "destination": "https://arewarin-os.suthawarin.workers.dev/api/:path*" },
     { "source": "/manager", "destination": "/manager.html" },
     { "source": "/manager/", "destination": "/manager.html" },
     { "source": "/admin", "destination": "/manager.html" },

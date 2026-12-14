@@ -1,10 +1,11 @@
-// AreWarin Tutor OS 4.0 — Public Browser Configuration (Brand-New Production Site)
-// Only public keys belong here. NEVER place SUPABASE_SERVICE_ROLE_KEY, GEMINI_API_KEY, or LINE tokens here.
+// AreWarin Tutor OS 5.3 — Public Browser Configuration (100% Cloudflare Workers + D1)
+// Only public keys belong here. NEVER place secrets, GEMINI_API_KEY, or LINE tokens here.
 window.AWT_CONFIG = Object.freeze({
   productionCleanMode: true,
-  supabaseUrl: 'https://uzvfwpvesxreqnkpohdh.supabase.co',
-  supabasePublishableKey: 'sb_publishable_UNHCgOlHuLsa4JPmgAXMtg_R_NYYlXm',
-  // LINE LIFF & LINE OA (Production ใหม่ — Provider เดียวกับ @876qlurq 100%)
+  backend: 'cloudflare-d1',
+  supabaseUrl: 'cloudflare-d1://arewarin-tutor-db',
+  supabasePublishableKey: 'cf-d1-edge',
+  // LINE LIFF & LINE OA (Provider เดียวกับ @876qlurq 100%)
   liffId: '2012751475-thGKAhuL',
   lineOABasicId: '@876qlurq',
   // ตั้งค่าพร้อมเพย์รับค่าเรียน (เบอร์โทร 10 หลัก หรือ เลขบัตร/นิติบุคคล 13 หลัก)

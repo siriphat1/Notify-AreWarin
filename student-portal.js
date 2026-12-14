@@ -626,7 +626,7 @@ function authScreen(msg = '', isError = false) {
         } catch (_) {}
         try { sessionStorage.removeItem('awt_liff_reauth'); } catch (_) {}
         try {
-          window.liff.login({ redirectUri: `${location.origin}/` });
+          window.liff.login();
         } catch (_) {
           if (liffDirectUrl) location.href = liffDirectUrl;
           else authScreen('กรุณาเปิดผ่านลิงก์ LINE OA หรือใช้แท็บอีเมลเพื่อเข้าสู่ระบบ', true);
@@ -4148,7 +4148,7 @@ async function init() {
         try {
           sessionStorage.setItem('awt_liff_reauth', '1');
           window.liff.logout();
-          window.liff.login({ redirectUri: `${location.origin}/` });
+          window.liff.login();
           return;
         } catch (_) {}
       }
