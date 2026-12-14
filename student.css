@@ -10562,3 +10562,132 @@ html, body {
 .bio-digest-hero [style*="color:rgba(235,245,255"] {
   color: #364d72 !important;
 }
+
+
+/* Localhost Instant Test Box on Login Screen */
+.local-demo-box {
+  background: linear-gradient(135deg, #eef6ff 0%, #f7f3ff 52%, #effaf6 100%);
+  border: 1px solid #d4e4f8;
+  border-radius: 18px;
+  padding: 12px 13px;
+  margin-bottom: 13px;
+  display: grid;
+  gap: 8px;
+}
+
+.local-demo-hd {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.local-demo-btns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+
+/* ==========================================================================
+   v5.3 CELESTIAL PRISM SILK SANCTUARY SPLASH OVERRIDE
+   Overrides legacy blurry hero-bg + dark navy st-loader-mark cleanly
+   ========================================================================== */
+.st-loading {
+  background:
+    radial-gradient(circle at 12% 10%, rgba(164, 212, 255, 0.34) 0%, transparent 46%),
+    radial-gradient(circle at 88% 14%, rgba(206, 192, 252, 0.30) 0%, transparent 46%),
+    radial-gradient(circle at 16% 88%, rgba(154, 224, 206, 0.26) 0%, transparent 46%),
+    radial-gradient(circle at 86% 86%, rgba(244, 220, 166, 0.28) 0%, transparent 46%),
+    linear-gradient(172deg, #f8fafe 0%, #fcfbf9 54%, #f4f7fc 100%) !important;
+}
+
+.st-loading::before {
+  display: none !important;
+}
+
+.st-splash-card {
+  width: min(100%, 336px) !important;
+  padding: 34px 26px 28px !important;
+  background: rgba(255, 255, 255, 0.94) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid #e2eaf6 !important;
+  box-shadow: 0 24px 52px -18px rgba(42, 68, 112, 0.14), inset 0 1px 0 #ffffff !important;
+  gap: 10px !important;
+}
+
+.st-loader-orb {
+  width: 96px !important;
+  height: 96px !important;
+}
+
+.st-loader-orb::before {
+  display: none !important;
+}
+
+.st-loader-mark {
+  width: 82px !important;
+  height: 82px !important;
+  border-radius: 999px !important;
+  background: #ffffff !important;
+  border: 3px solid #ffffff !important;
+  box-shadow: 0 12px 28px -8px rgba(90, 148, 232, 0.26) !important;
+}
+
+.st-loader-mark img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.st-loader-spark {
+  top: auto !important;
+  right: 2px !important;
+  bottom: 4px !important;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fffbf0, #fcf4dc);
+  border: 1.5px solid #e6d29f;
+  color: #9a7a3a !important;
+  font-size: 12px !important;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 4px 10px rgba(42, 68, 112, 0.14);
+}
+
+.st-splash-title {
+  color: #253858 !important;
+}
+
+.st-splash-sub {
+  color: #566b8e !important;
+}
+
+.st-spin {
+  max-width: 220px !important;
+  height: 6px !important;
+  background: #eaeff6 !important;
+}
+
+.st-spin-fill,
+.st-spin.indeterminate::after {
+  background: var(--prism-bar) !important;
+}
+
+.st-splash-step {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: #f4f8ff;
+  border: 1px solid #dfeaf8;
+  font-size: 11.5px !important;
+  color: #366cc4 !important;
+}

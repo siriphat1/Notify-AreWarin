@@ -470,8 +470,26 @@ async function loadEmailData() {
   return true;
 }
 
+function splashMarkup(label = 'กำลังอัปเดตตารางเรียนและข้อมูลล่าสุด…') {
+  return `
+  <div class="st-loading">
+    <div class="st-splash-card">
+      <div class="st-loader-orb">
+        <div class="st-loader-ring" aria-hidden="true"></div>
+        <div class="st-loader-mark"><img src="./assets/serine-avatar.jpg" alt="AreWarin Tutor" /></div>
+        <span class="st-loader-spark" aria-hidden="true">✦</span>
+      </div>
+      <div class="st-splash-eyebrow">✦ Celestial Learning Sanctuary</div>
+      <div class="st-splash-title">AreWarin Tutor</div>
+      <div class="st-splash-sub">ชีวะครูพี่อาร์ · สมุดการเรียนนักเรียน</div>
+      <div class="st-spin indeterminate"><div class="st-spin-fill" style="width:48%"></div></div>
+      <div class="st-splash-step"><span class="st-step-dot" aria-hidden="true"></span><span>${safe(label)}</span></div>
+    </div>
+  </div>`;
+}
+
 async function reloadActive() {
-  app.innerHTML = '<div class="st-loading"><div class="st-splash-card"><div class="st-loader-orb"><div class="st-loader-mark">A<span class="st-loader-spark">✦</span></div></div><div class="st-splash-title">AreWarin Tutor</div><div class="st-splash-sub">ชีวะครูพี่อาร์ · สมุดการเรียนนักเรียน</div><div class="st-spin indeterminate"></div><div class="st-splash-step">กำลังอัปเดตตารางเรียนและข้อมูลล่าสุด…</div></div></div>';
+  app.innerHTML = splashMarkup('กำลังอัปเดตตารางเรียนและข้อมูลล่าสุด…');
   try {
     const ok = state.authKind === 'line' ? await loadLineData() : await loadEmailData();
     if (ok) render();
@@ -500,6 +518,7 @@ async function logout() {
 function authScreen(msg = '', isError = false) {
   const isLine = state.authMethod === 'line';
   const isSignup = state.emailMode === 'signup';
+  const isLocalHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   const lineBubbleSvg = `<svg class="auth-line-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3C6.5 3 2 6.6 2 11c0 3.9 3.5 7.2 8.2 7.9.3.1.8.2.9.5.1.3.1.8 0 1.1l-.3 1.5c-.1.4.2.8.6.6 2.8-1.4 7.7-4.5 9.6-7.7 1.3-1.8 1-3.1 1-3.9C22 6.6 17.5 3 12 3z"/></svg>`;
 
   app.innerHTML = `
@@ -535,15 +554,29 @@ function authScreen(msg = '', isError = false) {
         ${msg ? `<div class="callout ${isError ? 'error' : ''}" style="margin-bottom:14px">${safe(msg)}</div>` : ''}
 
         ${
+          isLocalHost
+            ? `
+          <div class="local-demo-box">
+            <div class="local-demo-hd"><span>✦ โหมดทดสอบ Localhost</span><span class="sab-pill mint">พร้อมใช้งาน</span></div>
+            <div class="xs muted" style="line-height:1.55">LINE Login จะรับโทเค็นได้เฉพาะ HTTPS บนเว็บจริง (<code>arewarin-os.vercel.app</code>) หากทดสอบบนเครื่องให้กดเข้าด้านล่างได้เลยครับ:</div>
+            <div class="local-demo-btns">
+              <a class="btn-celestial btn-sm" href="?demo=hourly">⏱ ทดสอบรายชั่วโมง</a>
+              <a class="btn-pearl btn-sm" href="?demo=package">📦 ทดสอบรายคอร์ส</a>
+            </div>
+          </div>`
+            : ''
+        }
+
+        ${
           isLine
             ? `
           <div style="display:grid;gap:10px">
-            <button type="button" class="btn-line auth-line-hero-btn" id="loginLineBtn">${lineBubbleSvg}<span>เข้าสู่ระบบด้วย LINE</span></button>
+            <button type="button" class="btn-line auth-line-hero-btn" id="loginLineBtn">${lineBubbleSvg}<span>${isLocalHost ? 'เปิดล็อกอิน LINE บนเว็บจริง ↗' : 'เข้าสู่ระบบด้วย LINE'}</span></button>
             <a class="btn-pearl" href="${safe(friendUrl)}" target="_blank" rel="noopener">เพิ่มเพื่อน LINE OA เพื่อรับแจ้งเตือน ↗</a>
           </div>
           <div class="auth-trust-note">
             <span class="auth-trust-ico" aria-hidden="true">✦</span>
-            <div><b>นักเรียนใหม่หรือลงคอร์สแล้วเข้าได้ทันที:</b> เข้าสู่ระบบด้วย LINE เพื่อลงทะเบียนรับบัตรนักเรียน 3D หรือผูกบัญชีรับแจ้งเตือนตารางเรียนอัตโนมัติ</div>
+            <div><b>นักเรียนใหม่หรือลงคอร์สแล้วเข้าได้ทันที:</b> เข้าสู่ระบบด้วย LINE เพื่อลงทะเบียนรับบัตรนักเรียนดิจิทัล หรือผูกบัญชีรับแจ้งเตือนตารางเรียนอัตโนมัติ</div>
           </div>`
             : `
           <div class="auth-mode-bar">
@@ -580,12 +613,24 @@ function authScreen(msg = '', isError = false) {
 
   if (isLine) {
     $('#loginLineBtn').onclick = () => {
+      if (isLocalHost) {
+        if (liffDirectUrl) {
+          window.open(liffDirectUrl, '_blank', 'noopener');
+          authScreen('บน http://localhost:4000 LINE ไม่อนุญาต Callback URL จึงเปิดหน้าล็อกอินจริงผ่าน LINE LIFF ให้ในแท็บใหม่ (หรือกดปุ่ม "ทดสอบรายชั่วโมง / รายคอร์ส" ด้านบนได้เลยครับ)');
+          return;
+        }
+      }
       if (window.liff && state.liffReady) {
         try {
           if (window.liff.isLoggedIn()) window.liff.logout();
         } catch (_) {}
         try { sessionStorage.removeItem('awt_liff_reauth'); } catch (_) {}
-        window.liff.login({ redirectUri: `${location.origin}/` });
+        try {
+          window.liff.login({ redirectUri: `${location.origin}/` });
+        } catch (_) {
+          if (liffDirectUrl) location.href = liffDirectUrl;
+          else authScreen('กรุณาเปิดผ่านลิงก์ LINE OA หรือใช้แท็บอีเมลเพื่อเข้าสู่ระบบ', true);
+        }
       } else if (liffDirectUrl) {
         location.href = liffDirectUrl;
       } else {
@@ -3997,6 +4042,10 @@ async function init() {
   const qs = new URLSearchParams(location.search || '');
   const demoParam = qs.get('demo') || qs.get('test');
   const isLocalHost = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+  if (isLocalHost && qs.get('splash') === 'preview') {
+    setSplashProgress(64, 'ตัวอย่างหน้าโหลด Celestial Prism Silk ✦');
+    return;
+  }
   if (isLocalHost && demoParam) {
     const isHourlyDemo = demoParam === 'hourly' || demoParam === '1';
     const now = Date.now();
@@ -4070,10 +4119,10 @@ async function init() {
       }
     } catch (_) {}
   }
-  if (window.liff && config.liffId) {
+  if (!isLocalHost && window.liff && config.liffId) {
     setSplashProgress(68, 'กำลังตรวจสอบบัญชี LINE…');
     const isLineContext = /Line\//i.test(navigator.userAgent || '') || /[?&](code|state|liff\.state)=/i.test(location.search || '');
-    const liffTimeoutMs = isLineContext ? 10000 : 4000;
+    const liffTimeoutMs = isLineContext ? 12000 : 7500;
     try {
       await Promise.race([
         window.liff.init({ liffId: config.liffId }),
