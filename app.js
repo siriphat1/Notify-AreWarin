@@ -1316,8 +1316,8 @@ function attendancePage() {
               <div style="margin-top:4px">${matchBadge}${p.joins > 1 ? ` <span class="muted xs">(${p.joins} รอบ)</span>` : ''}</div>
             </td>
             <td>
-              <div style="font-weight:700">${p.joinTime && p.leaveTime ? `${safe(p.joinTime)}–${safe(p.leaveTime)} น.` : 'ตามระยะเวลา'}</div>
-              <div class="muted xs">เข้าจริง ${M.fmtMinutesTh(p.actualMinutes)}</div>
+              <div style="font-weight:700">${safe(clk.checkIn)}–${safe(clk.checkOut)} น.</div>
+              <div class="muted xs">เข้าจริง ${p.joinTime && p.leaveTime ? `${safe(p.joinTime)}–${safe(p.leaveTime)} (${M.fmtMinutesTh(p.actualMinutes)})` : M.fmtMinutesTh(p.actualMinutes)}</div>
             </td>
             <td style="min-width:220px">
               <select data-meet-row-en="${rIdx}" style="min-height:40px;font-size:13px;border-color:${!p.enrollmentId && !p.isTutor ? '#d49a38' : ''}">
@@ -1431,7 +1431,7 @@ function attendancePage() {
               <tr>
                 <th style="width:36px">เลือก</th>
                 <th>ชื่อใน Google Meet</th>
-                <th>เวลาเข้า–ออกจริง</th>
+                <th>เวลาเข้า–ออกที่จะบันทึก</th>
                 <th>จับคู่นักเรียน &amp; คอร์สในระบบ</th>
                 <th>เวลาที่จะบันทึก</th>
               </tr>
@@ -1750,8 +1750,8 @@ async function saveMeetDraft(idx) {
       const sid = await findOrCreateSessionForCourse({
         courseId,
         lessonDate: draft.lessonDate,
-        startClock: draft.classStart || firstClk.checkIn,
-        endClock: draft.classEnd || firstClk.checkOut,
+        startClock: firstClk.checkIn || draft.classStart,
+        endClock: firstClk.checkOut || draft.classEnd,
         topic: draft.topic || `คลาส Google Meet (${draft.lessonDate})`,
         enrollmentIds: items.map((x) => x.en.id)
       });
@@ -5276,8 +5276,22 @@ document.addEventListener('click', async (e) => {
   }
   const roundBtn = e.target?.closest('[data-meet-round]');
   if (roundBtn && state.meetQueue[state.meetIndex]) {
-    state.meetQueue[state.meetIndex].rounding = roundBtn.dataset.meetRound;
-    state.meetQueue[state.meetIndex].people.forEach((p) => { p.manualMinutes = null; });
+    const dr = state.meetQueue[state.meetIndex];
+    if (dr._rawClassMinutes === undefined) {
+      dr._rawClassMinutes = dr.classMinutes;
+      dr._rawClassEnd = dr.classEnd;
+    }
+    const mode = roundBtn.dataset.meetRound;
+    dr.rounding = mode;
+    dr.people.forEach((p) => { p.manualMinutes = null; });
+    if (window.AWT_MEET) {
+      const targetMins = mode === 'exact'
+        ? dr._rawClassMinutes
+        : window.AWT_MEET.applyRounding(dr._rawClassMinutes, mode);
+      const pair = window.AWT_MEET.computeClockPair(dr.classStart || '18:00', targetMins);
+      dr.classEnd = mode === 'exact' && dr._rawClassEnd ? dr._rawClassEnd : pair.checkOut;
+      dr.classMinutes = pair.minutes;
+    }
     render();
     return;
   }
