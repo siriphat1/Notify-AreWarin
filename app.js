@@ -1286,8 +1286,11 @@ function attendancePage() {
       const missingEn = checkedRows.filter((p) => !p.enrollmentId);
       const lowBal = [];
 
+      const tutorRows = draft.people.filter((p) => p.isTutor);
+      const showTutors = !!draft.showTutors;
       const rowsHtml = draft.people
         .map((p, rIdx) => {
+          if (p.isTutor && !showTutors) return '';
           const clk = M.effectiveRowClock(draft, p);
           const enObj = enrollments.find((e) => e.id === p.enrollmentId);
           const isHr = enObj ? isHourlyEnrollment(enObj) : false;
@@ -1298,31 +1301,27 @@ function attendancePage() {
 
           const matchBadge = p.isTutor
             ? pill('👨‍🏫 ผู้สอน (ข้าม)', 'grey')
-            : p.matchConfidence === 'verified'
-            ? pill('✓ จดจำไว้แล้ว', 'ok')
-            : p.matchConfidence === 'high'
-            ? pill('✓ ตรงชื่อในระบบ', 'ok')
-            : p.matchConfidence === 'suggest'
-            ? pill('คล้ายชื่อ · ตรวจอีกครั้ง', 'info')
-            : pill('ยังไม่รู้จัก · เลือกจับคู่', 'warn');
+            : p.enrollmentId
+            ? pill(p.matchConfidence === 'verified' ? '✓ จดจำชื่อไว้แล้ว' : '✓ จับคู่พร้อมบันทึก', 'ok')
+            : pill('👉 เลือกนักเรียนทางขวา', 'warn');
 
           return `
-          <tr class="${p.isTutor ? 'is-tutor' : isShort || (p.include && !p.enrollmentId) ? 'is-warn' : ''}">
+          <tr class="${p.isTutor ? 'is-tutor' : !p.enrollmentId ? 'is-warn' : isShort ? 'is-warn' : ''}">
             <td style="width:36px;text-align:center">
               <input type="checkbox" data-meet-row-inc="${rIdx}" ${p.include ? 'checked' : ''} aria-label="เลือกบันทึก ${safe(p.meetName)}" />
             </td>
             <td>
               <div style="font-weight:700;color:#102a58">${safe(p.meetName)}</div>
               <div class="muted xs">${safe(p.meetEmail || 'ไม่มีอีเมลในไฟล์')}</div>
-              <div style="margin-top:4px">${matchBadge}${p.joins > 1 ? ` <span class="muted xs">(${p.joins} รอบเข้า-ออก)</span>` : ''}</div>
+              <div style="margin-top:4px">${matchBadge}${p.joins > 1 ? ` <span class="muted xs">(${p.joins} รอบ)</span>` : ''}</div>
             </td>
             <td>
               <div style="font-weight:700">${p.joinTime && p.leaveTime ? `${safe(p.joinTime)}–${safe(p.leaveTime)} น.` : 'ตามระยะเวลา'}</div>
               <div class="muted xs">เข้าจริง ${M.fmtMinutesTh(p.actualMinutes)}</div>
             </td>
-            <td style="min-width:210px">
-              <select data-meet-row-en="${rIdx}" style="min-height:38px;font-size:12.5px">
-                <option value="">-- เลือกนักเรียน & คอร์ส --</option>
+            <td style="min-width:220px">
+              <select data-meet-row-en="${rIdx}" style="min-height:40px;font-size:13px;border-color:${!p.enrollmentId && !p.isTutor ? '#d49a38' : ''}">
+                <option value="">-- แตะเลือกนักเรียน &amp; คอร์ส --</option>
                 ${enrollments
                   .map(
                     (e) =>
@@ -1332,25 +1331,29 @@ function attendancePage() {
               </select>
               ${
                 p.enrollmentId && !p.isTutor
-                  ? `<label class="xs muted" style="display:inline-flex;align-items:center;gap:5px;margin-top:5px;cursor:pointer"><input type="checkbox" style="width:14px;height:14px;min-height:14px" data-meet-row-rem="${rIdx}" ${p.rememberAlias ? 'checked' : ''} /> จำชื่อ Meet นี้ไว้จับคู่อัตโนมัติครั้งหน้า</label>`
+                  ? `<label class="xs muted" style="display:inline-flex;align-items:center;gap:5px;margin-top:5px;cursor:pointer"><input type="checkbox" style="width:14px;height:14px;min-height:14px" data-meet-row-rem="${rIdx}" ${p.rememberAlias ? 'checked' : ''} /> จำชื่อ Meet นี้ไว้ ครั้งหน้าจับคู่อัตโนมัติ ✓</label>`
+                  : !p.isTutor
+                  ? `<div class="xs" style="color:#9a6b16;margin-top:4px">เลือกชื่อด้านบนแล้วระบบจะติ๊กถูกให้อัตโนมัติครับ</div>`
                   : ''
               }
             </td>
-            <td style="min-width:140px">
+            <td style="min-width:145px">
               <div style="display:flex;align-items:center;gap:6px">
-                <input type="number" class="meet-min-input" min="5" max="480" step="5" data-meet-row-min="${rIdx}" value="${clk.minutes}" title="ปรับนาทีที่จะหักได้เอง" />
+                <input type="number" class="meet-min-input" min="5" max="480" step="5" data-meet-row-min="${rIdx}" value="${clk.minutes}" title="ปรับนาทีที่จะบันทึกได้เอง" />
                 <span class="xs muted">นาที</span>
               </div>
-              <div class="xs" style="margin-top:4px;font-weight:700;color:${isShort ? '#c0392b' : '#1b50a8'}">
+              <div class="xs" style="margin-top:4px;font-weight:700;color:${isShort ? '#c0392b' : isHr ? '#0f766e' : '#1b50a8'}">
                 ${
-                  isHr
+                  !enObj
+                    ? `รอเลือกนักเรียน (${formatHours(clk.hours)} ชม.)`
+                    : isHr
                     ? (() => {
                         const r = hourlyRateOf(enObj);
                         const sessFee = round(clk.hours * r);
                         const newTotFee = round((unpaidHourlyHours(enObj) + clk.hours) * r);
-                        return `⏱ รายชั่วโมง · +${formatHours(clk.hours)} ชม.${r > 0 ? ` = ฿${money(sessFee)} (ยอดทบใหม่ ฿${money(newTotFee)})` : ''}`;
+                        return `⏱ รายชม. +${formatHours(clk.hours)} ชม.${r > 0 ? ` · ฿${money(sessFee)} (รวมทบ ฿${money(newTotFee)})` : ''}`;
                       })()
-                    : `หัก ${formatHours(clk.hours)} ชม.${enObj ? (isShort ? ` · ⚠️ เหลือไม่พอ (${formatHours(enObj._remain)} ชม.)` : ` → เหลือ ${formatHours(newRem)} ชม.`) : ''}`
+                    : `📦 หัก ${formatHours(clk.hours)} ชม.${isShort ? ` · ⚠️ เหลือไม่พอ (${formatHours(enObj._remain)} ชม.)` : ` → เหลือ ${formatHours(newRem)} ชม.`}`
                 }
               </div>
             </td>
@@ -1380,7 +1383,7 @@ function attendancePage() {
         <div class="flex between" style="flex-wrap:wrap;gap:8px">
           <div>
             <div style="font-weight:800;font-size:15px;color:#102a58">📄 ${safe(draft.filename)}</div>
-            <div class="muted xs">ตรวจพบผู้เข้าร่วม ${draft.people.length} คน · เลือกบันทึก ${checkedRows.length} คน ${draft.saved ? '· บันทึกไฟล์นี้แล้ว ✓' : ''}</div>
+            <div class="muted xs">นักเรียนในไฟล์ ${Math.max(0, draft.people.length - tutorRows.length)} คน · พร้อมบันทึก ${checkedRows.length} คน ${draft.saved ? '· บันทึกไฟล์นี้แล้ว ✓' : ''}</div>
           </div>
           <div class="actions">
             ${dateBadge}
@@ -1394,6 +1397,7 @@ function attendancePage() {
             : ''
         }
 
+        <div style="font-size:12px;font-weight:800;color:#2d5ca8;margin-top:4px">① ข้อมูลคาบเรียน (แก้หัวข้อที่จะโชว์บนการ์ด LINE ได้)</div>
         <div class="meet-settings-grid">
           <div class="formfield" style="margin:0">
             <label>วันที่เรียนจริง *</label>
@@ -1412,25 +1416,13 @@ function attendancePage() {
           </div>
         </div>
 
-        <div class="meet-controls-row">
-          <div class="meet-pill-group">
-            <span class="xs muted" style="font-weight:700">คิดเวลาจาก:</span>
-            <button type="button" class="meet-pill-btn ${draft.basis === 'class' ? 'active' : ''}" data-meet-basis="class">เวลาสอนรวมทั้งคลาส</button>
-            <button type="button" class="meet-pill-btn ${draft.basis === 'individual' ? 'active' : ''}" data-meet-basis="individual">เวลาเข้าจริงแต่ละคน</button>
-          </div>
-          <div class="meet-pill-group">
-            <span class="xs muted" style="font-weight:700">ปัดเวลา:</span>
-            ${[
-              ['exact', 'ตามจริง'],
-              ['near-15', 'ใกล้ 15 น.'],
-              ['ceil-30', 'ปัดขึ้น 30 น.'],
-              ['fixed-60', '1 ชม.'],
-              ['fixed-90', '1.5 ชม.'],
-              ['fixed-120', '2 ชม.']
-            ]
-              .map(([k, lbl]) => `<button type="button" class="meet-pill-btn ${draft.rounding === k ? 'active' : ''}" data-meet-round="${k}">${lbl}</button>`)
-              .join('')}
-          </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px">
+          <div style="font-size:12px;font-weight:800;color:#2d5ca8">② เลือกนักเรียนที่จะบันทึก (แค่เลือกชื่อในช่องด้านล่าง ระบบติ๊กถูกให้อัตโนมัติ)</div>
+          ${
+            tutorRows.length
+              ? `<button type="button" class="outline btnsmall" id="toggleMeetTutorsBtn">👑 ${showTutors ? 'ซ่อนแถวผู้สอน' : `ข้ามผู้สอนแล้ว ${tutorRows.length} คน (ดู/แสดง)`}</button>`
+              : ''
+          }
         </div>
 
         <div class="tablewrap">
@@ -1440,12 +1432,32 @@ function attendancePage() {
                 <th style="width:36px">เลือก</th>
                 <th>ชื่อใน Google Meet</th>
                 <th>เวลาเข้า–ออกจริง</th>
-                <th>จับคู่นักเรียน & คอร์สในระบบ</th>
-                <th>เวลาที่จะหัก</th>
+                <th>จับคู่นักเรียน &amp; คอร์สในระบบ</th>
+                <th>เวลาที่จะบันทึก</th>
               </tr>
             </thead>
-            <tbody>${rowsHtml}</tbody>
+            <tbody>${rowsHtml || '<tr><td colspan="5" class="muted" style="text-align:center;padding:18px">ไม่พบรายชื่อนักเรียนในไฟล์นี้ (กด "ดู/แสดง" เพื่อตรวจแถวผู้สอน)</td></tr>'}</tbody>
           </table>
+        </div>
+
+        <div class="meet-controls-row">
+          <div class="meet-pill-group">
+            <span class="xs muted" style="font-weight:700">③ ตั้งเวลา:</span>
+            ${[
+              ['exact', 'ตามจริง'],
+              ['near-15', 'ใกล้ 15 น.'],
+              ['fixed-60', '1 ชม.'],
+              ['fixed-90', '1.5 ชม.'],
+              ['fixed-120', '2 ชม.']
+            ]
+              .map(([k, lbl]) => `<button type="button" class="meet-pill-btn ${draft.rounding === k ? 'active' : ''}" data-meet-round="${k}">${lbl}</button>`)
+              .join('')}
+          </div>
+          <div class="meet-pill-group">
+            <span class="xs muted" style="font-weight:700">คิดจาก:</span>
+            <button type="button" class="meet-pill-btn ${draft.basis === 'class' ? 'active' : ''}" data-meet-basis="class">เวลาทั้งคลาส</button>
+            <button type="button" class="meet-pill-btn ${draft.basis === 'individual' ? 'active' : ''}" data-meet-basis="individual">เข้าจริงรายคน</button>
+          </div>
         </div>
 
         <label class="checkrow" style="margin:0">
@@ -1455,19 +1467,19 @@ function attendancePage() {
 
         ${
           missingEn.length
-            ? `<div class="notice"><strong>ยังไม่ได้จับคู่ ${missingEn.length} คน:</strong> กรุณาเลือกนักเรียน & คอร์สในช่องสีเหลือง หรือเอาติ๊กถูกออกก่อนกดบันทึก</div>`
+            ? `<div class="notice"><strong>ยังไม่ได้จับคู่ ${missingEn.length} คน:</strong> กรุณาเลือกนักเรียน &amp; คอร์สในช่องสีเหลือง หรือเอาติ๊กถูกออกก่อนกดบันทึก</div>`
             : ''
         }
         ${
           lowBal.length
-            ? `<div class="notice"><strong>ชั่วโมงคงเหลือไม่พอ:</strong> ${safe(lowBal.join(', '))} — ปรับนาทีที่จะหัก หรือเติมชั่วโมงให้ก่อนบันทึกครับ</div>`
+            ? `<div class="notice"><strong>ชั่วโมงคงเหลือไม่พอ:</strong> ${safe(lowBal.join(', '))} — ปรับนาทีที่จะบันทึก หรือเติมชั่วโมงให้ก่อนครับ</div>`
             : ''
         }
 
         <div class="meet-action-bar">
           <div>
-            <div style="font-weight:800;font-size:15px">พร้อมบันทึก ${checkedRows.length} คน · รวมหัก ${formatHours(totalDeductHrs)} ชม.</div>
-            <div class="small">ระบบสร้างคาบเรียนให้อัตโนมัติ ไม่ต้องไปสร้างในตารางก่อน · หักชั่วโมงใน Supabase + ซิงก์ Sheet</div>
+            <div style="font-weight:800;font-size:15px">พร้อมบันทึก ${checkedRows.length} คน · รวม ${formatHours(totalDeductHrs)} ชม.</div>
+            <div class="small">สร้างคาบเรียนให้อัตโนมัติ · บันทึกลง Cloudflare D1 + ส่งการ์ด LINE + ซิงก์ Sheet</div>
           </div>
           <button type="button" class="mgr-v4-dock-btn gold" id="saveMeetDraftBtn" ${state.meetSaving || !checkedRows.length || missingEn.length || lowBal.length ? 'disabled' : ''}>
             ${state.meetSaving ? 'กำลังบันทึกและส่งการ์ด LINE…' : `✓ บันทึกทั้งหมด (${checkedRows.length} คน)`}
@@ -1478,9 +1490,9 @@ function attendancePage() {
 
     return `
     <div class="meet-steps-bar">
-      <div class="meet-step-chip"><strong>① ลากไฟล์ Google Meet มาวาง</strong>รองรับทั้ง .xlsx, .xls และ .csv (ภาษาไทยและอังกฤษ) หลายไฟล์พร้อมกัน</div>
-      <div class="meet-step-chip"><strong>② ตรวจชื่อนักเรียน & เวลา</strong>ระบบรวมรอบเข้า-ออกซ้ำ ตัดชื่อครูออก และจำชื่อ Meet ให้อัตโนมัติ</div>
-      <div class="meet-step-chip"><strong>③ กดบันทึกครั้งเดียวจบ</strong>หักชั่วโมงใน Supabase + ส่งการ์ด LINE + บันทึกลง Google Sheet อัตโนมัติ</div>
+      <div class="meet-step-chip"><strong>① ลากไฟล์ Google Meet มาวาง</strong>รองรับ .xlsx / .xls / .csv หลายไฟล์พร้อมกัน</div>
+      <div class="meet-step-chip"><strong>② เลือกจับคู่นักเรียน</strong>ซ่อนชื่อครูให้อัตโนมัติ แค่เลือกชื่อในช่อง ระบบติ๊กถูกและจำชื่อให้เลย</div>
+      <div class="meet-step-chip"><strong>③ กดบันทึกครั้งเดียวจบ</strong>บันทึกลง Cloudflare D1 + ส่งการ์ด LINE + ซิงก์ Google Sheet อัตโนมัติ</div>
     </div>
 
     <div class="meet-dropzone" id="meetDropzone">
@@ -2765,15 +2777,44 @@ function modalParts(kind, arg) {
     .map((s) => option(s.id, `${course(s.course_id)?.name || ''} · ${s.topic} · ${fmtDate(s.starts_at)}`))
     .join('');
 
+  function nextStudentCode() {
+    const existing = list('students').map((s) => String(s.student_code || '').trim()).filter(Boolean);
+    const yr = String((new Date().getFullYear() + 543) % 100);
+    let prefix = `AW-${yr}`;
+    let maxNum = 0;
+    let padLen = 2;
+    for (const c of existing) {
+      const m = c.match(/^([A-Za-z-]+?)(\d+)$/);
+      if (m) {
+        const n = Number(m[2]);
+        if (n >= maxNum) {
+          maxNum = n;
+          prefix = m[1];
+          padLen = Math.max(2, m[2].length);
+        }
+      }
+    }
+    let next = maxNum + 1;
+    const taken = new Set(existing.map((c) => c.toUpperCase()));
+    let candidate = `${prefix}${String(next).padStart(padLen, '0')}`;
+    while (taken.has(candidate.toUpperCase())) {
+      next += 1;
+      candidate = `${prefix}${String(next).padStart(padLen, '0')}`;
+    }
+    return candidate;
+  }
+
   switch (kind) {
-    case 'newStudent':
+    case 'newStudent': {
+      const autoCode = nextStudentCode();
       return [
         'เพิ่มนักเรียนใหม่',
-        `<div class="grid2">${textfield('student_code', 'รหัสนักเรียน', 'text', 'required maxlength="40" placeholder="เช่น AW001"')}${textfield('nickname', 'ชื่อเล่น', 'text', 'maxlength="40" placeholder="เช่น ฟ้าใส"')}</div>
+        `<div class="grid2">${textfield('student_code', 'รหัสนักเรียน (รันอัตโนมัติ · แก้ได้)', 'text', `maxlength="40" value="${safe(autoCode)}" placeholder="${safe(autoCode)}"`)}${textfield('nickname', 'ชื่อเล่น', 'text', 'maxlength="40" placeholder="เช่น ฟ้าใส"')}</div>
         <div class="grid2">${textfield('first_name', 'ชื่อจริง', 'text', 'maxlength="80" placeholder="เช่น อารียา"')}${textfield('last_name', 'นามสกุล', 'text', 'maxlength="80" placeholder="เช่น วรินทร์"')}</div>
         ${textfield('full_name', 'ชื่อ-นามสกุลเต็ม (ถ้าเว้นว่างจะรวมจากชื่อ+นามสกุลให้อัตโนมัติ)', 'text', 'maxlength="200" placeholder="เช่น นางสาวอารียา วรินทร์"')}
         <div class="grid2"><div class="formfield"><label>ระดับชั้น</label><select name="grade_level"><option value="">-- ไม่ระบุ --</option>${['ม.1', 'ม.2', 'ม.3', 'ม.4', 'ม.5', 'ม.6', 'ป.6', 'เด็กซิ่ว / เตรียมสอบ', 'อื่นๆ'].map((g) => `<option value="${g}">${g}</option>`).join('')}</select></div>${textfield('school', 'โรงเรียน', 'text', 'maxlength="120" placeholder="เช่น เตรียมอุดมศึกษา"')}</div>`
       ];
+    }
     case 'editStudentModal': {
       const s = list('students').find((x) => x.id === arg);
       if (!s) return ['ไม่พบข้อมูลนักเรียน', ''];
@@ -3160,7 +3201,7 @@ function modalParts(kind, arg) {
           </div>
         </div>
         <div class="grid2" style="margin-top:12px">
-          ${textfield('student_code', 'รหัสนักเรียน (เว้นว่างเพื่อสุ่มอัตโนมัติ)', 'text', 'maxlength="30" placeholder="เช่น AWT-69001"')}
+          ${textfield('student_code', 'รหัสนักเรียน (รันอัตโนมัติ · แก้ได้)', 'text', `maxlength="30" value="${safe(nextStudentCode())}"`)}
           ${textfield('purchased_hours', 'ชั่วโมงเรียนที่ลงทะเบียน', 'number', 'min="0" step="any" value="20" placeholder="20"')}
         </div>
         <div class="formfield">
@@ -3573,8 +3614,15 @@ async function submitDialog(form) {
       const ln = String(v.last_name || '').trim();
       const full = String(v.full_name || '').trim() || `${fn} ${ln}`.trim();
       if (!full) throw new Error('กรุณากรอกชื่อ-นามสกุลนักเรียน');
+      let autoCode = String(v.student_code || '').trim();
+      if (!autoCode) {
+        const existing = list('students').map((s) => String(s.student_code || '').trim()).filter(Boolean);
+        let prefix = `AW-${String((new Date().getFullYear() + 543) % 100)}`, maxNum = 0, padLen = 2;
+        for (const c of existing) { const m = c.match(/^([A-Za-z-]+?)(\d+)$/); if (m && Number(m[2]) >= maxNum) { maxNum = Number(m[2]); prefix = m[1]; padLen = Math.max(2, m[2].length); } }
+        autoCode = `${prefix}${String(maxNum + 1).padStart(padLen, '0')}`;
+      }
       await insertRow('students', {
-        student_code: v.student_code.trim(),
+        student_code: autoCode,
         full_name: full,
         first_name: fn || null,
         last_name: ln || null,
@@ -5233,6 +5281,11 @@ document.addEventListener('click', async (e) => {
     render();
     return;
   }
+  if (e.target?.closest('#toggleMeetTutorsBtn') && state.meetQueue[state.meetIndex]) {
+    state.meetQueue[state.meetIndex].showTutors = !state.meetQueue[state.meetIndex].showTutors;
+    render();
+    return;
+  }
   if (e.target?.closest('#clearMeetQueueBtn')) {
     state.meetQueue = [];
     state.meetIndex = 0;
@@ -5305,7 +5358,12 @@ document.addEventListener('change', (e) => {
         p.enrollmentId = t.value;
         const en = enrollment(t.value);
         p.studentId = en?.student_id || '';
-        if (t.value && !p.isTutor) p.include = true;
+        if (t.value) {
+          p.include = true;
+          p.rememberAlias = true;
+        } else {
+          p.include = false;
+        }
         render();
       }
       return;
