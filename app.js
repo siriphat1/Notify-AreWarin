@@ -1382,6 +1382,64 @@ function attendancePage() {
         return ch.length > 0 && ch.every((p) => !!p.enrollmentId);
       }).length;
 
+      // Aggregate total hours across ALL uploaded files so teacher can easily decide integer-hour rounding
+      const queueTotals = queue.reduce(
+        (acc, q) => {
+          const qb = q.basis || 'longest';
+          const rawM =
+            qb === 'tutor' || qb === 'class'
+              ? (q.tutorClock?.minutes ?? q.classMinutes ?? 0)
+              : qb === 'student' || qb === 'individual'
+              ? (q.studentMaxClock?.minutes ?? q.classMinutes ?? 0)
+              : (q.longestClock?.minutes ?? q.classMinutes ?? 0);
+          const stRows = (q.people || []).filter((p) => !p.isTutor);
+          const checkedSt = stRows.filter((p) => p.include);
+          const refRows = checkedSt.length ? checkedSt : stRows;
+          const planM = refRows.length
+            ? Math.max(...refRows.map((p) => M.effectiveRowClock(q, p).minutes || 0))
+            : (q.classMinutes || 0);
+          acc.rawMin += Number(rawM || 0);
+          acc.planMin += Number(planM || 0);
+          return acc;
+        },
+        { rawMin: 0, planMin: 0 }
+      );
+      const totRawHrs = round(queueTotals.rawMin / 60);
+      const totPlanHrs = round(queueTotals.planMin / 60);
+      const remMod = queueTotals.planMin % 60;
+      const isWholeHour = queueTotals.planMin > 0 && remMod === 0;
+      const floorHrs = Math.floor(queueTotals.planMin / 60);
+      const ceilHrs = Math.ceil(queueTotals.planMin / 60);
+      const totalBoxHtml = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:12px 16px;border-radius:16px;background:linear-gradient(135deg,#fffdf5,#f2f7ff);border:1.5px solid ${isWholeHour ? '#86d9b8' : '#e6c982'};margin-bottom:10px;box-shadow:0 6px 18px -12px rgba(15,35,75,.16)">
+          <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
+            <div>
+              <div class="xs muted" style="font-weight:700">⏱ เวลารวมจริงทั้งหมด (${queue.length} ไฟล์)</div>
+              <div style="font-size:17px;font-weight:800;color:#102a58">${M.fmtMinutesTh(queueTotals.rawMin)} <span class="small muted" style="font-weight:600">(${formatHours(totRawHrs)} ชม.)</span></div>
+            </div>
+            <div style="width:1px;height:32px;background:#dce6f7"></div>
+            <div>
+              <div class="xs muted" style="font-weight:700">${isWholeHour ? '✅ รวมที่จะบันทึก (เต็มชั่วโมงพอดี)' : '🧮 รวมที่จะบันทึกปัจจุบัน'}</div>
+              <div style="font-size:17px;font-weight:800;color:${isWholeHour ? '#0f766e' : '#1b50a8'}">${formatHours(totPlanHrs)} ชม. <span class="small muted" style="font-weight:600">(${queueTotals.planMin} นาที)</span></div>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">
+            ${
+              isWholeHour
+                ? pill(`✓ ลงตัว ${floorHrs} ชม. พอดี`, 'ok')
+                : `
+                  <span class="xs" style="color:#8a5a08;font-weight:700">ปรับรวมเป็นจำนวนเต็ม:</span>
+                  ${
+                    floorHrs >= 1
+                      ? `<button type="button" class="outline btnsmall" data-meet-snap-total="${floorHrs * 60}">ปัดลง ${floorHrs} ชม. (-${remMod} น.)</button>`
+                      : ''
+                  }
+                  <button type="button" class="subtle btnsmall" data-meet-snap-total="${ceilHrs * 60}">ปัดขึ้น ${ceilHrs} ชม. (+${60 - remMod} น.)</button>
+                `
+            }
+          </div>
+        </div>`;
+
       reviewHtml = `
       ${
         queue.length > 1
@@ -1400,6 +1458,7 @@ function attendancePage() {
             </div>`
           : ''
       }
+      ${totalBoxHtml}
       <div class="meet-review-card">
         <div class="flex between" style="flex-wrap:wrap;gap:8px">
           <div>
@@ -5508,6 +5567,42 @@ document.addEventListener('click', async (e) => {
       if (window.AWT_MEET?.syncDraftClock) window.AWT_MEET.syncDraftClock(dr);
     }
     render();
+    return;
+  }
+  const snapTotalBtn = e.target?.closest('[data-meet-snap-total]');
+  if (snapTotalBtn && state.meetQueue.length && window.AWT_MEET) {
+    const targetTotalMin = Number(snapTotalBtn.dataset.meetSnapTotal || 0);
+    const M = window.AWT_MEET;
+    const queue = state.meetQueue;
+    const currentTotal = queue.reduce((sum, q) => {
+      const stRows = (q.people || []).filter((p) => !p.isTutor);
+      const checkedSt = stRows.filter((p) => p.include);
+      const refRows = checkedSt.length ? checkedSt : stRows;
+      const planM = refRows.length
+        ? Math.max(...refRows.map((p) => M.effectiveRowClock(q, p).minutes || 0))
+        : (q.classMinutes || 0);
+      return sum + planM;
+    }, 0);
+    const delta = targetTotalMin - currentTotal;
+    const targetDraft = queue[state.meetIndex] && !queue[state.meetIndex].saved
+      ? queue[state.meetIndex]
+      : [...queue].reverse().find((q) => !q.saved);
+    if (targetDraft && delta !== 0) {
+      const stRows = (targetDraft.people || []).filter((p) => !p.isTutor);
+      const checkedSt = stRows.filter((p) => p.include);
+      const refRows = checkedSt.length ? checkedSt : stRows;
+      const baseM = refRows.length
+        ? Math.max(...refRows.map((p) => M.effectiveRowClock(targetDraft, p).minutes || 0))
+        : (targetDraft.classMinutes || 60);
+      const nextM = Math.max(5, Math.min(480, baseM + delta));
+      refRows.forEach((p) => { p.manualMinutes = nextM; });
+      const pair = M.computeClockPair(targetDraft.classStart || '18:00', nextM);
+      targetDraft.classEnd = pair.checkOut;
+      targetDraft.classMinutes = pair.minutes;
+      targetDraft._manualClassClock = true;
+      toast(`✓ ปรับเวลาไฟล์ "${targetDraft.filename}" เป็น ${M.fmtMinutesTh(nextM)} เพื่อให้รวมทั้งหมดครบ ${formatHours(round(targetTotalMin / 60))} ชม. พอดี`);
+      render();
+    }
     return;
   }
   if (e.target?.closest('#applyMeetMappingAllBtn')) {
