@@ -589,14 +589,39 @@
       dateSource = 'filename';
     }
 
-    // Class overall start/end (prefer tutor row if present, else union of all participants)
-    const tutorRow = people.find((p) => p.isTutor && p.segments.length);
-    const classSegs = tutorRow ? tutorRow.segments : mergeSegments(people.flatMap((p) => p.segments));
-    const classStart = classSegs.length ? timeOfMin(classSegs[0][0]) : '18:00';
-    const classEnd = classSegs.length ? timeOfMin(classSegs[classSegs.length - 1][1]) : '19:30';
-    const classMinutes = classSegs.length
-      ? classSegs.reduce((s, seg) => s + (seg[1] - seg[0]), 0)
+    // Compute reference clocks: tutor, longest student, union, and longest overall
+    const tutorRow = people.find((p) => p.isTutor && (p.segments.length || p.actualMinutes > 0)) || null;
+    const studentRows = people.filter((p) => !p.isTutor && (p.segments.length || p.actualMinutes > 0));
+    const bestStudentRow = studentRows.reduce((best, r) => (!best || r.actualMinutes > best.actualMinutes ? r : best), null);
+    const unionSegs = mergeSegments(people.flatMap((p) => p.segments));
+    const unionMinutes = unionSegs.length
+      ? unionSegs.reduce((s, seg) => s + (seg[1] - seg[0]), 0)
       : Math.max(...people.map((p) => p.actualMinutes), 60);
+    const unionClock = {
+      start: unionSegs.length ? timeOfMin(unionSegs[0][0]) : '18:00',
+      end: unionSegs.length ? timeOfMin(unionSegs[unionSegs.length - 1][1]) : computeClockPair('18:00', unionMinutes).checkOut,
+      minutes: unionMinutes
+    };
+    const tutorClock = tutorRow
+      ? {
+          start: tutorRow.joinTime || unionClock.start,
+          end: tutorRow.leaveTime || computeClockPair(tutorRow.joinTime || unionClock.start, tutorRow.actualMinutes || unionMinutes).checkOut,
+          minutes: tutorRow.actualMinutes || unionMinutes
+        }
+      : null;
+    const studentMaxClock = bestStudentRow
+      ? {
+          start: bestStudentRow.joinTime || unionClock.start,
+          end: bestStudentRow.leaveTime || computeClockPair(bestStudentRow.joinTime || unionClock.start, bestStudentRow.actualMinutes || unionMinutes).checkOut,
+          minutes: bestStudentRow.actualMinutes || unionMinutes
+        }
+      : null;
+    const longestClock =
+      tutorClock && (!studentMaxClock || tutorClock.minutes >= studentMaxClock.minutes)
+        ? { ...tutorClock, winner: 'tutor' }
+        : studentMaxClock
+        ? { ...studentMaxClock, winner: 'student' }
+        : { ...unionClock, winner: 'class' };
 
     // Friendly default topic extracted from filename or date
     const cleanRoom = String(file.name || '')
@@ -609,30 +634,83 @@
       ? `คลาส Google Meet · ${cleanRoom}`
       : `คลาส Google Meet (${lessonDate})`;
 
-    return {
+    const draft = {
       filename: file.name,
       fingerprint,
       duplicateInfo: findDuplicateImport(fingerprint),
       lessonDate,
       dateSource,
       topic: defaultTopic,
-      classStart,
-      classEnd,
-      classMinutes,
-      basis: 'class', // 'class' (ยึดเวลาสอนรวม) | 'individual' (ยึดเวลาเข้าจริงแต่ละคน)
+      tutorClock,
+      studentMaxClock,
+      longestClock,
+      unionClock,
+      classStart: longestClock.start,
+      classEnd: longestClock.end,
+      classMinutes: longestClock.minutes,
+      basis: 'longest', // 'longest' (นานที่สุด: คนสอน vs เด็ก) | 'tutor' (เวลาคนสอน) | 'student' (เวลาเด็ก)
       rounding: 'near-15', // 'exact' | 'near-15' | 'ceil-15' | 'ceil-30' | 'fixed-60' | 'fixed-90' | 'fixed-120'
       notifyLine: true,
       people
     };
+    syncDraftClock(draft);
+    return draft;
+  }
+
+  function syncDraftClock(draft) {
+    if (!draft) return draft;
+    const b = draft.basis || 'longest';
+    const ref =
+      b === 'tutor' || b === 'class'
+        ? (draft.tutorClock || draft.longestClock || draft.unionClock)
+        : b === 'student' || b === 'individual'
+        ? (draft.studentMaxClock || draft.longestClock || draft.unionClock)
+        : (draft.longestClock || draft.tutorClock || draft.studentMaxClock || draft.unionClock);
+    if (!ref) return draft;
+    const mode = draft.rounding || 'near-15';
+    const targetMins = mode === 'exact' ? ref.minutes : applyRounding(ref.minutes, mode);
+    const pair = computeClockPair(ref.start || '18:00', targetMins);
+    draft.classStart = pair.checkIn;
+    draft.classEnd = mode === 'exact' && ref.end ? ref.end : pair.checkOut;
+    draft.classMinutes = pair.minutes;
+    draft._manualClassClock = false;
+    return draft;
   }
 
   function effectiveRowClock(draft, row) {
-    const baseMinutes = row.manualMinutes !== null && row.manualMinutes !== '' && Number.isFinite(Number(row.manualMinutes))
-      ? Number(row.manualMinutes)
-      : applyRounding(draft.basis === 'class' ? draft.classMinutes : row.actualMinutes, draft.rounding);
-    const startRef = draft.basis === 'class'
-      ? (draft.classStart || row.joinTime || '18:00')
-      : (row.joinTime || draft.classStart || '18:00');
+    if (row.manualMinutes !== null && row.manualMinutes !== '' && Number.isFinite(Number(row.manualMinutes))) {
+      const startRef = draft.basis === 'student' || draft.basis === 'individual'
+        ? (row.joinTime || draft.classStart || '18:00')
+        : (draft.classStart || row.joinTime || '18:00');
+      return computeClockPair(startRef, Number(row.manualMinutes));
+    }
+    const b = draft.basis || 'longest';
+    let rawMin = draft.classMinutes;
+    let startRef = draft.classStart || row.joinTime || '18:00';
+    if (draft._manualClassClock) {
+      rawMin = draft.classMinutes;
+      startRef = draft.classStart || row.joinTime || '18:00';
+      return computeClockPair(startRef, rawMin);
+    }
+    if (b === 'student' || b === 'individual') {
+      rawMin = row.actualMinutes || draft.classMinutes;
+      startRef = row.joinTime || draft.classStart || '18:00';
+    } else if (b === 'tutor' || b === 'class') {
+      rawMin = draft.tutorClock ? draft.tutorClock.minutes : draft.classMinutes;
+      startRef = (draft.tutorClock && draft.tutorClock.start) || draft.classStart || row.joinTime || '18:00';
+    } else {
+      // 'longest': compare teacher duration vs this student's duration and pick the longest
+      const tMin = draft.tutorClock ? draft.tutorClock.minutes : 0;
+      const sMin = row.actualMinutes || 0;
+      if (draft.tutorClock && tMin >= sMin) {
+        rawMin = tMin;
+        startRef = draft.tutorClock.start || draft.classStart || row.joinTime || '18:00';
+      } else {
+        rawMin = sMin || draft.classMinutes;
+        startRef = row.joinTime || draft.classStart || '18:00';
+      }
+    }
+    const baseMinutes = applyRounding(rawMin, draft.rounding);
     return computeClockPair(startRef, baseMinutes);
   }
 
@@ -662,6 +740,7 @@
     isoReportDate,
     computeClockPair,
     applyRounding,
+    syncDraftClock,
     effectiveRowClock,
     fmtMinutesTh,
     hoursFromMinutes,

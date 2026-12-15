@@ -120,6 +120,7 @@ const state = {
   meetQueue: [],
   meetIndex: 0,
   meetSaving: false,
+  meetSyncAllFiles: true,
   quickAtt: {
     date: '',
     checkIn: '18:00',
@@ -950,13 +951,11 @@ function studentsPage() {
     const subMeta = [s.student_code, s.nickname ? `น้อง${s.nickname}` : '', s.grade_level, s.school].filter(Boolean).join(' · ');
     return tr([
       `<div class="flex">${s.photo_url ? `<img class="avatar-img" src="${safe(s.photo_url)}" alt="" />` : `<span class="avatar">${safe(initials(s.full_name))}</span>`}<div><b>${safe(s.full_name)}</b><div class="muted xs">${safe(subMeta)}</div></div></div>`,
-      !enrolled
-        ? pill('ยังไม่ลงคอร์ส', 'warn')
-        : acc
+      acc
         ? acc.notifications_enabled === false
           ? pill('ปิดแจ้งเตือน', 'grey')
-          : pill('● LINE เชื่อมแล้ว', 'line')
-        : pill('รอผูก LINE', 'info'),
+          : pill('🟢 ผูก LINE แล้ว', 'line')
+        : `${pill('⚪ ยังไม่ผูก LINE', 'info')}${!enrolled ? ` <div style="margin-top:4px">${pill('ยังไม่ลงคอร์ส', 'warn')}</div>` : ''}`,
       enrolled ? `${regs.length} คอร์ส` : '<span class="muted">0 คอร์ส</span>',
       regs
         .map((e) => {
@@ -984,13 +983,14 @@ function studentsPage() {
         .join('') || '–',
       buttons([
         btn('editStudentModal', '✎ แก้ไข', s.id, 'outline btnsmall'),
+        ...(!acc ? [btn('copyStudentPortalInvite', '📋 ลิงก์ชวนเข้า LINE', s.id, 'subtle btnsmall')] : []),
         ...(enrolled
           ? [
               btn('newEnrollmentFor', '＋ ลงคอร์ส', s.id),
-              btn('generateInvite', 'รหัสเชิญ LINE', s.id, 'subtle btnsmall'),
+              btn('generateInvite', 'รหัสเชิญ LINE', s.id, 'outline btnsmall'),
               ...(acc ? [btn('openCardForStudent', `${icon('send', 'ico ico-sm')} ส่งการ์ด`, s.id, 'line-cta btnsmall')] : [])
             ]
-          : [btn('newEnrollmentFor', '＋ ลงคอร์สก่อนเปิด LINE', s.id, '')]),
+          : [btn('newEnrollmentFor', '＋ ลงคอร์ส', s.id, '')]),
         ...(acc ? [btn('unlinkStudentLine', '✂ ยกเลิก LINE', s.id, 'outline btnsmall')] : []),
         btn('deleteStudent', '🗑 ลบนักเรียน', s.id, 'danger btnsmall')
       ])
@@ -1331,7 +1331,11 @@ function attendancePage() {
               </select>
               ${
                 p.enrollmentId && !p.isTutor
-                  ? `<label class="xs muted" style="display:inline-flex;align-items:center;gap:5px;margin-top:5px;cursor:pointer"><input type="checkbox" style="width:14px;height:14px;min-height:14px" data-meet-row-rem="${rIdx}" ${p.rememberAlias ? 'checked' : ''} /> จำชื่อ Meet นี้ไว้ ครั้งหน้าจับคู่อัตโนมัติ ✓</label>`
+                  ? `<label class="xs muted" style="display:inline-flex;align-items:center;gap:5px;margin-top:5px;cursor:pointer"><input type="checkbox" style="width:14px;height:14px;min-height:14px" data-meet-row-rem="${rIdx}" ${p.rememberAlias ? 'checked' : ''} /> จำชื่อ Meet นี้ไว้ ครั้งหน้าจับคู่อัตโนมัติ ✓</label>${
+                      enObj && !lineAccount(enObj.student_id)
+                        ? `<div class="xs" style="color:#4a608a;margin-top:3px">⚪ น้องยังไม่ผูก LINE (บันทึกชั่วโมงไว้ก่อนได้ปกติ · จะเห็นทันทีเมื่อน้อง Login)</div>`
+                        : ''
+                    }`
                   : !p.isTutor
                   ? `<div class="xs" style="color:#9a6b16;margin-top:4px">เลือกชื่อด้านบนแล้วระบบจะติ๊กถูกให้อัตโนมัติครับ</div>`
                   : ''
@@ -1368,6 +1372,16 @@ function attendancePage() {
           ? pill('อ่านวันที่จากชื่อไฟล์', 'info')
           : pill('ใช้วันที่วันนี้ · แก้ได้', 'warn');
 
+      const activeBasis = draft.basis || 'longest';
+      const longestMin = draft.longestClock?.minutes ?? draft.classMinutes;
+      const tutorMin = draft.tutorClock?.minutes ?? null;
+      const studentMin = draft.studentMaxClock?.minutes ?? null;
+      const unsavedReadyCount = queue.filter((q) => {
+        if (q.saved) return false;
+        const ch = (q.people || []).filter((p) => p.include && !p.isTutor);
+        return ch.length > 0 && ch.every((p) => !!p.enrollmentId);
+      }).length;
+
       reviewHtml = `
       ${
         queue.length > 1
@@ -1376,7 +1390,14 @@ function attendancePage() {
                 (q, idx) =>
                   `<button type="button" class="meet-file-tab ${idx === curIdx ? 'active' : ''} ${q.saved ? 'done' : ''}" data-meet-tab="${idx}">${q.saved ? '✓ ' : '📄 '}${safe(q.filename)}</button>`
               )
-              .join('')}</div>`
+              .join('')}</div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:10px 14px;border-radius:14px;background:linear-gradient(135deg,#eef5ff,#f7f3ff);border:1px solid #c9ddff;margin-bottom:10px">
+              <label style="display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:#12346b;cursor:pointer;margin:0">
+                <input type="checkbox" id="meetSyncAllChk" ${state.meetSyncAllFiles ? 'checked' : ''} style="width:16px;height:16px;min-height:16px" />
+                <span>⚡ โหมดหลายไฟล์ (${queue.length} ไฟล์): เลือกรายชื่อนักเรียน / ตั้งเวลาแล้วใช้กับ<b>ทุกไฟล์</b>อัตโนมัติ</span>
+              </label>
+              <button type="button" class="outline btnsmall" id="applyMeetMappingAllBtn" ${!checkedRows.length ? 'disabled' : ''}>👥 ใช้รายชื่อนี้กับทุกไฟล์ (${queue.length} ไฟล์)</button>
+            </div>`
           : ''
       }
       <div class="meet-review-card">
@@ -1408,7 +1429,7 @@ function attendancePage() {
             <input type="text" data-meet-field="topic" value="${safe(draft.topic)}" placeholder="เช่น ชีวะ A-Level บทพันธุศาสตร์" />
           </div>
           <div class="formfield" style="margin:0">
-            <label>ช่วงเวลาสอนรวม (${M.fmtMinutesTh(draft.classMinutes)})</label>
+            <label>ช่วงเวลาที่จะบันทึก (${M.fmtMinutesTh(draft.classMinutes)})</label>
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
               <input type="time" data-meet-field="classStart" value="${safe(draft.classStart)}" />
               <input type="time" data-meet-field="classEnd" value="${safe(draft.classEnd)}" />
@@ -1417,7 +1438,7 @@ function attendancePage() {
         </div>
 
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px">
-          <div style="font-size:12px;font-weight:800;color:#2d5ca8">② เลือกนักเรียนที่จะบันทึก (แค่เลือกชื่อในช่องด้านล่าง ระบบติ๊กถูกให้อัตโนมัติ)</div>
+          <div style="font-size:12px;font-weight:800;color:#2d5ca8">② เลือกนักเรียนที่จะบันทึก (แค่เลือกชื่อในช่องด้านล่าง ระบบติ๊กถูกให้อัตโนมัติ${queue.length > 1 && state.meetSyncAllFiles ? ' · ซิงก์ครบทุกไฟล์' : ''})</div>
           ${
             tutorRows.length
               ? `<button type="button" class="outline btnsmall" id="toggleMeetTutorsBtn">👑 ${showTutors ? 'ซ่อนแถวผู้สอน' : `ข้ามผู้สอนแล้ว ${tutorRows.length} คน (ดู/แสดง)`}</button>`
@@ -1454,9 +1475,10 @@ function attendancePage() {
               .join('')}
           </div>
           <div class="meet-pill-group">
-            <span class="xs muted" style="font-weight:700">คิดจาก:</span>
-            <button type="button" class="meet-pill-btn ${draft.basis === 'class' ? 'active' : ''}" data-meet-basis="class">เวลาทั้งคลาส</button>
-            <button type="button" class="meet-pill-btn ${draft.basis === 'individual' ? 'active' : ''}" data-meet-basis="individual">เข้าจริงรายคน</button>
+            <span class="xs muted" style="font-weight:700">อิงเวลาจาก:</span>
+            <button type="button" class="meet-pill-btn ${activeBasis === 'longest' ? 'active' : ''}" data-meet-basis="longest" title="เปรียบเทียบเวลาคนสอนกับเวลาเด็ก แล้วเลือกฝั่งที่นานที่สุดอัตโนมัติ">⭐ นานที่สุด (${M.fmtMinutesTh(longestMin)})</button>
+            <button type="button" class="meet-pill-btn ${activeBasis === 'tutor' || activeBasis === 'class' ? 'active' : ''}" data-meet-basis="tutor" title="อิงเวลาเข้า–ออกของผู้สอน">👨‍🏫 คนสอน${tutorMin !== null ? ` (${M.fmtMinutesTh(tutorMin)})` : ''}</button>
+            <button type="button" class="meet-pill-btn ${activeBasis === 'student' || activeBasis === 'individual' ? 'active' : ''}" data-meet-basis="student" title="อิงเวลาเข้า–ออกจริงของนักเรียนแต่ละคน">🎓 เด็ก${studentMin !== null ? ` (${M.fmtMinutesTh(studentMin)})` : ''}</button>
           </div>
         </div>
 
@@ -1481,9 +1503,18 @@ function attendancePage() {
             <div style="font-weight:800;font-size:15px">พร้อมบันทึก ${checkedRows.length} คน · รวม ${formatHours(totalDeductHrs)} ชม.</div>
             <div class="small">สร้างคาบเรียนให้อัตโนมัติ · บันทึกลง Cloudflare D1 + ส่งการ์ด LINE + ซิงก์ Sheet</div>
           </div>
-          <button type="button" class="mgr-v4-dock-btn gold" id="saveMeetDraftBtn" ${state.meetSaving || !checkedRows.length || missingEn.length || lowBal.length ? 'disabled' : ''}>
-            ${state.meetSaving ? 'กำลังบันทึกและส่งการ์ด LINE…' : `✓ บันทึกทั้งหมด (${checkedRows.length} คน)`}
-          </button>
+          <div class="actions" style="flex-wrap:wrap;justify-content:flex-end">
+            ${
+              queue.length > 1 && unsavedReadyCount > 1
+                ? `<button type="button" class="mgr-v4-dock-btn" style="background:linear-gradient(135deg,#0f766e,#14b8a6);color:#fff" id="saveAllMeetDraftsBtn" ${state.meetSaving ? 'disabled' : ''}>
+                    ${state.meetSaving ? 'กำลังบันทึกทุกไฟล์…' : `⚡ บันทึกทุกไฟล์พร้อมกัน (${unsavedReadyCount} ไฟล์)`}
+                  </button>`
+                : ''
+            }
+            <button type="button" class="mgr-v4-dock-btn gold" id="saveMeetDraftBtn" ${state.meetSaving || !checkedRows.length || missingEn.length || lowBal.length ? 'disabled' : ''}>
+              ${state.meetSaving ? 'กำลังบันทึกและส่งการ์ด LINE…' : queue.length > 1 ? `✓ บันทึกไฟล์นี้ (${checkedRows.length} คน)` : `✓ บันทึกทั้งหมด (${checkedRows.length} คน)`}
+            </button>
+          </div>
         </div>
       </div>`;
     }
@@ -1723,13 +1754,113 @@ async function findOrCreateSessionForCourse({ courseId, lessonDate, startClock, 
   return sid;
 }
 
-async function saveMeetDraft(idx) {
+function normMeetId(v) {
+  return String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function syncMeetParticipantToQueue(sourceDraft, sourceRow, enrollmentId) {
+  const queue = state.meetQueue || [];
+  if (queue.length <= 1) return 0;
+  const en = enrollment(enrollmentId);
+  const srcName = normMeetId(sourceRow.meetName);
+  const srcEmail = normMeetId(sourceRow.meetEmail);
+  const srcNonTutors = (sourceDraft.people || []).filter((x) => !x.isTutor);
+  const isSingleStudentDraft = srcNonTutors.length === 1;
+  let updatedFiles = 0;
+
+  for (const q of queue) {
+    if (q === sourceDraft || q.saved) continue;
+    const nonTutors = (q.people || []).filter((x) => !x.isTutor);
+    let touched = false;
+    for (const row of nonTutors) {
+      const sameName = srcName && normMeetId(row.meetName) === srcName;
+      const sameEmail = srcEmail && normMeetId(row.meetEmail) === srcEmail;
+      const singlePair = isSingleStudentDraft && nonTutors.length === 1;
+      if (sameName || sameEmail || singlePair) {
+        row.enrollmentId = enrollmentId || '';
+        row.studentId = en?.student_id || '';
+        row.include = Boolean(enrollmentId);
+        row.rememberAlias = Boolean(enrollmentId);
+        touched = true;
+      }
+    }
+    if (touched) updatedFiles += 1;
+  }
+  return updatedFiles;
+}
+
+function applyCurrentMeetMappingToAll() {
+  const queue = state.meetQueue || [];
+  const cur = queue[state.meetIndex];
+  if (!cur || queue.length <= 1) return;
+  const selected = (cur.people || []).filter((p) => p.include && !p.isTutor && p.enrollmentId);
+  if (!selected.length) {
+    toast('กรุณาเลือกรายชื่อนักเรียนอย่างน้อย 1 คนในไฟล์นี้ก่อนครับ', 'warn');
+    return;
+  }
+  const primary = selected[0];
+  let count = 0;
+  for (const q of queue) {
+    if (q === cur || q.saved) continue;
+    const nonTutors = (q.people || []).filter((x) => !x.isTutor);
+    let touched = false;
+    for (const row of nonTutors) {
+      const byMatch = selected.find(
+        (s) =>
+          (s.meetName && normMeetId(s.meetName) === normMeetId(row.meetName)) ||
+          (s.meetEmail && normMeetId(s.meetEmail) === normMeetId(row.meetEmail))
+      );
+      const target = byMatch || (selected.length === 1 ? primary : null);
+      if (target) {
+        row.enrollmentId = target.enrollmentId;
+        row.studentId = target.studentId;
+        row.include = true;
+        row.rememberAlias = true;
+        touched = true;
+      }
+    }
+    // Also sync basis & rounding to match active draft
+    q.basis = cur.basis;
+    q.rounding = cur.rounding;
+    if (window.AWT_MEET?.syncDraftClock) window.AWT_MEET.syncDraftClock(q);
+    if (touched) count += 1;
+  }
+  toast(`✓ ใช้รายชื่อและเวลาแบบเดียวกันกับทุกไฟล์แล้ว (ซิงก์เพิ่ม ${count} ไฟล์)`);
+  render();
+}
+
+async function saveAllMeetDrafts() {
+  const queue = state.meetQueue || [];
+  if (state.meetSaving || !queue.length) return;
+  const readyIndices = queue
+    .map((q, idx) => ({ q, idx }))
+    .filter(({ q }) => {
+      if (q.saved) return false;
+      const ch = (q.people || []).filter((p) => p.include && !p.isTutor);
+      return ch.length > 0 && ch.every((p) => !!p.enrollmentId);
+    })
+    .map((x) => x.idx);
+  if (!readyIndices.length) {
+    toast('ยังไม่มีไฟล์ที่จับคู่นักเรียนครบพร้อมบันทึกครับ', 'warn');
+    return;
+  }
+  let savedFiles = 0;
+  for (const idx of readyIndices) {
+    state.meetIndex = idx;
+    const ok = await saveMeetDraft(idx, { silent: true });
+    if (ok) savedFiles += 1;
+  }
+  await refresh();
+  toast(`✓ บันทึก Google Meet ครบ ${savedFiles}/${readyIndices.length} ไฟล์เรียบร้อยแล้ว!`);
+}
+
+async function saveMeetDraft(idx, opts = {}) {
   const M = window.AWT_MEET;
   const draft = state.meetQueue[idx];
-  if (!draft || !M || state.meetSaving) return;
+  if (!draft || !M || state.meetSaving) return false;
   const checked = draft.people.filter((p) => p.include && !p.isTutor);
-  if (!checked.length) { toast('กรุณาติ๊กเลือกนักเรียนอย่างน้อย 1 คน', 'warn'); return; }
-  if (checked.some((p) => !p.enrollmentId)) { toast('กรุณาจับคู่นักเรียน & คอร์สให้ครบทุกคนที่ติ๊กเลือก', true); return; }
+  if (!checked.length) { if (!opts.silent) toast('กรุณาติ๊กเลือกนักเรียนอย่างน้อย 1 คน', 'warn'); return false; }
+  if (checked.some((p) => !p.enrollmentId)) { if (!opts.silent) toast('กรุณาจับคู่นักเรียน & คอร์สให้ครบทุกคนที่ติ๊กเลือก', true); return false; }
 
   state.meetSaving = true;
   render();
@@ -1745,6 +1876,7 @@ async function saveMeetDraft(idx) {
 
     let okCount = 0;
     let lineSent = 0;
+    let unlinkedCount = 0;
     for (const [courseId, items] of byCourse.entries()) {
       const firstClk = items[0].clk;
       const sid = await findOrCreateSessionForCourse({
@@ -1774,7 +1906,8 @@ async function saveMeetDraft(idx) {
         if (draft.notifyLine) {
           try {
             const lr = await lineAdminRequest({ action: 'attendance-notify', enrollmentId: en.id, sessionId: sid });
-            if (lr?.notification !== 'not_linked') lineSent += 1;
+            if (lr?.notification === 'not_linked') unlinkedCount += 1;
+            else lineSent += 1;
           } catch (le) {
             console.warn('LINE attendance-notify failed:', le?.message);
           }
@@ -1802,12 +1935,19 @@ async function saveMeetDraft(idx) {
     draft.saved = true;
     M.recordImportFingerprint(draft.fingerprint, { filename: draft.filename, lessonDate: draft.lessonDate, savedCount: okCount });
     state.meetSaving = false;
-    await refresh();
-    toast(`✓ บันทึกเวลาเรียนจาก Google Meet สำเร็จ ${okCount} คน${draft.notifyLine ? ` · ส่งการ์ด LINE ${lineSent} คน` : ''}`);
+    if (!opts.silent) {
+      await refresh();
+      const lineSummary = draft.notifyLine
+        ? `${lineSent > 0 ? ` · ส่งการ์ด LINE ${lineSent} คน` : ''}${unlinkedCount > 0 ? ` · ⚪ รอเด็กผูก LINE ${unlinkedCount} คน (ข้อมูลจะแสดงทันทีเมื่อน้องเข้าสู่ระบบ)` : ''}`
+        : '';
+      toast(`✓ บันทึกเวลาเรียนจาก Google Meet สำเร็จ ${okCount} คน${lineSummary}`);
+    }
+    return true;
   } catch (err) {
     state.meetSaving = false;
-    toast(`บันทึกไม่สำเร็จ: ${err.message || 'ตรวจสอบข้อมูล'}`, true);
+    toast(`บันทึกไม่สำเร็จ (${draft.filename}): ${err.message || 'ตรวจสอบข้อมูล'}`, true);
     render();
+    return false;
   }
 }
 
@@ -3188,6 +3328,28 @@ function modalParts(kind, arg) {
       if (!reg) return ['ไม่พบคำขอลงทะเบียน', ''];
       const fullName = `${reg.first_name || ''} ${reg.last_name || ''}`.trim();
       const driveLink = reg.photo_drive_id ? `https://drive.google.com/file/d/${reg.photo_drive_id}/view` : '';
+      const unlinkedStudents = list('students').filter((s) => !lineAccount(s.id));
+      const needle = `${reg.first_name || ''} ${reg.last_name || ''} ${reg.nickname || ''}`.toLowerCase();
+      const scored = unlinkedStudents.map((s) => {
+        const hay = `${s.full_name || ''} ${s.nickname || ''} ${s.student_code || ''}`.toLowerCase();
+        let score = 0;
+        if (reg.first_name && hay.includes(String(reg.first_name).toLowerCase())) score += 3;
+        if (reg.last_name && hay.includes(String(reg.last_name).toLowerCase())) score += 3;
+        if (reg.nickname && hay.includes(String(reg.nickname).toLowerCase())) score += 2;
+        if (s.nickname && needle.includes(String(s.nickname).toLowerCase())) score += 2;
+        return { s, score };
+      }).sort((a, b) => b.score - a.score);
+      const suggested = scored[0]?.score > 0 ? scored[0].s : null;
+      const defaultLinkMode = Boolean(suggested);
+      const existingOpts = scored
+        .map(({ s, score }) => {
+          const ens = registrations(s.id);
+          const summary = ens.length
+            ? ens.map((e) => `${course(e.course_id)?.name || 'คอร์ส'} (${enrollmentHoursBadge(e)})`).join(', ')
+            : 'ยังไม่มีคอร์ส';
+          return `<option value="${safe(s.id)}" ${suggested?.id === s.id ? 'selected' : ''}>${score > 0 ? '✨ แนะนำ · ' : ''}${safe(s.full_name)} (${safe(s.student_code)}) — ${safe(summary)}</option>`;
+        })
+        .join('');
       return [
         `อนุมัตินักเรียน: ${safe(reg.nickname ? `น้อง${reg.nickname}` : fullName)}`,
         `<input type="hidden" name="registration_id" value="${safe(reg.id)}"/>
@@ -3200,29 +3362,60 @@ function modalParts(kind, arg) {
             ${driveLink ? `<a class="xs" href="${safe(driveLink)}" target="_blank" rel="noopener">เปิดรูปเต็มใน Google Drive ↗</a>` : ''}
           </div>
         </div>
-        <div class="grid2" style="margin-top:12px">
-          ${textfield('student_code', 'รหัสนักเรียน (รันอัตโนมัติ · แก้ได้)', 'text', `maxlength="30" value="${safe(nextStudentCode())}"`)}
-          ${textfield('purchased_hours', 'ชั่วโมงเรียนที่ลงทะเบียน', 'number', 'min="0" step="any" value="20" placeholder="20"')}
+        ${
+          unlinkedStudents.length
+            ? `<div class="formfield" style="margin-top:12px;margin-bottom:6px">
+                <label>เลือกรูปแบบการอนุมัติ</label>
+                <div class="billing-toggle-grid">
+                  <label class="billing-toggle-card">
+                    <input type="radio" name="approve_mode" value="existing" ${defaultLinkMode ? 'checked' : ''} />
+                    <strong>🔗 เชื่อมกับนักเรียนที่มีอยู่แล้ว</strong>
+                    <span>ผูก LINE เข้าบัญชีที่ครูสร้างและลงเวลาเรียนไว้ก่อนแล้ว (ไม่สร้างชื่อซ้ำ)</span>
+                  </label>
+                  <label class="billing-toggle-card">
+                    <input type="radio" name="approve_mode" value="new" ${!defaultLinkMode ? 'checked' : ''} />
+                    <strong>＋ สร้างบัญชีนักเรียนใหม่</strong>
+                    <span>สำหรับนักเรียนใหม่ที่ยังไม่มีรายชื่อในระบบ</span>
+                  </label>
+                </div>
+              </div>
+              <div id="approveExistingWrap" style="display:${defaultLinkMode ? 'block' : 'none'};padding:10px 12px;border-radius:14px;background:#eef6ff;border:1px solid #b9d7ff;margin-bottom:10px">
+                <div class="formfield" style="margin-bottom:6px">
+                  <label>เลือกนักเรียนเดิมที่จะเชื่อม LINE ด้วย (เฉพาะคนที่ยังไม่ผูก LINE) *</label>
+                  <select name="existing_student_id">
+                    <option value="">-- เลือกรายชื่อนักเรียนเดิม --</option>
+                    ${existingOpts}
+                  </select>
+                </div>
+                <label class="checkrow" style="margin:0"><input type="checkbox" name="include_summary" value="1" checked /><span>ส่งสรุปชั่วโมง/ยอดเรียนที่ลงไว้ก่อนหน้าไปพร้อมการ์ด LINE ทันที</span></label>
+              </div>`
+            : `<input type="hidden" name="approve_mode" value="new" />`
+        }
+        <div id="approveNewStudentWrap" style="display:${defaultLinkMode ? 'none' : 'block'}">
+          <div class="grid2" style="margin-top:10px">
+            ${textfield('student_code', 'รหัสนักเรียน (รันอัตโนมัติ · แก้ได้)', 'text', `maxlength="30" value="${safe(nextStudentCode())}"`)}
+            ${textfield('purchased_hours', 'ชั่วโมงเรียนที่ลงทะเบียน', 'number', 'min="0" step="any" value="20" placeholder="20"')}
+          </div>
+          <div class="formfield">
+            <label>เลือกคอร์สเรียน (หรือเว้นว่างเพื่อสร้างคอร์สใหม่ด้านล่าง)</label>
+            <select name="course_id">
+              <option value="">-- ยังไม่เลือกคอร์สเดิม / สร้างคอร์สใหม่ด้านล่าง --</option>
+              ${co}
+            </select>
+          </div>
+          ${textfield('new_course_name', 'หรือพิมพ์ชื่อคอร์สใหม่เพื่อสร้างทันที (ถ้ายังไม่มีในรายการ)', 'text', 'maxlength="120" placeholder="เช่น ชีววิทยา A-Level ตัวต่อตัว"')}
+          <div style="margin:12px 0 6px;font-weight:700;font-size:13px;color:var(--ink)">📅 เพิ่มวัน-เวลาเรียนครั้งแรก (ไม่บังคับ)</div>
+          <div class="grid2">
+            ${textfield('first_session_topic', 'หัวข้อคาบแรก', 'text', 'maxlength="140" placeholder="เช่น ปูพื้นฐานเซลล์ & วางแผนสอบ"')}
+            <div class="formfield"><label>ประเภทคลาส</label><select name="session_type"><option value="individual">เรียนเดี่ยว</option><option value="group">เรียนกลุ่ม</option><option value="mixed">กลุ่ม + เดี่ยว</option></select></div>
+          </div>
+          <div class="grid2">
+            ${textfield('first_session_start', 'วัน-เวลาเริ่มเรียน', 'datetime-local', '')}
+            ${textfield('first_session_end', 'วัน-เวลาเลิกเรียน', 'datetime-local', '')}
+          </div>
+          ${textfield('meeting_url', 'ลิงก์ห้องเรียนออนไลน์ (HTTPS ไม่บังคับ)', 'url', 'placeholder="https://meet.google.com/..."')}
         </div>
-        <div class="formfield">
-          <label>เลือกคอร์สเรียน (หรือเว้นว่างเพื่อสร้างคอร์สใหม่ด้านล่าง)</label>
-          <select name="course_id">
-            <option value="">-- ยังไม่เลือกคอร์สเดิม / สร้างคอร์สใหม่ด้านล่าง --</option>
-            ${co}
-          </select>
-        </div>
-        ${textfield('new_course_name', 'หรือพิมพ์ชื่อคอร์สใหม่เพื่อสร้างทันที (ถ้ายังไม่มีในรายการ)', 'text', 'maxlength="120" placeholder="เช่น ชีววิทยา A-Level ตัวต่อตัว"')}
-        <div style="margin:12px 0 6px;font-weight:700;font-size:13px;color:var(--ink)">📅 เพิ่มวัน-เวลาเรียนครั้งแรก (ไม่บังคับ)</div>
-        <div class="grid2">
-          ${textfield('first_session_topic', 'หัวข้อคาบแรก', 'text', 'maxlength="140" placeholder="เช่น ปูพื้นฐานเซลล์ & วางแผนสอบ"')}
-          <div class="formfield"><label>ประเภทคลาส</label><select name="session_type"><option value="individual">เรียนเดี่ยว</option><option value="group">เรียนกลุ่ม</option><option value="mixed">กลุ่ม + เดี่ยว</option></select></div>
-        </div>
-        <div class="grid2">
-          ${textfield('first_session_start', 'วัน-เวลาเริ่มเรียน', 'datetime-local', '')}
-          ${textfield('first_session_end', 'วัน-เวลาเลิกเรียน', 'datetime-local', '')}
-        </div>
-        ${textfield('meeting_url', 'ลิงก์ห้องเรียนออนไลน์ (HTTPS ไม่บังคับ)', 'url', 'placeholder="https://meet.google.com/..."')}
-        ${textfield('welcome_note', 'ข้อความต้อนรับบนการ์ด LINE แจ้งอนุมัติ', 'text', 'maxlength="240" placeholder="ยินดีต้อนรับครับ ครูอนุมัติและเพิ่มคอร์สให้เรียบร้อยแล้ว!"')}
+        ${textfield('welcome_note', 'ข้อความต้อนรับบนการ์ด LINE แจ้งอนุมัติ', 'text', 'maxlength="240" placeholder="ยินดีต้อนรับครับ ครูเชื่อมบัญชีและอัปเดตคอร์สให้เรียบร้อยแล้ว!"')}
         <label class="checkrow" style="margin-top:6px"><input type="checkbox" name="notify_line" value="1" checked /><span>ส่งการ์ด LINE แจ้งนักเรียนทันทีว่าอนุมัติแล้ว</span></label>`
       ];
     }
@@ -3970,18 +4163,24 @@ async function submitDialog(form) {
       );
       return;
     } else if (kind === 'approveRegModal') {
+      const linkMode = v.approve_mode === 'existing';
+      if (linkMode && !v.existing_student_id) {
+        throw new Error('กรุณาเลือกรายชื่อนักเรียนเดิมที่ต้องการเชื่อม LINE ครับ');
+      }
       const r = await lineAdminRequest({
         action: 'approve-registration',
         registrationId: v.registration_id,
-        studentCode: v.student_code || '',
-        courseId: v.course_id || '',
-        newCourseName: v.new_course_name || '',
-        purchasedHours: Number(v.purchased_hours || 0),
-        firstSessionTopic: v.first_session_topic || '',
+        existingStudentId: linkMode ? v.existing_student_id : '',
+        includeSummary: linkMode ? Boolean(form.querySelector('[name="include_summary"]')?.checked) : false,
+        studentCode: linkMode ? '' : v.student_code || '',
+        courseId: linkMode ? '' : v.course_id || '',
+        newCourseName: linkMode ? '' : v.new_course_name || '',
+        purchasedHours: linkMode ? 0 : Number(v.purchased_hours || 0),
+        firstSessionTopic: linkMode ? '' : v.first_session_topic || '',
         sessionType: v.session_type || 'individual',
-        firstSessionStart: v.first_session_start ? withThaiOffset(v.first_session_start) : '',
-        firstSessionEnd: v.first_session_end ? withThaiOffset(v.first_session_end) : '',
-        meetingUrl: v.meeting_url || '',
+        firstSessionStart: !linkMode && v.first_session_start ? withThaiOffset(v.first_session_start) : '',
+        firstSessionEnd: !linkMode && v.first_session_end ? withThaiOffset(v.first_session_end) : '',
+        meetingUrl: linkMode ? '' : v.meeting_url || '',
         welcomeNote: v.welcome_note || '',
         notifyLine: Boolean(form.querySelector('[name="notify_line"]')?.checked)
       });
@@ -3992,7 +4191,10 @@ async function submitDialog(form) {
         : r.lineError
         ? ` · (${r.lineError})`
         : '';
-      toast(`อนุมัตินักเรียน ${r.student?.full_name || ''} สำเร็จ${lineMsg}`, r.lineError ? 'warn' : false);
+      toast(
+        `${r.linkedExisting ? '🔗 เชื่อม LINE เข้าบัญชีเดิม' : 'อนุมัตินักเรียน'} ${r.student?.full_name || ''} สำเร็จ${lineMsg}`,
+        r.lineError ? 'warn' : false
+      );
       return;
     } else if (kind === 'editSession') {
       const startsAt = withThaiOffset(v.starts_at);
@@ -4267,6 +4469,19 @@ async function action(name, id) {
     ) {
       state.modal = { kind: name, id };
       render();
+      return;
+    }
+    if (name === 'copyStudentPortalInvite') {
+      const s = student(id);
+      if (!s) throw new Error('ไม่พบนักเรียน');
+      const portalUrl = `${window.location.origin}/`;
+      const msg = `สวัสดีครับน้อง${s.nickname || s.full_name} ✦ ครูสร้างบัญชีและลงข้อมูลการเรียนไว้ให้แล้ว (${s.student_code})\nกดลิงก์นี้แล้วล็อกอินด้วย LINE เพื่อเชื่อมบัญชีและดูชั่วโมงเรียนได้เลยครับ:\n${portalUrl}`;
+      try {
+        await navigator.clipboard.writeText(msg);
+        toast(`📋 คัดลอกข้อความพร้อมลิงก์ชวนเข้า LINE ของ ${s.full_name} แล้ว — วางส่งในแชท LINE ได้เลยครับ`);
+      } catch (_) {
+        window.prompt('คัดลอกข้อความนี้ส่งให้นักเรียนทาง LINE:', msg);
+      }
       return;
     }
     if (name === 'generateInvite') {
@@ -5269,30 +5484,38 @@ document.addEventListener('click', async (e) => {
   }
   const basisBtn = e.target?.closest('[data-meet-basis]');
   if (basisBtn && state.meetQueue[state.meetIndex]) {
-    state.meetQueue[state.meetIndex].basis = basisBtn.dataset.meetBasis;
-    state.meetQueue[state.meetIndex].people.forEach((p) => { p.manualMinutes = null; });
+    const mode = basisBtn.dataset.meetBasis;
+    const targets = state.meetSyncAllFiles && state.meetQueue.length > 1
+      ? state.meetQueue.filter((q) => !q.saved)
+      : [state.meetQueue[state.meetIndex]];
+    for (const dr of targets) {
+      dr.basis = mode;
+      dr.people.forEach((p) => { p.manualMinutes = null; });
+      if (window.AWT_MEET?.syncDraftClock) window.AWT_MEET.syncDraftClock(dr);
+    }
     render();
     return;
   }
   const roundBtn = e.target?.closest('[data-meet-round]');
   if (roundBtn && state.meetQueue[state.meetIndex]) {
-    const dr = state.meetQueue[state.meetIndex];
-    if (dr._rawClassMinutes === undefined) {
-      dr._rawClassMinutes = dr.classMinutes;
-      dr._rawClassEnd = dr.classEnd;
-    }
     const mode = roundBtn.dataset.meetRound;
-    dr.rounding = mode;
-    dr.people.forEach((p) => { p.manualMinutes = null; });
-    if (window.AWT_MEET) {
-      const targetMins = mode === 'exact'
-        ? dr._rawClassMinutes
-        : window.AWT_MEET.applyRounding(dr._rawClassMinutes, mode);
-      const pair = window.AWT_MEET.computeClockPair(dr.classStart || '18:00', targetMins);
-      dr.classEnd = mode === 'exact' && dr._rawClassEnd ? dr._rawClassEnd : pair.checkOut;
-      dr.classMinutes = pair.minutes;
+    const targets = state.meetSyncAllFiles && state.meetQueue.length > 1
+      ? state.meetQueue.filter((q) => !q.saved)
+      : [state.meetQueue[state.meetIndex]];
+    for (const dr of targets) {
+      dr.rounding = mode;
+      dr.people.forEach((p) => { p.manualMinutes = null; });
+      if (window.AWT_MEET?.syncDraftClock) window.AWT_MEET.syncDraftClock(dr);
     }
     render();
+    return;
+  }
+  if (e.target?.closest('#applyMeetMappingAllBtn')) {
+    applyCurrentMeetMappingToAll();
+    return;
+  }
+  if (e.target?.closest('#saveAllMeetDraftsBtn')) {
+    saveAllMeetDrafts();
     return;
   }
   if (e.target?.closest('#toggleMeetTutorsBtn') && state.meetQueue[state.meetIndex]) {
@@ -5343,6 +5566,19 @@ document.addEventListener('change', (e) => {
     t.value = '';
     return;
   }
+  if (t.name === 'approve_mode') {
+    const isExisting = t.value === 'existing';
+    const exWrap = document.getElementById('approveExistingWrap');
+    const newWrap = document.getElementById('approveNewStudentWrap');
+    if (exWrap) exWrap.style.display = isExisting ? 'block' : 'none';
+    if (newWrap) newWrap.style.display = isExisting ? 'none' : 'block';
+    return;
+  }
+  if (t.id === 'meetSyncAllChk') {
+    state.meetSyncAllFiles = !!t.checked;
+    render();
+    return;
+  }
   const draft = state.meetQueue[state.meetIndex];
   if (draft) {
     if (t.dataset.meetField) {
@@ -5355,7 +5591,10 @@ document.addEventListener('change', (e) => {
           const [ah, am] = a.split(':').map(Number);
           const [bh, bm] = b.split(':').map(Number);
           const diff = (bh * 60 + bm) - (ah * 60 + am);
-          if (diff > 0) draft.classMinutes = diff;
+          if (diff > 0) {
+            draft.classMinutes = diff;
+            draft._manualClassClock = true;
+          }
         }
       }
       render();
@@ -5377,6 +5616,13 @@ document.addEventListener('change', (e) => {
           p.rememberAlias = true;
         } else {
           p.include = false;
+        }
+        if (state.meetSyncAllFiles && state.meetQueue.length > 1) {
+          const synced = syncMeetParticipantToQueue(draft, p, t.value);
+          if (synced > 0 && t.value) {
+            const sName = student(en?.student_id)?.full_name || p.meetName;
+            toast(`✓ จับคู่ "${sName}" ให้อัตโนมัติอีก ${synced} ไฟล์ด้วยแล้ว`);
+          }
         }
         render();
       }
